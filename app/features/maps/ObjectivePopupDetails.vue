@@ -33,6 +33,18 @@
     <p class="text-surface-100 mt-1.5 leading-snug" :class="descriptionClass">
       {{ description }}
     </p>
+    <p
+      v-if="spotChoices"
+      data-testid="objective-spot-choices"
+      class="text-primary-200 mt-1.5 flex items-start gap-1.5 text-xs"
+    >
+      <UIcon
+        name="i-mdi-map-marker-multiple"
+        class="mt-px h-3.5 w-3.5 shrink-0"
+        aria-hidden="true"
+      />
+      <span class="min-w-0">{{ translate('maps.tooltip.any_spot', { count: spotChoices }) }}</span>
+    </p>
     <div
       v-if="item"
       data-testid="objective-item"
@@ -105,6 +117,8 @@
     foundInRaid: boolean;
     item: { label: string; icon: string } | null;
     keyLabels: string[];
+    /** Places to choose from when any one of several is enough. */
+    spotChoices?: number;
     progress: ObjectivePopupProgress | null;
     compact: boolean;
     translate: (key: string, params?: Record<string, unknown>) => string;

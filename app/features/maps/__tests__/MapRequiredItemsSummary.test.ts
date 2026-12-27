@@ -31,12 +31,18 @@ const jumpToMapObjective = vi.fn();
 const mountSummary = (
   tasks: Task[],
   neededBy: Record<string, string[]>,
-  unmarked: string[] = []
+  unmarked: string[] = [],
+  spotChoices: Record<string, number> = {}
 ) => {
   const objectiveVisibility = new Map<string, MapObjectiveVisibility>(
     Object.entries(neededBy).map(([id, players]) => [
       id,
-      { category: 'self', neededBy: players, hasLocation: !unmarked.includes(id) },
+      {
+        category: 'self',
+        neededBy: players,
+        hasLocation: !unmarked.includes(id),
+        spotChoices: spotChoices[id],
+      },
     ])
   );
   return mount(MapRequiredItemsSummary, {
@@ -210,5 +216,27 @@ describe('MapRequiredItemsSummary', () => {
     const both = ['self', 'mate'];
     const wrapper = mountSummary([camera, poster], { 'camera-obj': both, 'poster-obj': both });
     expect(readRows(wrapper)).toEqual(left);
+  });
+  it('says when any one of several spots is enough', async () => {
+    const needed = { 'poster-obj': ['self'], 'deal-obj': ['self'] };
+    const wrapper = mountSummary([poster, deal], needed, [], { 'poster-obj': 5 });
+    expect(wrapper.findAll('[data-spot-choices]').map((note) => note.text())).toEqual([
+      'any_spot|5',
+    ]);
+    const button = wrapper.get('[data-task="poster"] button');
+    expect(button.attributes('aria-label')).toBe('show_item_spots|post|5');
+    await button.trigger('click');
+    expect(jumpToMapObjective).toHaveBeenCalledExactlyOnceWith('poster-obj');
+  });
+  it('leaves the number out when an item is used at several objectives', () => {
+    const task = makeTask('two', plant('a', [item('post')]), plant('b', [item('post')]));
+    const wrapper = mountSummary([task], { a: ['self'], b: ['self'] }, [], { a: 5, b: 3 });
+    expect(wrapper.find('[data-spot-choices]').exists()).toBe(false);
+  });
+  it('offers no map link for a marker hidden by its category', () => {
+    preferences.getMapShowSelfObjectives = false;
+    const wrapper = mountSummary([poster], { 'poster-obj': ['self', 'mate'] });
+    expect(readRows(wrapper)).toEqual({ mate: ['poster item:post'] });
+    expect(wrapper.find('[data-item] button').exists()).toBe(false);
   });
 });

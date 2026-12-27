@@ -23,6 +23,8 @@ export interface MapMark {
   pinned?: boolean;
   /** The local player still needs this objective; see `MapObjectiveVisibility`. */
   selfNeedsObjective?: boolean;
+  /** Places to choose from when any one of several is enough. */
+  spotChoices?: number;
 }
 const FNV1A_OFFSET_BASIS = 0x811c9dc5;
 const FNV1A_PRIME = 0x01000193;

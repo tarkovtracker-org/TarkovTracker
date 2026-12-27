@@ -1282,6 +1282,7 @@
       "go_to_in_task_list": "Go to objective in task list",
       "objective_unavailable": "Objective unavailable.",
       "stacked_objectives": "{count} objectives here",
+      "any_spot": "Any one of the {count} highlighted spots works.",
       "task_list": "Task list",
       "key": "Key: {key}",
       "progress": "Progress"
@@ -1895,6 +1896,8 @@
         "required_by_you_and": "Required by you and {name}",
         "show_item": "Show where to use {item} on the map",
         "show_item_location": "Show where to use {item} on the map ({position} of {total})",
+        "show_item_spots": "Show all {count} spots for {item} on the map. Any one of them works.",
+        "any_spot": "any of {count} spots",
         "time_period": {
           "dawn": "Dawn",
           "day": "Day",

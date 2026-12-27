@@ -717,7 +717,13 @@ The transparent same-size dot or zone owns hover, click and stacked hit-testing.
 above its zone and below extract pins. Distant-floor chips fade and regain contrast on hover.
 Zone outlines appear at two chip widths/heights or on hover at any size. Close objective chips
 and their floor arrows share a numbered marker. Click, tap, or focus it and press Enter to
-choose an objective; zooming in separates markers as space becomes available.
+choose an objective; zooming in separates markers as space becomes available. Jumping to an
+objective from a task card or the required items summary centers it and zooms in until its marker
+stands alone. If another objective shares its spot, such as one directly above on another floor, the
+marker shows the jump target instead of the number while the popup is open.
+An objective with several places is framed with all of them in view and highlighted. When a plant or
+mark objective needs fewer items than it has places, `objectiveSpots.ts` counts the choices, and the
+summary and popup say that any one works. Copies of one place count once.
 
 `app/utils/maps/objectiveColors.ts` owns category, quest and objective-type colors,
 color-blind-safe palettes and overrides. Stable automatic colors use pre-hide `mapTaskIds`.
@@ -750,7 +756,8 @@ rows only. Panel open state and tab are local. In narrow containers controls sta
 the panel scrolls within its height cap.
 
 Inline height follows 75% of the window, bounded by 320 px and 85%, until an explicit
-drag/keyboard resize. Enter/double-click reset it. Migrate legacy `tasks_map_height` unless
+drag/keyboard resize. Enter/double-click reset it. The resize bar sits below the required
+items, so the list stays next to the map. Migrate legacy `tasks_map_height` unless
 it equals the old untouched default of 520. Keep panned or zoomed views on resize. Otherwise
 refit via ResizeObserver with Leaflet native resize disabled.
 

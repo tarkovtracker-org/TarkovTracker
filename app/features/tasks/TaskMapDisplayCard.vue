@@ -84,6 +84,11 @@
             @objective-hover="$emit('objective-hover', $event)"
             @toggle-fullscreen="$emit('open-fullscreen')"
           />
+          <MapRequiredItemsSummary
+            :map-id="view.map.id"
+            :objective-visibility="objectiveVisibility"
+            :tasks="summaryTasks"
+          />
           <AppTooltip :text="t('maps.tooltips.drag_to_resize')" :content="{ side: 'top' }">
             <div
               ref="resizeHandleRef"
@@ -114,12 +119,6 @@
           color="warning"
           variant="soft"
           :title="t('alerts.no_map_data')"
-        />
-        <MapRequiredItemsSummary
-          v-if="view.map"
-          :map-id="view.map.id"
-          :objective-visibility="objectiveVisibility"
-          :tasks="summaryTasks"
         />
       </div>
     </Transition>

@@ -36,7 +36,8 @@ export interface TaskMapView {
 }
 /** Methods the Tasks page calls on a rendered Leaflet map. */
 export interface TaskLeafletMapHandle {
-  activateObjectivePopup: (id: string) => boolean;
+  /** `zoom` also centers the objective, close enough to separate it from nearby markers. */
+  activateObjectivePopup: (id: string, options?: { zoom?: boolean }) => boolean;
   closeActivePopup: () => void;
   getViewState: () => MapViewState | null;
   setViewState: (state: MapViewState) => void;

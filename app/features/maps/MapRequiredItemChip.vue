@@ -31,9 +31,12 @@
         <span v-if="item.count > 1" class="text-surface-300 font-semibold tabular-nums">
           x{{ item.count }}
         </span>
+        <span v-if="item.spotChoices" class="text-surface-300 shrink-0" data-spot-choices>
+          {{ t('page.tasks.map.any_spot', { count: item.spotChoices }) }}
+        </span>
         <UIcon
           v-if="canShowOnMap"
-          name="i-mdi-map-marker"
+          :name="item.spotChoices ? 'i-mdi-map-marker-multiple' : 'i-mdi-map-marker'"
           class="text-primary-300 h-3.5 w-3.5 shrink-0"
           aria-hidden="true"
         />
@@ -63,6 +66,12 @@
   const nextIndex = computed(() => clicks.value % Math.max(locationCount.value, 1));
   const tooltip = computed(() => {
     if (!canShowOnMap.value) return label.value;
+    if (props.item.spotChoices) {
+      return t('page.tasks.map.show_item_spots', {
+        item: label.value,
+        count: props.item.spotChoices,
+      });
+    }
     const values = { item: label.value, position: nextIndex.value + 1, total: locationCount.value };
     return locationCount.value > 1
       ? t('page.tasks.map.show_item_location', values)

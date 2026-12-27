@@ -37,6 +37,8 @@ const { mapState, mockMapInstance, resetMapMarkerColorsSpy } = vi.hoisted(() => 
     panTo: vi.fn(),
     containerPointToLatLng: vi.fn(() => ({ lat: 0, lng: 0 })),
     setZoomAround: vi.fn(),
+    fitBounds: vi.fn(),
+    getBoundsZoom: vi.fn(() => 5),
   };
   const mapInstance = {
     ...instance,
@@ -1508,8 +1510,24 @@ describe('LeafletMap controls', () => {
       popups.push(popup);
       return popup;
     };
-    const circleMarker = vi.fn((_position: unknown, options: Record<string, unknown>) =>
-      createLayer(options)
+    const createBadge = () => {
+      const element = document.createElement('div');
+      const hiddenAtUpdate: boolean[] = [];
+      return {
+        hiddenAtUpdate,
+        getElement: () => element,
+        getContent: () => undefined,
+        update: () => hiddenAtUpdate.push(element.classList.contains('hidden!')),
+      };
+    };
+    const circleMarker = vi.fn((position: [number, number], options: Record<string, unknown>) =>
+      Object.assign(createLayer(options), {
+        badge: createBadge(),
+        getTooltip() {
+          return this.badge;
+        },
+        getLatLng: () => ({ lat: position[0], lng: position[1] }),
+      })
     );
     const objectiveLayer = createLayerGroup();
     const divIcon = vi.fn((options: { html: HTMLElement }) => options);
@@ -1650,11 +1668,59 @@ describe('LeafletMap controls', () => {
       firstMarker?.handlers.get('mouseout')?.[0]?.();
       await new Promise((resolve) => setTimeout(resolve, 120));
       const mapVm = wrapper.vm as unknown as {
-        activateObjectivePopup: (objectiveId: string) => boolean;
+        activateObjectivePopup: (objectiveId: string, options?: { zoom: boolean }) => boolean;
       };
       expect(mapVm.activateObjectivePopup('objective-a')).toBe(true);
       expect(popups[1]?.options.autoPan).toBe(true);
       expect(popups[1]?.element.textContent).toContain('Task A');
+      const jumpBadge = circleMarker.mock.results[1]!.value.badge;
+      jumpBadge.hiddenAtUpdate.length = 0;
+      // Opening a popup leaves the view alone unless the caller asks to zoom.
+      expect(mockMapInstance.setView).not.toHaveBeenCalled();
+      // The neighboring chip is 5 px away, so the 33 px spacing needs log2(33 / 5) more levels.
+      mockMapInstance.latLngToContainerPoint.mockReturnValueOnce({ x: 45, y: 50 });
+      expect(mapVm.activateObjectivePopup('objective-b', { zoom: true })).toBe(true);
+      expect(mockMapInstance.setView).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        expect.closeTo(4.25 + Math.log2(33 / 5)),
+        { animate: false }
+      );
+      expect(mockMapInstance.zoomSnapDuringCall).toBe(0);
+      // Markers on one spot never separate, so the jump target replaces the number until it closes.
+      const hiddenGlyphs = () => glyphs.map((glyph) => glyph.classList.contains('hidden!'));
+      expect(hiddenGlyphs()).toEqual([true, false]);
+      // Its floor badge is measured only once visible, so it sits beside the chip.
+      expect(jumpBadge.hiddenAtUpdate).toEqual([false]);
+      const jumpPopup = popups.findLast((entry) => entry.isOpen);
+      jumpPopup?.element.querySelector<HTMLButtonElement>('button')?.click();
+      expect(jumpPopup?.isOpen).toBe(false);
+      expect(hiddenGlyphs()).toEqual([true, true]);
+      expect(mockMapInstance.fitBounds).not.toHaveBeenCalled();
+      // An objective with several places shows all of them and opens above the topmost one.
+      mockMapInstance.setView.mockClear();
+      const place = (x: number) => ({
+        map: { id: 'customs' },
+        outline: [
+          { x, z: 0 },
+          { x: x + 1, z: 0 },
+          { x, z: 1 },
+        ],
+      });
+      const places = { ...marks[0]!, id: 'objective-a', zones: [place(0), place(40), place(80)] };
+      await wrapper.setProps({ marks: [{ ...places, spotChoices: 3 }] });
+      await nextTick();
+      const placeGlyphs = divIcon.mock.calls
+        .map(([options]) => options.html)
+        .filter((icon) => icon.dataset.kind)
+        .slice(-3);
+      expect(mapVm.activateObjectivePopup('objective-a', { zoom: true })).toBe(true);
+      expect(mockMapInstance.setView).not.toHaveBeenCalled();
+      expect(mockMapInstance.fitBounds).toHaveBeenCalledOnce();
+      expect(mockMapInstance.fitBounds.mock.calls[0]?.[0]).toHaveLength(3);
+      expect(placeGlyphs.every((glyph) => glyph.classList.contains('is-selected'))).toBe(true);
+      const placesPopup = popups.findLast((entry) => entry.isOpen);
+      placesPopup?.element.querySelector<HTMLButtonElement>('button')?.click();
+      expect(placeGlyphs.some((glyph) => glyph.classList.contains('is-selected'))).toBe(false);
       const storyStatuses = ['available', 'locked', 'uncertain', 'completed'] as const;
       const rows = storyStatuses.map((status, index) => ({
         chapter: { id: 'tour', name: 'Tour' },

@@ -178,6 +178,29 @@ describe('useMapObjectiveMarks', () => {
     ]);
     expect(byId('gps')?.possibleLocations).toEqual([{ map, positions: [{ x: 8, z: 9 }] }]);
   });
+  it('counts the places to choose from on the marker and in its visibility', async () => {
+    const { useMapObjectiveMarks } = await setup([{ id: 'factory', mergedIds: [] }]);
+    unlockedTasks.value = { task: { self: true } };
+    const zones = [0, 10, 20].map((x) => ({
+      map: { id: 'factory' },
+      outline: [
+        { x, y: 0, z: 0 },
+        { x: x + 1, y: 0, z: 0 },
+        { x, y: 0, z: 1 },
+      ],
+    }));
+    const objectives = [
+      { id: 'any', type: 'plantItem', count: 1, zones },
+      { id: 'each', type: 'plantItem', count: 3, zones },
+    ];
+    const { mapObjectiveMarks, mapObjectiveVisibility } = useMapObjectiveMarks({
+      mapId: computed(() => 'factory'),
+      tasks: computed(() => [{ id: 'task', name: 'Task', objectives }]),
+      shouldShowCompletedObjectives: computed(() => false),
+    });
+    expect(mapObjectiveMarks.value.map((mark) => mark.spotChoices)).toEqual([3, undefined]);
+    expect(mapObjectiveVisibility.value.get('any')?.spotChoices).toBe(3);
+  });
   it('preserves zone height and keeps legacy GPS elevation unknown', async () => {
     const { useMapObjectiveMarks } = await setup();
     unlockedTasks.value = { task: { self: true } };

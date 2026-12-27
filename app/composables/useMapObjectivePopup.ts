@@ -3,7 +3,7 @@ import { usePreferencesStore } from '@/stores/usePreferences';
 import { logger } from '@/utils/logger';
 import { getObjectiveMapId } from '@/utils/maps/mapLocations';
 export type LeafletMapRef = {
-  activateObjectivePopup: (id: string) => boolean;
+  activateObjectivePopup: (id: string, options?: { zoom?: boolean }) => boolean;
   closeActivePopup: () => void;
 };
 export type UseMapObjectivePopupOptions = {
@@ -44,7 +44,7 @@ export function useMapObjectivePopup({
     clearPopupActivateTimers();
     let attempts = 1;
     const tryActivate = () => {
-      const success = leafletMapRef.value?.activateObjectivePopup(objectiveId);
+      const success = leafletMapRef.value?.activateObjectivePopup(objectiveId, { zoom: true });
       if (success) return;
       if (attempts >= POPUP_ACTIVATE_MAX_ATTEMPTS) {
         logger.warn(

@@ -1,6 +1,7 @@
 import { storeToRefs } from 'pinia';
 import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
 import { getObjectiveGlyphKind } from '@/features/maps/utils/objectiveGlyphs';
+import { countSpotChoices } from '@/features/maps/utils/objectiveSpots';
 import { resolveSelectedMapIds } from '@/features/tasks/taskCardHelpers';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
@@ -32,6 +33,8 @@ export type MapObjectiveMark = {
   users?: string[];
   pinned?: boolean;
   selfNeedsObjective?: boolean;
+  /** Places to choose from when any one of several is enough. */
+  spotChoices?: number;
 };
 export type MapObjectiveCategory = 'self' | 'pinned' | 'team';
 export type MapObjectiveVisibility = {
@@ -43,6 +46,8 @@ export type MapObjectiveVisibility = {
   neededBy: string[];
   /** Whether the selected map draws a marker for this objective. */
   hasLocation: boolean;
+  /** Places to choose from when any one of several is enough. */
+  spotChoices?: number;
 };
 interface MapObjectiveMarksOptions {
   mapId: ComputedRef<string | null | undefined>;
@@ -327,6 +332,7 @@ export function useMapObjectiveMarks({
       id: mapId.value,
       ids: resolveSelectedMapIds(mapId.value, metadataStore.mapsWithSvg),
     };
+    const map = metadataStore.mapsWithSvg?.find(({ id }) => id === selectedMap.id);
     const entries: MapObjectiveEntry[] = [];
     const includeTeammates =
       !preferencesStore.mapTeamAllHidden && preferencesStore.mapRecommendation?.mode !== 'solo';
@@ -367,6 +373,8 @@ export function useMapObjectiveMarks({
           objectiveGps
         );
         const hasLocation = zones.length > 0 || possibleLocations.length > 0;
+        const spotChoices = countSpotChoices(map, obj, zones);
+        const spots = spotChoices ? { spotChoices } : {};
         entries.push({
           taskId: task.id,
           objectiveId: obj.id,
@@ -374,6 +382,7 @@ export function useMapObjectiveMarks({
             category: mapObjectiveCategory(pinned, users),
             neededBy,
             hasLocation,
+            ...spots,
           },
           mark: hasLocation
             ? {
@@ -384,6 +393,7 @@ export function useMapObjectiveMarks({
                 users,
                 pinned,
                 selfNeedsObjective: selfState.selfNeedsObjective,
+                ...spots,
               }
             : null,
         });

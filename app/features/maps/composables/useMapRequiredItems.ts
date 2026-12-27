@@ -19,6 +19,8 @@ export interface RequiredItem {
   count: number;
   /** Objectives with a marker on this map where the item is used. */
   objectiveIds: string[];
+  /** Places to choose from when one objective accepts any of several. */
+  spotChoices?: number;
 }
 export interface TaskRequirement {
   taskId: string;
@@ -44,16 +46,23 @@ const getObjectiveNeeds = (objective: TaskObjective): Need[] => {
     ...keys.map((options): Need => ({ kind: 'key', options, count: 1 })),
   ].filter((need) => need.options.length > 0);
 };
-const addNeed = (items: RequiredItem[], need: Need, markedObjectiveIds: string[]) => {
+const addNeed = (
+  items: RequiredItem[],
+  need: Need,
+  markedObjectiveIds: string[],
+  spotChoices: number | undefined
+) => {
   const id = `${need.kind}:${itemChoiceKey(need.options)}`;
   const existing = items.find((item) => item.id === id);
   if (!existing) {
-    items.push({ id, ...need, objectiveIds: [...markedObjectiveIds] });
+    items.push({ id, ...need, objectiveIds: [...markedObjectiveIds], spotChoices });
     return;
   }
   // One key opens every door it fits; items are used up at each objective.
   if (need.kind === 'item') existing.count += need.count;
   existing.objectiveIds.push(...markedObjectiveIds);
+  // Each objective has its own places, so one number would be wrong for the row.
+  existing.spotChoices = undefined;
 };
 const compareGroups = (a: RequirementGroup, b: RequirementGroup): number =>
   Number(b.playerIds.includes('self')) - Number(a.playerIds.includes('self')) ||
@@ -77,6 +86,15 @@ export function useMapRequiredItems({
     return playerId === 'self'
       ? preferencesStore.getMapShowSelfObjectives
       : preferencesStore.getMapShowTeamObjectives;
+  };
+  /** The map draws a marker once, in its own category, even when several players need it. */
+  const isDrawn = (visibility: MapObjectiveVisibility | undefined): boolean => {
+    if (!visibility?.hasLocation) return false;
+    return {
+      pinned: preferencesStore.getMapShowPinnedObjectives,
+      self: preferencesStore.getMapShowSelfObjectives,
+      team: preferencesStore.getMapShowTeamObjectives,
+    }[visibility.category];
   };
   const isOnMap = (objective: TaskObjective): boolean =>
     objective.maps?.some((map) => mapIds.value.includes(map.id)) === true;
@@ -109,8 +127,9 @@ export function useMapRequiredItems({
     const group = groups.get(key) ?? { playerIds, tasks: [] };
     groups.set(key, group);
     const row = getTaskRow(group, task, objective);
-    const hasLocation = objectiveVisibility.value.get(objective.id)?.hasLocation === true;
-    for (const need of needs) addNeed(row.items, need, hasLocation ? [objective.id] : []);
+    const visibility = objectiveVisibility.value.get(objective.id);
+    const markedIds = isDrawn(visibility) ? [objective.id] : [];
+    for (const need of needs) addNeed(row.items, need, markedIds, visibility?.spotChoices);
   };
   return computed(() => {
     const groups = new Map<string, RequirementGroup>();

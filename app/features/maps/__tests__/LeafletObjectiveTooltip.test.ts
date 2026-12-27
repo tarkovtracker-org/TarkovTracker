@@ -251,4 +251,13 @@ describe('LeafletObjectiveTooltip', () => {
     expect(readOnly.wrapper.find('[data-testid="objective-complete-toggle"]').exists()).toBe(false);
     expect(readOnly.wrapper.find('[data-testid="objective-progress"]').exists()).toBe(false);
   });
+  it('says any highlighted spot works only when there is a choice', async () => {
+    const task = { id: 'task-1', name: 'Task' };
+    const choice = await setup(task, { spotChoices: 5 });
+    expect(choice.wrapper.get('[data-testid="objective-spot-choices"]').text()).toContain(
+      'maps.tooltip.any_spot'
+    );
+    const single = await setup(task);
+    expect(single.wrapper.find('[data-testid="objective-spot-choices"]').exists()).toBe(false);
+  });
 });
