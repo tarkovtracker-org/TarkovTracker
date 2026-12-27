@@ -5,7 +5,16 @@
  * sections count as consumed, and the client checks them again before using them.
  */
 export type ExtractRuleType =
-  'transfer' | 'coop' | 'activation' | 'empty' | 'train' | 'timer' | 'item' | 'chance' | 'unknown';
+  | 'transfer'
+  | 'coop'
+  | 'activation'
+  | 'empty'
+  | 'train'
+  | 'timer'
+  | 'item'
+  | 'skill'
+  | 'chance'
+  | 'unknown';
 export type ExtractCueType = 'green_flare' | 'flare' | 'green_smoke' | 'key';
 export type ExtractRule = {
   type: ExtractRuleType | ExtractCueType;
@@ -14,6 +23,9 @@ export type ExtractRule = {
   countPve?: number;
   vehicle?: boolean;
   slot?: string;
+  /** Game skill ID (e.g. `Endurance`) and the level a `skill` rule needs. */
+  skill?: string;
+  level?: number;
   percent?: number;
   percentPve?: number;
   min?: number;
@@ -51,6 +63,7 @@ const RULE_TYPES = new Set<string>([
   'train',
   'timer',
   'item',
+  'skill',
   'chance',
   'unknown',
 ]);
@@ -64,6 +77,7 @@ const NUMERIC_FIELDS = [
   'max',
   'minPve',
   'maxPve',
+  'level',
 ] as const;
 const optionalNumber = (value: unknown) =>
   value === undefined || (typeof value === 'number' && Number.isFinite(value) && value >= 0);
@@ -76,6 +90,7 @@ const REQUIRED_FIELDS: Record<string, string[]> = {
   item: ['item'],
   key: ['item'],
   empty: ['slot'],
+  skill: ['skill', 'level'],
 };
 const hasRequiredFields = (rule: JsonRecord): boolean =>
   (REQUIRED_FIELDS[rule.type as string] ?? []).every((field) => rule[field] !== undefined);
@@ -84,7 +99,7 @@ function validRule(value: unknown, types: Set<string>): boolean {
   return [
     NUMERIC_FIELDS.every((field) => optionalNumber(value[field])),
     optionalPercent(value.percent) && optionalPercent(value.percentPve),
-    optionalString(value.item) && optionalString(value.slot),
+    [value.item, value.slot, value.skill].every(optionalString),
     value.vehicle === undefined || typeof value.vehicle === 'boolean',
     hasRequiredFields(value),
   ].every(Boolean);
@@ -142,19 +157,33 @@ export function extractRuleSource(
 ): ExtractRuleSource | undefined {
   return SUPPORTED_MODES.has(mode) ? data.requirements.sources[captureMode(mode)] : undefined;
 }
+type ExtractIds = { mapId: string; extractId: string };
+function extractRuleEntry(data: ExtractRuleData, ids: ExtractIds): ExtractRuleEntry | undefined {
+  const maps = data.requirements.maps;
+  const map = Object.hasOwn(maps, ids.mapId) ? maps[ids.mapId] : undefined;
+  return map && Object.hasOwn(map, ids.extractId) ? map[ids.extractId] : undefined;
+}
+const entryRules = (entry: ExtractRuleEntry | undefined, mode: string): ExtractRule[] | undefined =>
+  entry?.rules ?? (mode === 'seasonal' ? entry?.seasonal : entry?.pvp);
 /**
  * The rule list for one extract in one app game mode: shared rules, else the mode's own list.
  * A mode without a capture has no rules, even when shared rules exist.
  */
 export function extractRulesForMode(
   data: ExtractRuleData,
-  ids: { mapId: string; extractId: string },
+  ids: ExtractIds,
   mode: string
 ): ExtractRule[] | undefined {
   if (!extractRuleSource(data, mode)) return undefined;
-  const maps = data.requirements.maps;
-  const map = Object.hasOwn(maps, ids.mapId) ? maps[ids.mapId] : undefined;
-  const entry = map && Object.hasOwn(map, ids.extractId) ? map[ids.extractId] : undefined;
-  if (entry?.rules) return entry.rules;
-  return mode === 'seasonal' ? entry?.seasonal : entry?.pvp;
+  return entryRules(extractRuleEntry(data, ids), mode);
+}
+/**
+ * Whether an extract exists only in another mode: its entry lists rules for the other capture and
+ * none for this one. tarkov.dev serves one extract list for every mode. An extract without an
+ * entry, or a mode without a capture, proves nothing, so neither counts as another mode's.
+ */
+export function isOtherModeExtract(data: ExtractRuleData, ids: ExtractIds, mode: string): boolean {
+  const entry = extractRuleEntry(data, ids);
+  if (!entry || !extractRuleSource(data, mode)) return false;
+  return entryRules(entry, mode) === undefined;
 }

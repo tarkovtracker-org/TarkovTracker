@@ -584,8 +584,8 @@ optional qualifier (price variance, train window). The data source and the not-l
 once per map, in a line at the map's lower-left corner, instead of in every popup. It names the
 game client version for the current mode, says when the map also uses curated cues, and gives
 the full client build and curation note on hover. Money, item handover, keys, gear, empty
-backpack/armor slots, flares, activation, green smoke, train, timer, conditional availability,
-and unknown requirements have distinct icons. These cues supplement faction glyphs and floor
+backpack/armor slots, flares, activation, green smoke, train, timer, skill level, conditional
+availability, and unknown requirements have distinct icons. These cues supplement faction glyphs and floor
 badges; they never indicate live raid availability or replace the in-raid extraction list.
 
 The rules come from the data overlay, because the public static API omits equipment
@@ -611,6 +611,11 @@ line when the data arrives.
 
 Rules shared by the Regular and Seasonal captures sit in `rules`; otherwise `pvp` and `seasonal`
 keep their own lists, and a mode without a capture has no rules (an unknown-requirements cue).
+tarkov.dev serves one extract list for every mode, so an extract whose entry lists rules only for
+the other capture is hidden from the map and its Layers rows. Extracts without an entry stay
+visible in every mode, as does everything before the rules load or when the current mode has no
+capture. A `skill` rule carries the game skill ID and required `level`; the popup uses the
+skill name the task catalog provides and falls back to the ID.
 PvE has no session of its own, so it reads the regular definitions' `countPve` / `percentPve` /
 `minPve` / `maxPve` values. A chance that is 100% in the current mode shows nothing, so an exit closed only in PvE shows its chance only in PvE. Never join translated names or assume a
 same-named exit on another map has the same requirements. Unmatched or incomplete exits keep an
