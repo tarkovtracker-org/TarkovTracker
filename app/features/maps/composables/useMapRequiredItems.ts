@@ -108,12 +108,17 @@ export function useMapRequiredItems({
     const neededBy = objectiveVisibility.value.get(objective.id)?.neededBy ?? [];
     return isOnMap(objective) ? neededBy.filter((playerId) => isShown(task, playerId)) : [];
   };
-  /** Extra progress on one objective never counts toward another, so this stays per objective. */
+  /**
+   * Extra progress on one objective never counts toward another, so this stays per objective. A full
+   * count on an open objective means collected but not placed, or a reopened quest, so the player
+   * still has to bring everything.
+   */
   const getRemaining = (playerId: string, objective: TaskObjective): number => {
     const store = progressStore.teamStores[playerId];
     const count = store ? getters.getObjectiveCount(store.$state)(objective.id) : 0;
     const recorded = Number.isFinite(count) ? Math.max(0, count) : 0;
-    return Math.max(0, (objective.count ?? 1) - recorded);
+    const required = objective.count ?? 1;
+    return recorded < required ? required - recorded : required;
   };
   const getTaskRow = (group: RequirementGroup, task: Task, objective: TaskObjective) => {
     const existing = group.tasks.find((row) => row.taskId === task.id);

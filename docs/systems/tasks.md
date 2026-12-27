@@ -821,7 +821,8 @@ control markers separately. The summary lists required equipment and keys by tas
 from the same visibility records, and groups items needed by exactly the same players in the same
 quantity. Each player's recorded count in their current mode is subtracted from each objective's
 required quantity before summing, so extra progress on one objective never covers another. A full
-count drops the item but keeps the objective's keys and does not mark it complete. Everyone who
+count on an open objective subtracts nothing: the items are collected but not placed, or the quest
+was reopened, so they stay listed until the objective is complete. Everyone who
 needs a key shares one row for it, whatever quantities they have left. Groups with the
 local player come first and pinned tasks lead each list. Task names link to the task card. Items
 with a marker on the map open it, moving to the next objective on each click. Pinned tasks follow

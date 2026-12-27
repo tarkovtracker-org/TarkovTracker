@@ -6,6 +6,7 @@ import MapRequiredItemsSummary from '@/features/maps/MapRequiredItemsSummary.vue
 import { useNeededItemProgress } from '@/features/neededitems/useNeededItemProgress';
 import { jumpToMapObjectiveKey } from '@/features/tasks/task-context';
 import { useTarkovStore } from '@/stores/useTarkov';
+import { completeTaskForProgress, uncompleteTaskForProgress } from '@/utils/tasks/progress';
 import type { MapObjectiveVisibility } from '@/composables/useMapObjectiveMarks';
 import type { TarkovItem, Task, TaskObjective } from '@/types/tarkov';
 mockNuxtImport('useI18n', () => () => ({
@@ -206,10 +207,21 @@ describe('MapRequiredItemsSummary', () => {
     progress.increase(need);
     progress.increase(need);
     await nextTick();
-    expect(wrapper.find('[data-testid="map-required-items"]').exists()).toBe(false);
+    // All collected, but still to be placed in the raid.
+    expect(readChips(wrapper)).toEqual({ self: ['cam x3'] });
     progress.decrease(need);
     await nextTick();
     expect(readChips(wrapper)).toEqual({ self: ['cam'] });
+  });
+  it('lists every item again when a completed quest is reopened', () => {
+    const store = useTarkovStore();
+    const options = { store, taskId: 'camera', tasksMap: new Map([['camera', camera]]) };
+    completeTaskForProgress(options);
+    uncompleteTaskForProgress(options);
+    expect(store.getObjectiveCount('camera-obj')).toBe(3);
+    expect(store.isTaskObjectiveComplete('camera-obj')).toBe(false);
+    const wrapper = mountSummary([camera], { 'camera-obj': ['self'] });
+    expect(readChips(wrapper)).toEqual({ self: ['cam x3'] });
   });
   it('counts progress per objective so extra items on one never cover another', () => {
     const store = useTarkovStore();
@@ -227,7 +239,7 @@ describe('MapRequiredItemsSummary', () => {
       b: self,
       surplus: self,
     });
-    expect(readChips(wrapper)).toEqual({ self: ['cam x4'] });
+    expect(readChips(wrapper)).toEqual({ self: ['cam x6'] });
   });
   it.each([-1, NaN])('ignores an invalid saved count (%s)', (count) => {
     useTarkovStore().$patch({ pvp: { taskObjectives: { 'camera-obj': { count } } } });
@@ -250,9 +262,9 @@ describe('MapRequiredItemsSummary', () => {
     mateProgress.taskObjectives = { 'camera-obj': { count: 1 } };
     await nextTick();
     expect(readChips(wrapper)).toEqual({ self: ['cam x3'], mate: ['cam x2'] });
-    useTarkovStore().setObjectiveCount('camera-obj', 3);
+    useTarkovStore().setObjectiveCount('camera-obj', 2);
     await nextTick();
-    expect(readChips(wrapper)).toEqual({ mate: ['cam x2'] });
+    expect(readChips(wrapper)).toEqual({ self: ['cam'], mate: ['cam x2'] });
   });
   it('shares one key row when players have different counts on an objective without items', () => {
     mateProgress.taskObjectives = { kills: { count: 1 } };
@@ -277,14 +289,14 @@ describe('MapRequiredItemsSummary', () => {
       mate: ['marker x2'],
     });
   });
-  it('keeps the keys of an unfinished objective when its item count is full', () => {
+  it('keeps the item and keys of an unfinished objective when its item count is full', () => {
     useTarkovStore().setObjectiveCount('mark', 1);
     const task = makeTask(
       'mark-task',
       plant('mark', [item('marker')], { requiredKeys: [[item('key')]] })
     );
     const wrapper = mountSummary([task], { mark: ['self'] });
-    expect(readRows(wrapper)).toEqual({ self: ['mark-task key:key'] });
+    expect(readRows(wrapper)).toEqual({ self: ['mark-task item:marker key:key'] });
   });
   it('lists a key once however many doors it opens', () => {
     const mark = (id: string, requiredKeys: TarkovItem[][]) =>
