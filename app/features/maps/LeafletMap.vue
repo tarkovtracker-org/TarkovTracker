@@ -1446,11 +1446,12 @@
     };
     const unpinAndHide = () => {
       isPinned = false;
-      setLayerSelected(false);
+      // Closing a hover popup leaves the highlights of the pinned one alone.
       if (activePinnedPopupCleanup === unpinAndHide) {
         activePinnedPopupCleanup = null;
+        setLayerSelected(false);
+        setJumpedObjective(null);
       }
-      setJumpedObjective(null);
       if (mapInstance.value) {
         restoreMapFocusAfterPopupClose(
           popup.getElement() ?? null,

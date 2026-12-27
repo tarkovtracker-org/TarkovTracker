@@ -723,8 +723,11 @@ whole map needs, centers the objective and zooms in until its marker
 stands alone. If another objective shares its spot, such as one directly above on another floor, the
 marker shows the jump target instead of the number while the popup is open.
 An objective with several places is framed with all of them in view and highlighted. When a plant or
-mark objective needs fewer items than it has places, `objectiveSpots.ts` counts the choices, and the
+mark objective needs one item and has several places, `objectiveSpots.ts` counts the choices, and the
 summary and popup say that any one works. Copies of one place count once.
+
+In the whole-team view, `ObjectiveNeedsBadge.vue` shows who still needs an objective inside its item
+row, or after the description without one. Its color is the map's Regular, Pinned or Team color.
 
 `app/utils/maps/objectiveColors.ts` owns category, quest and objective-type colors,
 color-blind-safe palettes and overrides. Stable automatic colors use pre-hide `mapTaskIds`.

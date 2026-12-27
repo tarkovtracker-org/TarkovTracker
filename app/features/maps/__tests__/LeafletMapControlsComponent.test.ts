@@ -1719,6 +1719,16 @@ describe('LeafletMap controls', () => {
       expect(mockMapInstance.fitBounds.mock.calls[0]?.[0]).toHaveLength(3);
       expect(placeGlyphs.every((glyph) => glyph.classList.contains('is-selected'))).toBe(true);
       const placesPopup = popups.findLast((entry) => entry.isOpen);
+      // Hovering another place and closing that popup keeps the pinned one's highlights.
+      const [otherPlace] = circleMarker.mock.results.slice(-3).map(({ value }) => value);
+      otherPlace.handlers
+        .get('mouseover')
+        ?.forEach((handler: (event: object) => void) => handler({}));
+      const hoverPopup = popups.findLast((entry) => entry.isOpen);
+      expect(hoverPopup).not.toBe(placesPopup);
+      hoverPopup?.element.querySelector<HTMLButtonElement>('button')?.click();
+      expect(hoverPopup?.isOpen).toBe(false);
+      expect(placeGlyphs.every((glyph) => glyph.classList.contains('is-selected'))).toBe(true);
       placesPopup?.element.querySelector<HTMLButtonElement>('button')?.click();
       expect(placeGlyphs.some((glyph) => glyph.classList.contains('is-selected'))).toBe(false);
       const storyStatuses = ['available', 'locked', 'uncertain', 'completed'] as const;

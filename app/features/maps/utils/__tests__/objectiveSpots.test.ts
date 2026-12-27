@@ -16,6 +16,7 @@ describe('countSpotChoices', () => {
   it.each([
     ['one item and several places', { type: 'plantItem', count: 1 }, spots, 3],
     ['a missing count as one item', { type: 'mark' }, spots, 3],
+    ['two items for three places', { type: 'plantItem', count: 2 }, spots, undefined],
     ['an item for every place', { type: 'plantItem', count: 3 }, spots, undefined],
     ['a single place', { type: 'plantItem', count: 1 }, [spot(0)], undefined],
     ['one place listed twice', { type: 'mark', count: 1 }, [spot(0), spot(0)], undefined],

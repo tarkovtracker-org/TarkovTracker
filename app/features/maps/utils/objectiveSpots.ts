@@ -9,20 +9,20 @@ const middle = (values: number[]) => (Math.min(...values) + Math.max(...values))
 const isSameSpot = (a: { x: number; z: number }, b: { x: number; z: number }) =>
   Math.hypot(a.x - b.x, a.z - b.z) < SAME_SPOT_METERS;
 /**
- * How many places the player can choose from when an objective needs fewer items than it has
- * places. Undefined when there is no choice to make.
+ * How many places the player can choose from when any single one finishes the objective.
+ * Undefined when there is no choice to make or more than one item is needed.
  */
 export function countSpotChoices(
   map: TarkovMap | undefined,
   { type, count }: Pick<TaskObjective, 'type' | 'count'>,
   zones: MapZone[]
 ): number | undefined {
-  if (!map || zones.length < 2 || !PLACEMENT_TYPES.has(type ?? '')) return undefined;
+  if (!map || (count ?? 1) > 1 || !PLACEMENT_TYPES.has(type ?? '')) return undefined;
   const spots = objectiveAreas(map, zones)
     .map(({ outline }) => ({
       x: middle(outline.map(({ x }) => x)),
       z: middle(outline.map(({ z }) => z)),
     }))
     .filter((spot, index, all) => all.findIndex((other) => isSameSpot(spot, other)) === index);
-  return spots.length > (count ?? 1) ? spots.length : undefined;
+  return spots.length > 1 ? spots.length : undefined;
 }
