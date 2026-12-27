@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   findObjectiveMapInfo,
+  getDrawableObjectiveMapIds,
   getObjectiveMapId,
-  getObjectiveMapIds,
   hasObjectiveCoordinates,
   hasObjectiveGpsPoint,
 } from '@/utils/maps/mapLocations';
@@ -98,17 +98,27 @@ describe('getObjectiveMapId', () => {
     expect(getObjectiveMapId({ id: 'obj-1', taskId: 'task-1' })).toBeNull();
   });
 });
-describe('getObjectiveMapIds', () => {
-  it('collects unique map IDs across zones and possible locations in priority order', () => {
+describe('getDrawableObjectiveMapIds', () => {
+  const outline = [point, { x: 2, y: 2, z: 3 }, { x: 2, y: 2, z: 4 }];
+  it('collects unique map IDs from drawable zones and possible locations in priority order', () => {
     const objective: TaskObjective = {
       id: 'obj-1',
       taskId: 'task-1',
-      zones: [{ map: { id: 'lab' } }, { map: { id: 'lab-dark' } }, { map: { id: 'lab' } }],
-      possibleLocations: [{ map: { id: 'lab-dark' } }, { map: { id: 'woods' } }],
+      zones: [
+        { map: { id: 'lab' }, outline },
+        { map: { id: 'lab-dark' }, position: point },
+        { map: { id: 'empty-zone' }, outline: [point, point] },
+        { map: { id: 'lab' }, outline },
+      ],
+      possibleLocations: [
+        { map: { id: 'lab-dark' }, positions: [point] },
+        { map: { id: 'woods' }, positions: [point] },
+        { map: { id: 'empty-loc' }, positions: [] },
+      ],
     };
-    expect(getObjectiveMapIds(objective)).toEqual(['lab', 'lab-dark', 'woods']);
+    expect(getDrawableObjectiveMapIds(objective)).toEqual(['lab', 'lab-dark', 'woods']);
   });
-  it('collects all listed maps when an objective has no direct location maps', () => {
+  it('collects all listed maps when an objective has no direct map entries', () => {
     const multiMaps = {
       'task-1': [
         { objectiveID: 'obj-1', mapID: 'lab' },
@@ -116,12 +126,12 @@ describe('getObjectiveMapIds', () => {
         { objectiveID: 'obj-1', mapID: '' },
       ],
     };
-    expect(getObjectiveMapIds({ id: 'obj-1', taskId: 'task-1' }, multiMaps)).toEqual([
+    expect(getDrawableObjectiveMapIds({ id: 'obj-1', taskId: 'task-1' }, multiMaps)).toEqual([
       'lab',
       'lab-dark',
     ]);
   });
-  it('includes listed maps alongside direct locations only when GPS coordinates exist', () => {
+  it('includes listed maps alongside direct locations only when GPS has both x and y', () => {
     const multiMaps = {
       'task-1': [
         { objectiveID: 'obj-1', mapID: 'lab' },
@@ -131,23 +141,30 @@ describe('getObjectiveMapIds', () => {
     const objective: TaskObjective = {
       id: 'obj-1',
       taskId: 'task-1',
-      zones: [{ map: { id: 'lab' } }],
+      zones: [{ map: { id: 'lab' }, outline }],
     };
-    expect(getObjectiveMapIds(objective, multiMaps)).toEqual(['lab']);
+    expect(getDrawableObjectiveMapIds(objective, multiMaps)).toEqual(['lab']);
     expect(
-      getObjectiveMapIds(objective, multiMaps, {
+      getDrawableObjectiveMapIds(objective, multiMaps, {
+        'task-1': [{ objectiveID: 'obj-1', x: 10 }],
+      })
+    ).toEqual(['lab']);
+    expect(
+      getDrawableObjectiveMapIds(objective, multiMaps, {
         'task-1': [{ objectiveID: 'obj-1', x: 10, y: 20 }],
       })
     ).toEqual(['lab', 'lab-dark']);
   });
   it('returns an empty list without a task ID or with malformed location arrays', () => {
-    expect(getObjectiveMapIds({ id: 'obj-1', zones: [{ map: { id: 'lab' } }] })).toEqual([]);
+    expect(
+      getDrawableObjectiveMapIds({ id: 'obj-1', zones: [{ map: { id: 'lab' }, outline }] })
+    ).toEqual([]);
     const malformed = {
       id: 'obj-1',
       taskId: 'task-1',
       zones: [null],
       possibleLocations: { map: { id: 'lab' } },
     } as unknown as TaskObjective;
-    expect(getObjectiveMapIds(malformed)).toEqual([]);
+    expect(getDrawableObjectiveMapIds(malformed)).toEqual([]);
   });
 });

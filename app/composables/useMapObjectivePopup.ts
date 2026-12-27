@@ -2,7 +2,7 @@ import { resolveSelectedMapIds } from '@/features/tasks/taskCardHelpers';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { logger } from '@/utils/logger';
-import { getObjectiveMapIds } from '@/utils/maps/mapLocations';
+import { getDrawableObjectiveMapIds, getObjectiveMapId } from '@/utils/maps/mapLocations';
 export type LeafletMapRef = {
   activateObjectivePopup: (id: string, options?: { zoom?: boolean }) => boolean;
   closeActivePopup: () => void;
@@ -37,12 +37,8 @@ export function useMapObjectivePopup({
     });
     popupActivateTimers.value = [];
   };
-  const findObjectiveMapIds = (objectiveId: string): string[] => {
-    const objective = metadataStore.objectives.find((o) => o.id === objectiveId);
-    return objective
-      ? getObjectiveMapIds(objective, metadataStore.objectiveMaps, metadataStore.objectiveGPS)
-      : [];
-  };
+  const findObjective = (objectiveId: string) =>
+    metadataStore.objectives.find((o) => o.id === objectiveId);
   const activateObjectivePopupWithRetry = (objectiveId: string) => {
     clearPopupActivateTimers();
     let attempts = 1;
@@ -85,12 +81,22 @@ export function useMapObjectivePopup({
   };
   const getCurrentMapIds = (): string[] =>
     resolveSelectedMapIds(preferencesStore.getTaskMapView, metadataStore.mapsWithSvg ?? []);
-  /** The objective's map when none of its locations belong to the map already on screen. */
+  const resolveTargetMapId = (objectiveId: string, currentMapIds: string[]): string | null => {
+    const objective = findObjective(objectiveId);
+    if (!objective) return null;
+    const drawableMapIds = getDrawableObjectiveMapIds(
+      objective,
+      metadataStore.objectiveMaps,
+      metadataStore.objectiveGPS
+    );
+    if (drawableMapIds.some((mapId) => currentMapIds.includes(mapId))) return null;
+    return drawableMapIds[0] ?? getObjectiveMapId(objective, metadataStore.objectiveMaps);
+  };
+  /** The objective's map when none of its drawable locations belong to the map already on screen. */
   const findMapToShow = (objectiveId: string): string | null => {
-    const targetMapIds = findObjectiveMapIds(objectiveId);
-    if (targetMapIds.length === 0) return null;
     const currentMapIds = getCurrentMapIds();
-    return targetMapIds.some((mapId) => currentMapIds.includes(mapId)) ? null : targetMapIds[0]!;
+    const targetMapId = resolveTargetMapId(objectiveId, currentMapIds);
+    return targetMapId && !currentMapIds.includes(targetMapId) ? targetMapId : null;
   };
   /** Show the map and give it time to render, unless a newer jump or unmount takes over. */
   const showTaskMap = async (mapId: string, requestId: number): Promise<void> => {

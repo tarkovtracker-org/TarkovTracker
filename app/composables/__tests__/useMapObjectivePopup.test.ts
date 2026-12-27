@@ -10,8 +10,15 @@ const createMetadataStore = (
   objectives: Array<{
     id: string;
     taskId?: string;
-    zones?: Array<{ map?: { id?: string } }>;
-    possibleLocations?: Array<{ map?: { id?: string } }>;
+    zones?: Array<{
+      map?: { id?: string };
+      position?: { x: number; z: number };
+      outline?: Array<{ x: number; z: number }>;
+    }>;
+    possibleLocations?: Array<{
+      map?: { id?: string };
+      positions?: Array<{ x: number; z: number }>;
+    }>;
   }> = [],
   objectiveMaps: Record<string, Array<{ objectiveID: string; mapID: string }>> = {},
   objectiveGPS: Record<string, Array<{ objectiveID: string; x?: number; y?: number }>> = {},
@@ -272,13 +279,17 @@ describe('useMapObjectivePopup', () => {
       result.cleanup();
       wrapper.unmount();
     });
-    it('stays on the current map when a multi-map objective also has a location on it', async () => {
+    it('stays on the current map when a multi-map objective also has a drawable location on it', async () => {
+      const point = { x: 1, z: 2 };
       const mocks = mockSetup({
         objectives: [
           {
             id: 'flash-drive',
             taskId: 'terragroup',
-            possibleLocations: [{ map: { id: 'lab' } }, { map: { id: 'lab-dark' } }],
+            possibleLocations: [
+              { map: { id: 'lab' }, positions: [point] },
+              { map: { id: 'lab-dark' }, positions: [point] },
+            ],
           },
         ],
         mapsWithSvg: [
@@ -297,13 +308,44 @@ describe('useMapObjectivePopup', () => {
       result.cleanup();
       wrapper.unmount();
     });
+    it('switches to the drawable location when the current map entry has empty geometry', async () => {
+      const point = { x: 1, z: 2 };
+      const mocks = mockSetup({
+        objectives: [
+          {
+            id: 'empty-local',
+            taskId: 'task-1',
+            possibleLocations: [
+              { map: { id: 'lab' }, positions: [point] },
+              { map: { id: 'woods' }, positions: [] },
+            ],
+          },
+        ],
+        mapsWithSvg: [
+          { id: 'lab', mergedIds: ['lab'] },
+          { id: 'woods', mergedIds: ['woods'] },
+        ],
+        mapView: 'woods',
+        activateResult: true,
+      });
+      const { result, wrapper } = await setupComposable(mocks);
+      await result.jumpToMapObjective('empty-local');
+      expect(mocks.preferencesStore.setTaskMapView).toHaveBeenCalledWith('lab');
+      result.cleanup();
+      wrapper.unmount();
+    });
     it('stays on the current map when a GPS-backed objective is listed on it', async () => {
+      const outline = [
+        { x: 0, z: 0 },
+        { x: 1, z: 0 },
+        { x: 1, z: 1 },
+      ];
       const mocks = mockSetup({
         objectives: [
           {
             id: 'flash-drive',
             taskId: 'terragroup',
-            zones: [{ map: { id: 'lab' } }],
+            zones: [{ map: { id: 'lab' }, outline }],
           },
         ],
         objectiveMaps: {
@@ -325,12 +367,17 @@ describe('useMapObjectivePopup', () => {
       wrapper.unmount();
     });
     it('switches to the objective map when listed on the current map without local coordinates', async () => {
+      const outline = [
+        { x: 0, z: 0 },
+        { x: 1, z: 0 },
+        { x: 1, z: 1 },
+      ];
       const mocks = mockSetup({
         objectives: [
           {
             id: 'flash-drive',
             taskId: 'terragroup',
-            zones: [{ map: { id: 'lab' } }],
+            zones: [{ map: { id: 'lab' }, outline }],
           },
         ],
         objectiveMaps: {
@@ -349,12 +396,17 @@ describe('useMapObjectivePopup', () => {
       wrapper.unmount();
     });
     it('stays on a merged map when the objective belongs to one of its variants', async () => {
+      const outline = [
+        { x: 0, z: 0 },
+        { x: 1, z: 0 },
+        { x: 1, z: 1 },
+      ];
       const mocks = mockSetup({
         objectives: [
           {
             id: 'gz-obj',
             taskId: 'task-1',
-            zones: [{ map: { id: 'ground-zero-21' } }],
+            zones: [{ map: { id: 'ground-zero-21' }, outline }],
           },
         ],
         mapsWithSvg: [{ id: 'ground-zero', mergedIds: ['ground-zero', 'ground-zero-21'] }],

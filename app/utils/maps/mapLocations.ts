@@ -44,8 +44,26 @@ const someEntry = <T>(entries: readonly T[] | undefined, test: (entry: T) => boo
 export const hasObjectiveCoordinates = (objective: TaskObjective): boolean =>
   someEntry(objective.zones, (zone) => hasPoints(zone?.outline)) ||
   someEntry(objective.possibleLocations, (location) => hasPoints(location?.positions));
+type ObjectiveZoneEntry = NonNullable<TaskObjective['zones']>[number];
+type ObjectivePossibleLocationEntry = NonNullable<TaskObjective['possibleLocations']>[number];
+const isDrawableZone = (zone: ObjectiveZoneEntry | null | undefined): boolean =>
+  (Array.isArray(zone?.outline) && zone.outline.length >= 3) || Boolean(zone?.position);
+const isDrawablePossibleLocation = (
+  location: ObjectivePossibleLocationEntry | null | undefined
+): boolean => Array.isArray(location?.positions) && location.positions.length > 0;
+const hasDrawableGpsPoint = (
+  objectiveGps: TaskObjectiveIndex<ObjectiveGPSInfo> | undefined,
+  { id, taskId }: TaskObjectiveRef
+): boolean => {
+  const point = objectiveGps?.[taskId]?.find((entry) => entry.objectiveID === id);
+  return point?.x != null && point?.y != null;
+};
 const entryMapIds = (entries?: readonly { map?: { id?: string } }[]): string[] =>
   Array.isArray(entries) ? entries.flatMap((entry) => (entry?.map?.id ? [entry.map.id] : [])) : [];
+const drawableEntryMapIds = <T extends { map?: { id?: string } }>(
+  entries: readonly T[] | undefined,
+  isDrawable: (entry: T) => boolean
+): string[] => (Array.isArray(entries) ? entryMapIds(entries.filter(isDrawable)) : []);
 const getListedMapIds = (
   objectiveMaps: TaskObjectiveIndex<ObjectiveMapInfo> | undefined,
   { id, taskId }: TaskObjectiveRef
@@ -54,27 +72,36 @@ const getListedMapIds = (
     .filter((info) => info.objectiveID === id)
     .map((info) => info.mapID)
     .filter(Boolean);
-/** All map IDs where the objective has zones, possible locations or listed map entries. */
-export function getObjectiveMapIds(
+const hasDirectMapEntries = (objective: TaskObjective): boolean =>
+  entryMapIds(objective.zones).length > 0 || entryMapIds(objective.possibleLocations).length > 0;
+/** Map IDs where the renderer can actually draw a marker for this objective. */
+export function getDrawableObjectiveMapIds(
   objective: TaskObjective,
   objectiveMaps?: TaskObjectiveIndex<ObjectiveMapInfo>,
   objectiveGps?: TaskObjectiveIndex<ObjectiveGPSInfo>
 ): string[] {
   const { id, taskId } = objective;
   if (!taskId) return [];
-  const locationMaps = [
-    ...entryMapIds(objective.zones),
-    ...entryMapIds(objective.possibleLocations),
+  const drawableMaps = [
+    ...drawableEntryMapIds(objective.zones, isDrawableZone),
+    ...drawableEntryMapIds(objective.possibleLocations, isDrawablePossibleLocation),
   ];
   const includeListed =
-    locationMaps.length === 0 || hasObjectiveGpsPoint(objectiveGps, { id, taskId });
+    !hasDirectMapEntries(objective) || hasDrawableGpsPoint(objectiveGps, { id, taskId });
   const listedMaps = includeListed ? getListedMapIds(objectiveMaps, { id, taskId }) : [];
-  return [...new Set([...locationMaps, ...listedMaps])];
+  return [...new Set([...drawableMaps, ...listedMaps])];
 }
 /** The objective's map: its first zone's, else its first possible location's, else its listed map. */
 export function getObjectiveMapId(
   objective: TaskObjective,
   objectiveMaps?: TaskObjectiveIndex<ObjectiveMapInfo>
 ): string | null {
-  return getObjectiveMapIds(objective, objectiveMaps)[0] ?? null;
+  const { id, taskId } = objective;
+  if (!taskId) return null;
+  const fallbackMaps = [
+    ...entryMapIds(objective.zones),
+    ...entryMapIds(objective.possibleLocations),
+    ...getListedMapIds(objectiveMaps, { id, taskId }),
+  ];
+  return fallbackMaps[0] ?? null;
 }
