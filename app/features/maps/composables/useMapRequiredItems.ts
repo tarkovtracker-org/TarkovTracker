@@ -2,6 +2,7 @@ import { getObjectiveEquipmentItems } from '@/features/tasks/task-objective-equi
 import { resolveSelectedMapIds } from '@/features/tasks/taskCardHelpers';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useProgressStore } from '@/stores/useProgress';
+import { useTarkovStore } from '@/stores/useTarkov';
 import type { ComputedRef } from '#imports';
 import type { TarkovItem, Task, TaskObjective } from '@/types/tarkov';
 interface MapRequiredItemsOptions {
@@ -37,19 +38,26 @@ const bumpEquipmentCount = (
 };
 const addObjectiveEquipment = (
   itemCounts: Map<string, EquipmentCount>,
-  objective: TaskObjective
+  objective: TaskObjective,
+  remaining: number
 ): void => {
-  const addCount = objective.count ?? 1;
+  if (remaining <= 0) return;
   for (const item of getObjectiveEquipmentItems(objective, 'bring')) {
     if (item.id) {
-      bumpEquipmentCount(itemCounts, item.id, item, addCount);
+      bumpEquipmentCount(itemCounts, item.id, item, remaining);
     }
   }
 };
-const aggregateEquipment = (objectives: TaskObjective[]): EquipmentCount[] => {
+const aggregateEquipment = (
+  objectives: TaskObjective[],
+  getObjectiveCount: (id: string) => number
+): EquipmentCount[] => {
   const itemCounts = new Map<string, EquipmentCount>();
   for (const objective of objectives) {
-    addObjectiveEquipment(itemCounts, objective);
+    // Surplus progress on one objective cannot satisfy another that uses the same item.
+    const count = getObjectiveCount(objective.id);
+    const recorded = Number.isFinite(count) ? Math.max(0, count) : 0;
+    addObjectiveEquipment(itemCounts, objective, (objective.count ?? 1) - recorded);
   }
   return Array.from(itemCounts.values()).sort((a, b) => compareByShortName(a.item, b.item));
 };
@@ -94,6 +102,7 @@ export function useMapRequiredItems({ mapId, objectiveFilter, tasks }: MapRequir
   hasContent: ComputedRef<boolean>;
 } {
   const progressStore = useProgressStore();
+  const tarkovStore = useTarkovStore();
   const metadata = useMetadataStore();
   const mapIds = computed(() => resolveSelectedMapIds(mapId.value, metadata.mapsWithSvg));
   const eligibleObjectives = computed(() =>
@@ -105,7 +114,9 @@ export function useMapRequiredItems({ mapId, objectiveFilter, tasks }: MapRequir
       })
     )
   );
-  const aggregatedItems = computed(() => aggregateEquipment(eligibleObjectives.value));
+  const aggregatedItems = computed(() =>
+    aggregateEquipment(eligibleObjectives.value, tarkovStore.getObjectiveCount)
+  );
   const equipment = computed(() => aggregatedItems.value.map((entry) => entry.item));
   const equipmentCounts = computed(() => {
     const counts: Record<string, number> = {};

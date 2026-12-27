@@ -807,6 +807,9 @@ control markers separately. The summary uses `selfNeedsObjective` and includes o
 equipment/alternative key groups that the player still needs. Aggregate pinned and active
 separately, following their own toggles. Team visibility never changes the summary.
 Bring-mode includes canonical `objective.item` for bring objectives without `items`.
+Subtract the player's recorded count in the current mode from each objective's required
+quantity before summing by item. Only positive remainders contribute. Reaching the required
+count alone does not hide an unfinished objective's keys or mark the objective complete.
 
 Apply local hidden task IDs after filters and categories. Hidden tasks leave visible marks and
 summaries and move into a collapsed list, without being dropped from the filtered task set.

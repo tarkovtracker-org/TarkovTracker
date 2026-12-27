@@ -1,6 +1,10 @@
 import { mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import MapRequiredItemsSummary from '@/features/maps/MapRequiredItemsSummary.vue';
+import { useNeededItemProgress } from '@/features/neededitems/useNeededItemProgress';
+import { useTarkovStore } from '@/stores/useTarkov';
 import type { MapObjectiveVisibility } from '@/composables/useMapObjectiveMarks';
 import type { Task, TaskObjective } from '@/types/tarkov';
 import type { ComponentCustomProperties } from 'vue';
@@ -93,7 +97,14 @@ describe('MapRequiredItemsSummary', () => {
     (JSON.parse(element.attributes('data-equipment') ?? '[]') as Array<{ id: string }>).map(
       (item) => item.id
     );
+  const equipmentCounts = (element: { attributes: (key: string) => string | undefined }) =>
+    JSON.parse(element.attributes('data-counts') ?? '{}') as Record<string, number>;
+  const plantTask = (id: string, count: number): Task => ({
+    id,
+    objectives: [{ id, type: 'plantItem', maps: [{ id: mapId }], item: { id: 'item-1' }, count }],
+  });
   beforeEach(() => {
+    setActivePinia(createPinia());
     mockProgressStore.objectiveCompletions = {};
     mockPreferencesStore.getPinnedTaskIds = [];
     mockPreferencesStore.getMapShowPinnedObjectives = true;
@@ -108,14 +119,89 @@ describe('MapRequiredItemsSummary', () => {
     const equipment = JSON.parse(equipmentSummary.attributes('data-equipment') ?? '[]') as Array<{
       id: string;
     }>;
-    const counts = JSON.parse(equipmentSummary.attributes('data-counts') ?? '{}') as Record<
-      string,
-      number
-    >;
     expect(equipment.map((item) => item.id)).toEqual(['item-1']);
-    expect(counts).toEqual({ 'item-1': 2 });
+    expect(equipmentCounts(equipmentSummary)).toEqual({ 'item-1': 2 });
     expect(wrapper.text()).toContain('page.tasks.map.required_items_summary');
     expect(wrapper.find('[data-variant="keys"]').exists()).toBe(false);
+  });
+  it('updates the mounted summary when a player records or undoes partial progress', async () => {
+    const progress = useNeededItemProgress();
+    const need = {
+      needType: 'taskObjective' as const,
+      taskId: task.id,
+      id: 'obj-1',
+      item: { id: 'item-1' },
+      count: 2,
+    };
+    const wrapper = mountSummary([task]);
+    const counts = () => equipmentCounts(wrapper.get('[data-variant="equipment"]'));
+    progress.increase(need);
+    await nextTick();
+    expect(counts()).toEqual({ 'item-1': 1 });
+    progress.increase(need);
+    await nextTick();
+    expect(wrapper.find('[data-variant="equipment"]').exists()).toBe(false);
+    progress.decrease(need);
+    await nextTick();
+    expect(counts()).toEqual({ 'item-1': 1 });
+  });
+  it.each([-1, NaN])('ignores invalid saved progress (%s)', (count) => {
+    useTarkovStore().$patch({ pvp: { taskObjectives: { 'obj-1': { count } } } });
+    const wrapper = mountSummary([task]);
+    expect(equipmentCounts(wrapper.get('[data-variant="equipment"]'))).toEqual({ 'item-1': 2 });
+  });
+  it('sums remaining quantities per objective without using surplus or teammate-only needs', () => {
+    const store = useTarkovStore();
+    store.setObjectiveCount('a', 2);
+    store.setObjectiveCount('b', 1);
+    store.setObjectiveCount('surplus', 6);
+    const tasks = [
+      plantTask('a', 3),
+      plantTask('b', 4),
+      plantTask('surplus', 2),
+      plantTask('team', 3),
+    ];
+    const visibility = new Map<string, MapObjectiveVisibility>([
+      ['a', { category: 'self', selfNeedsObjective: true }],
+      ['b', { category: 'self', selfNeedsObjective: true }],
+      ['surplus', { category: 'self', selfNeedsObjective: true }],
+      ['team', { category: 'team', selfNeedsObjective: false }],
+    ]);
+    const wrapper = mountSummary(tasks, visibility);
+    expect(equipmentCounts(wrapper.get('[data-variant="equipment"]'))).toEqual({ 'item-1': 4 });
+  });
+  it('keeps the same item separate by pin group and reads only the current mode', async () => {
+    mockPreferencesStore.getPinnedTaskIds = ['pinned'];
+    const store = useTarkovStore();
+    store.setObjectiveCount('pinned', 2);
+    store.setObjectiveCount('active', 1);
+    const wrapper = mountSummary([plantTask('pinned', 3), plantTask('active', 3)]);
+    const counts = () => wrapper.findAll('[data-variant="equipment"]').map(equipmentCounts);
+    expect(counts()).toEqual([{ 'item-1': 1 }, { 'item-1': 2 }]);
+    store.currentGameMode = 'pve';
+    await nextTick();
+    expect(counts()).toEqual([{ 'item-1': 3 }, { 'item-1': 3 }]);
+  });
+  it('keeps keys for an unfinished objective even when its equipment count is full', () => {
+    const store = useTarkovStore();
+    store.setObjectiveCount('mark', 1);
+    const wrapper = mountSummary([
+      {
+        id: 'mark-task',
+        objectives: [
+          {
+            id: 'mark',
+            type: 'mark',
+            maps: [{ id: mapId }],
+            markerItem: { id: 'marker' },
+            requiredKeys: [[{ id: 'key' }]],
+          },
+        ],
+      },
+    ]);
+    expect(wrapper.find('[data-variant="equipment"]').exists()).toBe(false);
+    const keys = wrapper.get('[data-variant="keys"]').attributes('data-required-keys');
+    expect(JSON.parse(keys ?? '[]')).toEqual([[{ id: 'key' }]]);
   });
   it('preserves key alternative groups in map summary', () => {
     const keyTask: Task = {
