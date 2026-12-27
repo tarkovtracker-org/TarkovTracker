@@ -410,6 +410,7 @@ describe('useMapObjectiveMarks', () => {
       expect(result.mapObjectiveVisibility.value.get('obj-l')).toEqual({
         category: 'self',
         neededBy: [],
+        hasLocation: true,
       });
       expect(result.mapTaskIds.value).toEqual(['task-locked']);
     });
@@ -485,6 +486,7 @@ describe('useMapObjectiveMarks', () => {
     expect(mapObjectiveVisibility.value.get('obj-pinned')).toEqual({
       category: 'pinned',
       neededBy: ['self'],
+      hasLocation: true,
     });
   });
   // A pinned task keeps `category: 'pinned'` even when the local player has no stake in the
@@ -526,6 +528,7 @@ describe('useMapObjectiveMarks', () => {
       expect(mapObjectiveVisibility.value.get('obj-pinned')).toEqual({
         category: 'pinned',
         neededBy: ['teammate-a'],
+        hasLocation: true,
       });
     }
   );

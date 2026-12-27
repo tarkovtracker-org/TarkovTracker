@@ -805,9 +805,10 @@ in `app/composables/useTaskAccountScope.ts`.
 `app/composables/useMapObjectiveMarks.ts` derives marks and shared objective visibility from the
 same selected-map tasks. Pin by task ID before self/team classification. Locked/All may show
 unowned locked objectives as self markers, never failed tasks. Pinned, self and team preferences
-control markers separately. The summary lists required equipment and keys by player, then by
-task, using `neededBy` from the same visibility records. The local player comes first and pinned
-tasks lead each list. Pinned tasks follow the Pinned toggle, other rows follow Self or Team, so
+control markers separately. The summary lists required equipment and keys by task, using `neededBy`
+from the same visibility records, and groups items needed by exactly the same players. Groups with
+the local player come first and pinned tasks lead each list. Task names link to the task card. Items
+with a marker on the map open it, moving to the next objective on each click. Pinned tasks follow the Pinned toggle, other rows follow Self or Team, so
 hidden teammates and Solo recommendations leave only the player's own items. Player names appear
 only when a teammate has items to bring. Several `items` on one bring objective are alternatives
 and show as one choice. Bring-mode includes canonical `objective.item` for bring objectives

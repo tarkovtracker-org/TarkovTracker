@@ -1,20 +1,18 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent } from 'vue';
 import MapRequiredItemsSummary from '@/features/maps/MapRequiredItemsSummary.vue';
+import { jumpToMapObjectiveKey } from '@/features/tasks/task-context';
 import type { MapObjectiveVisibility } from '@/composables/useMapObjectiveMarks';
 import type { TarkovItem, Task, TaskObjective } from '@/types/tarkov';
-const ObjectiveRequiredItems = defineComponent({
-  name: 'ObjectiveRequiredItems',
-  template: '<div :data-variant="variant" />',
-  props: ['equipment', 'acceptedEquipment', 'requiredKeys', 'counts', 'variant', 'fullNames'],
-});
 mockNuxtImport('useI18n', () => () => ({
-  t: (key: string, values?: { name?: string }) => [key, values?.name].filter(Boolean).join(':'),
+  t: (key: string, values?: Record<string, unknown>) =>
+    [key.replace('page.tasks.map.', ''), ...Object.values(values ?? {})].join('|'),
+  locale: { value: 'en' },
 }));
+mockNuxtImport('useRoute', () => () => ({ query: { map: 'customs', recommendation: 'squad' } }));
 vi.mock('@/stores/useProgress', () => ({
-  useProgressStore: () => ({ getDisplayName: (id: string) => `Name of ${id}` }),
+  useProgressStore: () => ({ getDisplayName: (id: string) => `Name-${id}` }),
 }));
 const preferences = {
   getPinnedTaskIds: [] as string[],
@@ -24,136 +22,166 @@ const preferences = {
   getMapMarkerColors: { PINNED_OBJECTIVE: '#123456' },
 };
 vi.mock('@/stores/usePreferences', () => ({ usePreferencesStore: () => preferences }));
-const item = (id: string): TarkovItem => ({ id, name: id, shortName: id }) as TarkovItem;
+const item = (id: string): TarkovItem => ({ id, name: id }) as TarkovItem;
 const plant = (id: string, items: TarkovItem[], extra: Partial<TaskObjective> = {}) =>
   ({ id, type: 'plantItem', maps: [{ id: 'customs' }], items, ...extra }) as TaskObjective;
 const makeTask = (id: string, ...objectives: TaskObjective[]): Task =>
   ({ id, name: `Task ${id}`, objectives }) as Task;
-const needs = (entries: Record<string, string[]>): ReadonlyMap<string, MapObjectiveVisibility> =>
-  new Map(Object.entries(entries).map(([id, neededBy]) => [id, { category: 'self', neededBy }]));
-const mountSummary = (tasks: Task[], neededBy: Record<string, string[]>) =>
-  mount(MapRequiredItemsSummary, {
-    props: { mapId: 'customs', tasks, objectiveVisibility: needs(neededBy) },
-    global: { stubs: { UIcon: true, ObjectiveRequiredItems }, mocks: { $t: (key: string) => key } },
+const jumpToMapObjective = vi.fn();
+const mountSummary = (
+  tasks: Task[],
+  neededBy: Record<string, string[]>,
+  unmarked: string[] = []
+) => {
+  const objectiveVisibility = new Map<string, MapObjectiveVisibility>(
+    Object.entries(neededBy).map(([id, players]) => [
+      id,
+      { category: 'self', neededBy: players, hasLocation: !unmarked.includes(id) },
+    ])
+  );
+  return mount(MapRequiredItemsSummary, {
+    props: { mapId: 'customs', tasks, objectiveVisibility },
+    global: {
+      provide: { [jumpToMapObjectiveKey as symbol]: jumpToMapObjective },
+      mocks: { $t: (key: string) => key },
+      stubs: {
+        UIcon: true,
+        AppTooltip: { template: '<slot />' },
+        AcceptedItemsPopover: {
+          props: ['items'],
+          template: '<i data-any-of>{{ items.map((entry) => entry.id).join() }}</i>',
+        },
+        NuxtLink: {
+          props: ['to', 'replace'],
+          template: '<a :data-to="JSON.stringify(to)"><slot /></a>',
+        },
+      },
+    },
   });
-type RowProps = {
-  variant: string;
-  equipment?: TarkovItem[];
-  acceptedEquipment?: TarkovItem[][];
-  requiredKeys?: TarkovItem[][];
 };
 type Wrapper = ReturnType<typeof mountSummary>;
-const ids = (items: TarkovItem[] = []) => items.map((entry) => entry.id);
-/** Player -> task -> what the row asks for. */
+/** Players -> "task: item ids". */
 const readRows = (wrapper: Wrapper) =>
-  wrapper.findAll('[data-player]').map((player) => ({
-    player: player.attributes('data-player'),
-    tasks: player.findAll('[data-task]').map((row) => {
-      const parts: VueWrapper[] = row.findAllComponents(ObjectiveRequiredItems);
-      const props = (variant: string) =>
-        parts.map((part) => part.props() as RowProps).find((entry) => entry.variant === variant);
-      return {
-        id: row.attributes('data-task'),
-        items: ids(props('equipment')?.equipment),
-        anyOf: (props('equipment')?.acceptedEquipment ?? []).map(ids),
-        keys: (props('keys')?.requiredKeys ?? []).map(ids),
-      };
-    }),
-  }));
-const row = (id: string, items: string[], anyOf: string[][] = [], keys: string[][] = []) => ({
-  id,
-  items,
-  anyOf,
-  keys,
-});
+  Object.fromEntries(
+    wrapper.findAll('[data-players]').map((group) => [
+      group.attributes('data-players'),
+      group.findAll('[data-task]').map((row) => {
+        const items = row.findAll('[data-item]').map((chip) => chip.attributes('data-item'));
+        return `${row.attributes('data-task')} ${items.join(' ')}`;
+      }),
+    ])
+  );
+const headings = (wrapper: Wrapper) => wrapper.findAll('h4').map((heading) => heading.text());
 describe('MapRequiredItemsSummary', () => {
-  const camera = makeTask('camera', plant('camera-obj', [item('camera')], { count: 3 }));
-  const poster = makeTask('poster', plant('poster-obj', [item('poster')]));
+  const camera = makeTask('camera', plant('camera-obj', [item('cam')], { count: 3 }));
+  const poster = makeTask('poster', plant('poster-obj', [item('post')]));
+  const deal = makeTask('deal', plant('deal-obj', [item('dvl')]));
   beforeEach(() => {
+    jumpToMapObjective.mockClear();
     preferences.getPinnedTaskIds = [];
     preferences.getMapShowPinnedObjectives = true;
     preferences.getMapShowSelfObjectives = true;
     preferences.getMapShowTeamObjectives = true;
   });
-  it('lists items a teammate needs under their name and task', () => {
-    const wrapper = mountSummary([poster, camera], {
+  it('lists items once for the players who share them and names everyone who needs them', () => {
+    const wrapper = mountSummary([poster, camera, deal], {
       'poster-obj': ['mate'],
-      'camera-obj': ['self', 'mate'],
+      'camera-obj': ['self', 'mate', 'third'],
+      'deal-obj': ['self'],
     });
-    expect(readRows(wrapper)).toEqual([
-      { player: 'self', tasks: [row('camera', ['camera'])] },
-      { player: 'mate', tasks: [row('poster', ['poster']), row('camera', ['camera'])] },
+    expect(readRows(wrapper)).toEqual({
+      'self,mate,third': ['camera item:cam'],
+      self: ['deal item:dvl'],
+      mate: ['poster item:post'],
+    });
+    expect(headings(wrapper)).toEqual([
+      'required_by_you_and|Name-mate and Name-third',
+      'required_by_you',
+      'required_by|Name-mate',
     ]);
-    expect(wrapper.findAll('h4').map((heading) => heading.text())).toEqual([
-      'page.tasks.map.required_by_you',
-      'page.tasks.map.required_by:Name of mate',
-    ]);
-    expect(wrapper.get('[data-player="mate"]').text()).toContain('Task poster');
+  });
+  it('splits a task when players have different objectives left', () => {
+    const task = makeTask('split', plant('first', [item('a')]), plant('second', [item('b')]));
+    const wrapper = mountSummary([task], { first: ['self', 'mate'], second: ['mate'] });
+    expect(readRows(wrapper)).toEqual({ 'self,mate': ['split item:a'], mate: ['split item:b'] });
   });
   it('leaves out player names when only the local player has items', () => {
     const wrapper = mountSummary([camera], { 'camera-obj': ['self'] });
-    expect(readRows(wrapper)).toEqual([{ player: 'self', tasks: [row('camera', ['camera'])] }]);
-    expect(wrapper.find('h4').exists()).toBe(false);
+    expect(readRows(wrapper)).toEqual({ self: ['camera item:cam'] });
+    expect(headings(wrapper)).toEqual([]);
   });
-  it('names the teammate when only they have items', () => {
+  it('links the task name to its card and keeps the open map', () => {
     const wrapper = mountSummary([poster], { 'poster-obj': ['mate'] });
-    expect(readRows(wrapper)).toEqual([{ player: 'mate', tasks: [row('poster', ['poster'])] }]);
-    expect(wrapper.get('h4').text()).toBe('page.tasks.map.required_by:Name of mate');
+    const link = wrapper.get('[data-task="poster"] a');
+    expect(link.text()).toBe('Task poster');
+    expect(JSON.parse(link.attributes('data-to')!)).toEqual({
+      query: {
+        map: 'customs',
+        recommendation: 'squad',
+        task: 'poster',
+        highlightObjective: 'poster-obj',
+      },
+    });
+  });
+  it('shows an item on the map and moves to its next location on each click', async () => {
+    const task = makeTask('cams', plant('c1', [item('cam')]), plant('c2', [item('cam')]));
+    const wrapper = mountSummary([task], { c1: ['self'], c2: ['self'] });
+    const button = wrapper.get('[data-item="item:cam"] button');
+    expect(button.attributes('aria-label')).toBe('show_item_location|cam|1|2');
+    await button.trigger('click');
+    expect(button.attributes('aria-label')).toBe('show_item_location|cam|2|2');
+    await button.trigger('click');
+    await button.trigger('click');
+    expect(jumpToMapObjective.mock.calls).toEqual([['c1'], ['c2'], ['c1']]);
+  });
+  it('offers no map button for an item without a marker on this map', async () => {
+    const wrapper = mountSummary([poster], { 'poster-obj': ['self'] }, ['poster-obj']);
+    expect(wrapper.find('[data-item="item:post"] button').exists()).toBe(false);
+    await wrapper.get('[data-item="item:post"] span').trigger('click');
+    expect(jumpToMapObjective).not.toHaveBeenCalled();
   });
   it('shows alternatives as one choice and adds up quantities', () => {
     const ammo = [item('m61'), item('m80')];
-    const wrapper = mountSummary(
-      [
-        makeTask(
-          'deal',
-          plant('scope', [item('scope')], { count: 2 }),
-          plant('scope-again', [item('scope')]),
-          plant('ammo', ammo),
-          plant('ammo-again', [...ammo].reverse(), { count: 2 })
-        ),
-      ],
-      { scope: ['self'], 'scope-again': ['self'], ammo: ['self'], 'ammo-again': ['self'] }
+    const task = makeTask(
+      'deal',
+      plant('scope', [item('scope')], { count: 2 }),
+      plant('scope-again', [item('scope')]),
+      plant('ammo', ammo),
+      plant('ammo-again', [...ammo].reverse(), { count: 2 })
     );
-    const [player] = readRows(wrapper);
-    expect(player!.tasks[0]!.items).toEqual(['scope']);
-    expect(player!.tasks[0]!.anyOf.map((group: string[]) => [...group].sort())).toEqual([
-      ['m61', 'm80'],
-    ]);
-    expect(wrapper.getComponent(ObjectiveRequiredItems).props('counts')).toEqual({
-      scope: 3,
-      'm61,m80': 3,
+    const self = ['self'];
+    const wrapper = mountSummary([task], {
+      scope: self,
+      'scope-again': self,
+      ammo: self,
+      'ammo-again': self,
     });
+    expect(readRows(wrapper)).toEqual({ self: ['deal item:scope item:m61,m80'] });
+    expect(wrapper.get('[data-item="item:scope"]').text()).toContain('x3');
+    expect(wrapper.get('[data-item="item:m61,m80"]').text()).toContain('x3');
+    expect(wrapper.findAll('[data-any-of]').map((entry) => entry.text())).toEqual(['m61,m80']);
   });
-  it('keeps key alternatives grouped and lists a repeated group once', () => {
+  it('lists a key once however many doors it opens', () => {
     const mark = (id: string, requiredKeys: TarkovItem[][]) =>
       plant(id, [], { type: 'mark', requiredKeys });
-    const wrapper = mountSummary(
-      [
-        makeTask(
-          'keys',
-          mark('k1', [[item('key-b'), item('key-a')]]),
-          mark('k2', [[item('key-a'), item('key-b')], [item('key-c')]])
-        ),
-      ],
-      { k1: ['self'], k2: ['self'] }
+    const task = makeTask(
+      'keys',
+      mark('k1', [[item('key-b'), item('key-a')]]),
+      mark('k2', [[item('key-a'), item('key-b')], [item('key-c')]])
     );
-    expect(readRows(wrapper)[0]!.tasks).toEqual([
-      row('keys', [], [], [['key-a', 'key-b'], ['key-c']]),
-    ]);
+    const wrapper = mountSummary([task], { k1: ['self'], k2: ['self'] });
+    expect(readRows(wrapper)).toEqual({ self: ['keys key:key-a,key-b key:key-c'] });
+    expect(wrapper.text()).not.toMatch(/x\d/);
   });
   it('skips other maps, items to hand in, and objectives nobody needs', () => {
-    const wrapper = mountSummary(
-      [
-        makeTask(
-          'mixed',
-          plant('elsewhere', [item('a')], { maps: [{ id: 'shoreline' }] as TaskObjective['maps'] }),
-          plant('hand-in', [item('b')], { type: 'giveItem' }),
-          plant('done', [item('c')]),
-          plant('unknown', [item('d')])
-        ),
-      ],
-      { elsewhere: ['self'], 'hand-in': ['self'], done: [] }
+    const task = makeTask(
+      'mixed',
+      plant('elsewhere', [item('a')], { maps: [{ id: 'shoreline' }] as TaskObjective['maps'] }),
+      plant('hand-in', [item('b')], { type: 'giveItem' }),
+      plant('done', [item('c')]),
+      plant('unknown', [item('d')])
     );
+    const wrapper = mountSummary([task], { elsewhere: ['self'], 'hand-in': ['self'], done: [] });
     expect(wrapper.find('[data-testid="map-required-items"]').exists()).toBe(false);
   });
   it('puts pinned tasks first with the pinned marker color', () => {
@@ -162,24 +190,25 @@ describe('MapRequiredItemsSummary', () => {
       'camera-obj': ['self'],
       'poster-obj': ['self'],
     });
-    expect(readRows(wrapper)[0]!.tasks.map((task) => task.id)).toEqual(['poster', 'camera']);
+    expect(readRows(wrapper)).toEqual({ self: ['poster item:post', 'camera item:cam'] });
     expect(wrapper.get('[data-task="poster"]').html()).toContain('#123456');
     expect(wrapper.get('[data-task="camera"]').html()).not.toContain('#123456');
   });
   it.each([
-    { off: 'getMapShowTeamObjectives', left: ['self:pin', 'self:camera', 'mate:pin'] },
-    { off: 'getMapShowSelfObjectives', left: ['self:pin', 'mate:pin', 'mate:camera'] },
-    { off: 'getMapShowPinnedObjectives', left: ['self:camera', 'mate:camera'] },
+    {
+      off: 'getMapShowTeamObjectives',
+      left: { 'self,mate': ['poster item:post'], self: ['camera item:cam'] },
+    },
+    {
+      off: 'getMapShowSelfObjectives',
+      left: { 'self,mate': ['poster item:post'], mate: ['camera item:cam'] },
+    },
+    { off: 'getMapShowPinnedObjectives', left: { 'self,mate': ['camera item:cam'] } },
   ] as const)('follows the marker toggles: $off off', ({ off, left }) => {
-    preferences.getPinnedTaskIds = ['pin'];
+    preferences.getPinnedTaskIds = ['poster'];
     preferences[off] = false;
     const both = ['self', 'mate'];
-    const wrapper = mountSummary([camera, makeTask('pin', plant('pin-obj', [item('p')]))], {
-      'camera-obj': both,
-      'pin-obj': both,
-    });
-    expect(
-      readRows(wrapper).flatMap(({ player, tasks }) => tasks.map((task) => `${player}:${task.id}`))
-    ).toEqual(left);
+    const wrapper = mountSummary([camera, poster], { 'camera-obj': both, 'poster-obj': both });
+    expect(readRows(wrapper)).toEqual(left);
   });
 });

@@ -41,33 +41,4 @@ describe('ObjectiveRequiredItems', () => {
     ).toEqual(['Key C']);
     wrapper.unmount();
   });
-  it.each([
-    { fullNames: false, names: ['DVL-10', 'DVL-10'] },
-    { fullNames: true, names: ['DVL-10 rifle', 'DVL-10 barrel'] },
-  ])('shows quantities and tells items apart when fullNames is $fullNames', (expected) => {
-    const rifle = { id: 'rifle', name: 'DVL-10 rifle', shortName: 'DVL-10' };
-    const barrel = { id: 'barrel', name: 'DVL-10 barrel', shortName: 'DVL-10' };
-    const wrapper = mount(ObjectiveRequiredItems, {
-      props: {
-        variant: 'equipment',
-        equipment: [rifle, barrel],
-        acceptedEquipment: [[{ id: 'm80' }, { id: 'm61' }]],
-        counts: { rifle: 1, barrel: 2, 'm61,m80': 3 },
-        fullNames: expected.fullNames,
-      },
-      global: {
-        mocks: { $t: (key: string) => key },
-        stubs: {
-          AppTooltip: { template: '<span><slot /></span>' },
-          ContextMenu: true,
-          ObjectiveItemDisplay: true,
-          UIcon: true,
-        },
-      },
-    });
-    const links = wrapper.findAll('a').map((link) => link.text());
-    expect(links.filter(Boolean)).toEqual(expected.names);
-    expect(wrapper.text().match(/x\d/g)).toEqual(['x2', 'x3']);
-    wrapper.unmount();
-  });
 });

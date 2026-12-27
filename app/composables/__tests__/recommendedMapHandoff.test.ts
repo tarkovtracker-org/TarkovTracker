@@ -414,8 +414,17 @@ describe('recommended map navigation', () => {
     // The teammate needs this task too, but a Solo recommendation lists only the player's items.
     expect(summary.value).toEqual([
       {
-        playerId: 'self',
-        tasks: [expect.objectContaining({ equipment: [marker], keyGroups: [[key]] })],
+        playerIds: ['self'],
+        tasks: [
+          expect.objectContaining({
+            taskId: 'quest',
+            objectiveId: 'objective',
+            items: [
+              expect.objectContaining({ options: [marker], objectiveIds: ['objective'] }),
+              expect.objectContaining({ options: [key], objectiveIds: ['objective'] }),
+            ],
+          }),
+        ],
       },
     ]);
   });

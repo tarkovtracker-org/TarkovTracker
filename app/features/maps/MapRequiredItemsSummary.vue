@@ -1,37 +1,35 @@
 <template>
   <section
-    v-if="players.length > 0"
-    class="bg-surface-800/50 mt-4 mb-4 shrink-0 rounded-lg p-4"
+    v-if="groups.length > 0"
+    class="border-line-subtle mt-2 shrink-0 border-t pt-3"
     data-testid="map-required-items"
   >
-    <div class="mb-3 flex items-center gap-2">
-      <div
-        class="bg-primary-500/15 border-primary-500/25 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border"
-      >
-        <UIcon
-          name="i-mdi-briefcase-variant-outline"
-          class="text-primary-300 h-4 w-4"
-          aria-hidden="true"
-        />
-      </div>
-      <h3 class="text-surface-100 min-w-0 text-[15px] font-semibold">
-        {{ $t('page.tasks.map.required_items_summary') }}
-      </h3>
-    </div>
-    <div class="grid grid-cols-1 gap-x-8 gap-y-5" :class="{ 'xl:grid-cols-2': players.length > 1 }">
-      <MapRequiredItemsPlayer
-        v-for="player in players"
-        :key="player.playerId"
-        :data-player="player.playerId"
-        :heading="showPlayerNames ? playerHeading(player.playerId) : undefined"
-        :tasks="player.tasks"
+    <h3 class="text-surface-100 flex items-center gap-1.5 text-sm font-semibold">
+      <UIcon
+        name="i-mdi-briefcase-variant-outline"
+        class="text-primary-300 h-4 w-4 shrink-0"
+        aria-hidden="true"
       />
+      {{ $t('page.tasks.map.required_items_summary') }}
+    </h3>
+    <div
+      v-for="group in groups"
+      :key="group.playerIds.join()"
+      class="mt-2"
+      :data-players="group.playerIds.join()"
+    >
+      <h4 v-if="showPlayerNames" class="text-surface-400 mb-0.5 text-xs font-semibold">
+        {{ groupHeading(group.playerIds) }}
+      </h4>
+      <ul>
+        <MapRequiredItemsTask v-for="task in group.tasks" :key="task.taskId" :task="task" />
+      </ul>
     </div>
   </section>
 </template>
 <script setup lang="ts">
   import { useMapRequiredItems } from '@/features/maps/composables/useMapRequiredItems';
-  import MapRequiredItemsPlayer from '@/features/maps/MapRequiredItemsPlayer.vue';
+  import MapRequiredItemsTask from '@/features/maps/MapRequiredItemsTask.vue';
   import { useProgressStore } from '@/stores/useProgress';
   import type { MapObjectiveVisibility } from '@/composables/useMapObjectiveMarks';
   import type { Task } from '@/types/tarkov';
@@ -40,19 +38,24 @@
     tasks: Task[];
     objectiveVisibility: ReadonlyMap<string, MapObjectiveVisibility>;
   }>();
-  const { t } = useI18n({ useScope: 'global' });
+  const { t, locale } = useI18n({ useScope: 'global' });
   const progressStore = useProgressStore();
-  const players = useMapRequiredItems({
+  const groups = useMapRequiredItems({
     mapId: computed(() => props.mapId),
     tasks: computed(() => props.tasks),
     objectiveVisibility: computed(() => props.objectiveVisibility),
   });
   // Without teammates every row is the local player's, so naming them adds nothing.
   const showPlayerNames = computed(() =>
-    players.value.some((player) => player.playerId !== 'self')
+    groups.value.some((group) => group.playerIds.some((id) => id !== 'self'))
   );
-  const playerHeading = (playerId: string): string =>
-    playerId === 'self'
-      ? t('page.tasks.map.required_by_you')
-      : t('page.tasks.map.required_by', { name: progressStore.getDisplayName(playerId) });
+  const nameList = computed(() => new Intl.ListFormat(locale.value, { type: 'conjunction' }));
+  const groupHeading = (playerIds: string[]): string => {
+    const names = playerIds
+      .filter((id) => id !== 'self')
+      .map((id) => progressStore.getDisplayName(id));
+    if (names.length === 0) return t('page.tasks.map.required_by_you');
+    const key = playerIds.includes('self') ? 'required_by_you_and' : 'required_by';
+    return t(`page.tasks.map.${key}`, { name: nameList.value.format(names) });
+  };
 </script>

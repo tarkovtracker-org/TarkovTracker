@@ -41,6 +41,8 @@ export type MapObjectiveVisibility = {
   // mark's `users`: a pinned task reports `pinned` even when only a teammate needs it, and `users`
   // falls back to the local player for locked and completed tasks.
   neededBy: string[];
+  /** Whether the selected map draws a marker for this objective. */
+  hasLocation: boolean;
 };
 interface MapObjectiveMarksOptions {
   mapId: ComputedRef<string | null | undefined>;
@@ -371,6 +373,7 @@ export function useMapObjectiveMarks({
           visibility: {
             category: mapObjectiveCategory(pinned, users),
             neededBy,
+            hasLocation,
           },
           mark: hasLocation
             ? {

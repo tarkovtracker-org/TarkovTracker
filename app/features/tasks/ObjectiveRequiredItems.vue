@@ -36,13 +36,13 @@
           class="text-link hover:text-link-hover focus-visible:ring-primary-400 inline-flex items-center gap-0.5 rounded-sm text-xs font-bold no-underline focus:outline-none focus-visible:ring-2"
           @click.stop
         >
-          {{ itemLabel(item) }}
+          {{ itemShortLabel(item) }}
           <UIcon name="i-mdi-open-in-new" class="text-surface-400 h-2.5 w-2.5 shrink-0" />
         </a>
       </AppTooltip>
       <span
         v-if="getItemCount(item.id) > 1"
-        class="bg-surface-700 text-surface-200/90 ml-1 inline-block min-w-5 rounded px-1 text-center text-xs font-bold tabular-nums"
+        class="bg-surface-700 text-surface-200/90 ml-1 inline-block min-w-5 rounded px-1 text-center text-[10px] leading-relaxed font-bold tabular-nums"
       >
         x{{ getItemCount(item.id) }}
       </span>
@@ -74,12 +74,6 @@
         :fallback-name="group[0]!.id"
         :paused="paused"
       />
-      <span
-        v-if="getItemCount(id) > 1"
-        class="bg-surface-700 text-surface-200/90 inline-block min-w-5 rounded px-1 text-center text-xs font-bold tabular-nums"
-      >
-        x{{ getItemCount(id) }}
-      </span>
     </span>
     <AppTooltip :text="$t(variantDisclaimerKey)">
       <button
@@ -149,14 +143,9 @@
     requiredKeys?: TarkovItem[][];
     equipment?: TarkovItem[];
     acceptedEquipment?: TarkovItem[][];
-    /** Quantities by item ID, or by `itemChoiceKey` for a group of alternatives. */
     counts?: Record<string, number>;
     paused?: boolean;
-    /** Short names repeat across items ("DVL-10", "Poster"); use full names where space allows. */
-    fullNames?: boolean;
   }>();
-  const itemLabel = (item: TarkovItem) =>
-    props.fullNames ? itemFullLabel(item) : itemShortLabel(item);
   const { copyToClipboard } = useCopyToClipboard();
   const contextMenu = ref<InstanceType<typeof ContextMenu>>();
   const activeItem = ref<TarkovItem>();
