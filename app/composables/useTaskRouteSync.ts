@@ -37,6 +37,7 @@ const resolveMapIdFromRoute = (
   return mergedMapMatch?.id ?? firstMapId;
 };
 type TaskRouteParams = {
+  recommendation: string;
   status: string;
   map: string;
   trader: string;
@@ -44,11 +45,26 @@ type TaskRouteParams = {
   sortDir: string;
 };
 const TASK_ROUTE_CONFIGS: FilterParamConfigs<TaskRouteParams> = {
+  recommendation: { default: '', validate: (value) => value === 'solo' || value === 'squad' },
   status: { default: 'available', validate: isValidSecondaryView },
   map: { default: 'all', validate: () => true },
   trader: { default: 'all', validate: () => true },
   sort: { default: 'impact', validate: isValidSortMode },
   sortDir: { default: 'desc', validate: isValidSortDirection },
+};
+const isRecommendationMap = (maps: TarkovMap[], id: string) => {
+  if (!id || id === 'all') return false;
+  // Until the catalog arrives, keep route filters out of the saved preferences.
+  return maps.length === 0 || maps.some((map) => getMergedMapIds(map).includes(id));
+};
+const syncRecommendation = (store: PreferencesStore, value: string | undefined, mapId: string) => {
+  if (value !== 'solo' && value !== 'squad') {
+    store.mapRecommendation = null;
+    return;
+  }
+  if (store.mapRecommendation?.mode !== value) {
+    store.mapRecommendation = { mode: value, mapId, sharedOnly: false, status: 'available' };
+  }
 };
 const isTraderView = (view: string) => view === 'traders' || view === 'graph';
 const setIfChanged = <T extends string>(
@@ -137,13 +153,35 @@ export function useTaskRouteSync({
   } = storeToRefs(preferencesStore);
   const routeView = computed(() => resolveTaskRouteView(route.path));
   const routeMap = computed(() => getQueryString(route.query.map));
+  const staleRecommendation = computed(() => {
+    const mode = getQueryString(route.query.recommendation);
+    if (mode !== 'solo' && mode !== 'squad') return false;
+    return routeView.value === 'maps' && !isRecommendationMap(maps.value, routeMap.value ?? '');
+  });
+  onScopeDispose(() => {
+    preferencesStore.mapRecommendation = null;
+  });
+  watch(
+    // Establish the route-local map before the eager map sync can write a saved preference.
+    [
+      routeView,
+      routeMap,
+      () => getQueryString(route.query.recommendation),
+      () => maps.value.length,
+    ],
+    ([view, map = '', mode]) => {
+      const isMapLink = view === 'maps' && isRecommendationMap(maps.value, map);
+      syncRecommendation(preferencesStore, isMapLink ? mode : undefined, map);
+    },
+    { immediate: true }
+  );
   watch(
     // A late preference restore must not override the view selected by the URL.
     [routeView, getTaskPrimaryView, routeMap],
     ([view, , mapParam]) => {
       // A screenshot can change the map while a filter write is already queued.
       // Apply the explicit map even if the generic route sync is waiting on that write.
-      if (view === 'maps' && mapParam) {
+      if (view === 'maps' && mapParam && !staleRecommendation.value) {
         syncMapFromRoute(preferencesStore, maps.value, 'maps', mapParam);
       }
       if (view === 'traders' && !getQueryString(route.query.trader)) {
@@ -162,6 +200,8 @@ export function useTaskRouteSync({
       routeView.value === 'traders',
     extraRouteSources: [routeView],
     onRouteToStore: (values) => {
+      // An expired recommendation must not apply default filters to the saved profile.
+      if (staleRecommendation.value) return;
       const primaryView = resolvePrimaryViewFromRoute(routeView.value);
       syncViewsFromRoute(preferencesStore, primaryView, values.status);
       syncMapFromRoute(preferencesStore, maps.value, primaryView, values.map);
@@ -170,11 +210,12 @@ export function useTaskRouteSync({
           ? getTaskTraderView.value
           : values.trader;
       syncTraderFromRoute(preferencesStore, traders.value, primaryView, trader);
-      syncSortFromRoute(preferencesStore, values);
+      if (!preferencesStore.mapRecommendation) syncSortFromRoute(preferencesStore, values);
     },
     onStoreToRoute: () => {
       const primaryView = getTaskPrimaryView.value;
       return {
+        recommendation: preferencesStore.mapRecommendation?.mode,
         status: getTaskSecondaryViewForPrimaryView(primaryView, getTaskSecondaryView.value),
         map: pendingRouteParam(
           primaryView === 'maps',
@@ -193,6 +234,7 @@ export function useTaskRouteSync({
       };
     },
     watchSources: [
+      () => preferencesStore.mapRecommendation?.mode,
       getTaskPrimaryView,
       getTaskSecondaryView,
       getTaskMapView,
