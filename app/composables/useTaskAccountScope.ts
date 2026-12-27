@@ -33,9 +33,33 @@ export function useTaskAccountScope() {
     const account = teamId === 'self' ? self.value : teammates.value.get(teamId);
     return !!account && isTaskInAccountScope(taskId, account);
   };
+  const isInvalid = (taskId: string, teamId: string) =>
+    progress.invalidTasks?.[taskId]?.[teamId] === true;
+  const matchesTeamAccount = (taskId: string, teamId: string) =>
+    matchesAccount(taskId, teamId) && !isInvalid(taskId, teamId);
   const matchesMember = (task: Task, teamId: string) =>
     matchesTaskFaction(task.factionName, progress.playerFaction[teamId]) &&
-    (!isTeamMap.value || matchesAccount(task.id, teamId));
+    (!isTeamMap.value || matchesTeamAccount(task.id, teamId));
+  const canEditMapTask = (taskId: string) => {
+    if (!isTeamMap.value) return true;
+    const task = metadata.getTaskById(taskId);
+    return !!task && matchesMember(task, 'self');
+  };
+  const needsTask = (task: Task, teamId: string) =>
+    matchesMember(task, teamId) &&
+    !isInvalid(task.id, teamId) &&
+    progress.unlockedTasks?.[task.id]?.[teamId] === true &&
+    progress.getTaskStatus(teamId, task.id) === 'incomplete';
+  const sharedByAll = (task: Task, ids: string[]) =>
+    ids.length > 0 && ids.every((id) => needsTask(task, id));
   const teamMapAccounts = computed(() => (isTeamMap.value ? teammates.value : null));
-  return { isTeamMap, matchesAccount, matchesMember, teamMapAccounts };
+  return {
+    isTeamMap,
+    matchesAccount,
+    matchesMember,
+    teamMapAccounts,
+    canEditMapTask,
+    needsTask,
+    sharedByAll,
+  };
 }

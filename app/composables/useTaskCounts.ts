@@ -92,7 +92,7 @@ const resolveUserTaskStatus = (
   return resolveUnstartedTaskStatus(isUnlocked, isInvalid);
 };
 export function useTaskCounts() {
-  const { isTeamMap, matchesMember } = useTaskAccountScope();
+  const { isTeamMap, matchesMember, sharedByAll } = useTaskAccountScope();
   const progressStore = useProgressStore();
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
@@ -133,14 +133,18 @@ export function useTaskCounts() {
       isFailed: status === 'failed',
     };
   };
+  const matchesSharedFilter = (task: Task, status: TaskSecondaryView, ids: string[]) =>
+    status !== 'available' || !preferencesStore.getTaskSharedByAllOnly || sharedByAll(task, ids);
   const getAllUsersTaskCount = (task: Task, visibleTeamIds: string[]): TaskCountResult | null => {
     const relevantTeamIds = visibleTeamIds.filter((teamId) => matchesMember(task, teamId));
     if (relevantTeamIds.length === 0) return null;
     const statuses = relevantTeamIds.map((teamId) => getTeamTaskStatus(task.id, teamId));
     const isInvalid = isTaskInvalid(task.id, 'all', relevantTeamIds);
     return {
-      statuses: ALL_USERS_COUNT_STATUSES.filter((status) =>
-        matchesAllUsersView(status, statuses, isInvalid)
+      statuses: ALL_USERS_COUNT_STATUSES.filter(
+        (status) =>
+          matchesAllUsersView(status, statuses, isInvalid) &&
+          matchesSharedFilter(task, status, visibleTeamIds)
       ),
     };
   };
@@ -229,6 +233,7 @@ export function useTaskCounts() {
     };
   };
   const shouldCountAllUsersTraderTask = (task: Task, context: TraderCountContext): boolean => {
+    if (!matchesSharedFilter(task, context.secondaryView, context.visibleTeamIds)) return false;
     const relevantTeamIds = context.visibleTeamIds.filter((teamId) => matchesMember(task, teamId));
     if (relevantTeamIds.length === 0) return false;
     const taskStatuses = relevantTeamIds.map((teamId) => getTeamTaskStatus(task.id, teamId));

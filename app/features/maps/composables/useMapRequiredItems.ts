@@ -1,4 +1,6 @@
 import { getObjectiveEquipmentItems } from '@/features/tasks/task-objective-equipment';
+import { resolveSelectedMapIds } from '@/features/tasks/taskCardHelpers';
+import { useMetadataStore } from '@/stores/useMetadata';
 import { useProgressStore } from '@/stores/useProgress';
 import type { ComputedRef } from '#imports';
 import type { TarkovItem, Task, TaskObjective } from '@/types/tarkov';
@@ -92,10 +94,12 @@ export function useMapRequiredItems({ mapId, objectiveFilter, tasks }: MapRequir
   hasContent: ComputedRef<boolean>;
 } {
   const progressStore = useProgressStore();
+  const metadata = useMetadataStore();
+  const mapIds = computed(() => resolveSelectedMapIds(mapId.value, metadata.mapsWithSvg));
   const eligibleObjectives = computed(() =>
     tasks.value.flatMap((task) =>
       (task.objectives ?? []).filter((objective) => {
-        if (!objective.maps?.some((map) => map.id === mapId.value)) return false;
+        if (!objective.maps?.some((map) => mapIds.value.includes(map.id))) return false;
         const selfComplete = progressStore.objectiveCompletions[objective.id]?.['self'] === true;
         return objectiveFilter ? objectiveFilter(objective, selfComplete) : !selfComplete;
       })

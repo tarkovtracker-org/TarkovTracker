@@ -1,4 +1,5 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, defineStore, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,13 +8,16 @@ import { useMapObjectiveMarks } from '@/composables/useMapObjectiveMarks';
 import { useRecommendedMaps } from '@/composables/useRecommendedMaps';
 import { useTaskFiltering } from '@/composables/useTaskFiltering';
 import { useTaskRouteSync } from '@/composables/useTaskRouteSync';
+import { useMapRequiredItems } from '@/features/maps/composables/useMapRequiredItems';
 import { getListHiddenTaskIds } from '@/features/tasks/hiddenTasks';
+import TaskObjective from '@/features/tasks/TaskObjective.vue';
 import TaskTeamFilter from '@/features/tasks/TaskTeamFilter.vue';
 import {
   getPersistedPreferencesState,
   resetPreferencesStoreForSessionTransition,
   usePreferencesStore,
 } from '@/stores/usePreferences';
+import { isTaskActive } from '@/utils/taskStatus';
 import type { Task } from '@/types/tarkov';
 import type { TaskFilterAndSortOptions } from '@/types/taskFilter';
 const woods = { id: 'woods', name: 'Woods', mergedIds: ['woods'] };
@@ -34,6 +38,11 @@ const task: Task = {
 const defaultObjectives = task.objectives;
 const metadata = {
   tasks: [task],
+  getTaskById: (id: string) => (id === task.id ? task : undefined),
+  get objectives() {
+    return task.objectives ?? [];
+  },
+  getObjectiveModeCountDifference: () => null,
   mapsWithSvg: [woods],
   sortedTraders: [],
   traders: [],
@@ -64,10 +73,15 @@ vi.mock('@/stores/useTeamStore', () => ({
   useTeamStore: () => ({ teammates: ['mate'], teamMembers: ['self', 'mate'] }),
 }));
 vi.mock('@/stores/useSystemStore', () => ({
-  useSystemStoreWithSupabase: () => ({ hasInitiallyLoaded: ref(true), hasTeam: () => true }),
+  useSystemStoreWithSupabase: () => ({
+    hasInitiallyLoaded: ref(true),
+    hasTeam: () => true,
+    systemStore: { userTeam: 'team' },
+  }),
 }));
 mockNuxtImport('useI18n', () => () => ({ t: (key: string) => key }));
 vi.mock('@/stores/useMetadata', () => ({ useMetadataStore: () => metadata }));
+const toggleObjective = vi.fn();
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
     getGameEdition: () => 1,
@@ -75,6 +89,8 @@ vi.mock('@/stores/useTarkov', () => ({
     getPMCFaction: () => 'USEC',
     getCurrentGameMode: () => 'pvp',
     isTaskObjectiveComplete: () => false,
+    getObjectiveCount: () => 0,
+    toggleTaskObjectiveComplete: toggleObjective,
     isTaskComplete: () => false,
     isTaskFailed: () => false,
   }),
@@ -150,6 +166,7 @@ describe('recommended map navigation', () => {
   let page: ReturnType<typeof openMap> | undefined;
   beforeEach(() => {
     setActivePinia(createPinia());
+    toggleObjective.mockClear();
     route.path = '/tasks/maps';
     task.factionName = 'Any';
     task.objectives = defaultObjectives;
@@ -286,6 +303,28 @@ describe('recommended map navigation', () => {
     expect(route.query.recommendation).toBeUndefined();
     expect(route.query.map).toBe('woods');
   });
+  it.each([true, false])(
+    'preserves saved filters for a stale squad link (late catalog: %s)',
+    async (late) => {
+      const prefs = usePreferencesStore();
+      const saved = {
+        taskMapView: 'customs',
+        taskSecondaryView: 'completed',
+        taskSortMode: 'alphabetical',
+        taskUserView: 'mate',
+      } as const;
+      prefs.replacePersistedState(saved);
+      const catalog = [woods, { id: 'customs', name: 'Customs', mergedIds: ['customs'] }];
+      const maps = ref(late ? [] : catalog);
+      page = openMap({ map: 'retired', recommendation: 'squad' }, maps);
+      await flushPromises();
+      maps.value = catalog;
+      await flushPromises();
+      expect(prefs.mapRecommendation).toBeNull();
+      expect(getPersistedPreferencesState(prefs.$state)).toMatchObject(saved);
+      expect(prefs.getTaskMapView).toBe('customs');
+    }
+  );
   it('keeps map changes local until leaving a recommendation', async () => {
     const prefs = usePreferencesStore();
     prefs.setTaskMapView('factory');
@@ -334,6 +373,42 @@ describe('recommended map navigation', () => {
     page = openMap({ map: 'woods', recommendation: 'squad' });
     expect(await readMap()).toMatchObject({ ids: [], count: 0, available: 0, users: undefined });
   });
+  it('includes only the selected map group in the personal equipment and key summary', async () => {
+    const variant = { id: 'woods-variant' };
+    woods.mergedIds.push(variant.id);
+    useProgress().unlockedTasks.quest.self = true;
+    const key = { id: 'key', name: 'Key' };
+    const marker = { id: 'marker', name: 'Marker' };
+    task.objectives = [
+      {
+        id: 'objective',
+        type: 'plantItem',
+        maps: [variant],
+        items: [marker],
+        requiredKeys: [[key]],
+        possibleLocations: [{ map: variant, positions: [{ x: 1, y: 0, z: 2 }] }],
+      },
+      {
+        id: 'elsewhere',
+        type: 'plantItem',
+        maps: [{ id: 'customs' }],
+        items: [{ id: 'other', name: 'Other' }],
+      },
+    ];
+    const [item] = useRecommendedMaps('solo').items.value;
+    page = openMap({ map: item!.mapId, recommendation: item!.mode });
+    expect(await readMap()).toMatchObject({
+      ids: ['quest'],
+      users: ['self'],
+      selfNeedsObjective: true,
+    });
+    const summary = useMapRequiredItems({
+      mapId: computed(() => item!.mapId),
+      tasks: computed(() => metadata.tasks),
+    });
+    expect(summary.keyGroups.value).toEqual([[key]]);
+    expect(summary.equipment.value).toEqual([marker]);
+  });
   it('shows a variant-only marker on the map opened by the squad recommendation', async () => {
     const variant = { id: 'woods-variant' };
     woods.mergedIds.push(variant.id);
@@ -373,6 +448,69 @@ describe('recommended map navigation', () => {
       });
     }
   );
+  it('keeps invalid starts out of team requirements even while a teammate qualifies', async () => {
+    const progress = useProgress();
+    const completions = { prior: { failed: true }, quest: { active: true, complete: false } };
+    const { invalidTasks } = computeInvalidProgress({
+      tasks: [
+        { id: 'prior' },
+        { id: 'quest', taskRequirements: [{ task: { id: 'prior' }, status: ['complete'] }] },
+      ],
+      taskCompletions: completions,
+      pmcFaction: 'USEC',
+    });
+    expect(invalidTasks.quest).toBe(true);
+    progress.unlockedTasks.quest.self = isTaskActive(completions.quest);
+    progress.invalidTasks = { quest: { self: invalidTasks.quest } };
+    const [item] = useRecommendedMaps('squad').items.value;
+    expect(item?.breakdown.activeMemberCount).toBe(1);
+    page = openMap({ map: item!.mapId, recommendation: item!.mode });
+    expect(await readMap()).toMatchObject({
+      ids: ['quest'],
+      neededBy: ['mate'],
+      users: ['mate'],
+      selfNeedsObjective: false,
+    });
+    progress.unlockedTasks.quest.mate = false;
+    expect(await readMap()).toMatchObject({ ids: [], count: 0, available: 0, trader: 0 });
+  });
+  it.each(['edition', 'prestige', 'faction', 'invalid', 'eligible'] as const)(
+    'matches objective controls and team hints to the map (%s)',
+    async (kind) => {
+      const progress = useProgress();
+      progress.unlockedTasks.quest.self = true;
+      progress.objectiveCompletions = { objective: { self: false, mate: false } };
+      if (kind === 'invalid') progress.invalidTasks = { quest: { self: true } };
+      else if (kind !== 'eligible') restrictToTeammate[kind]();
+      const objective = { ...defaultObjectives![0]!, taskId: task.id };
+      task.objectives = [objective];
+      page = openMap({ map: woods.id, recommendation: 'squad' });
+      const wrapper = mount(TaskObjective, {
+        props: { objective },
+        global: {
+          stubs: {
+            UIcon: true,
+            AppTooltip: { props: ['text'], template: '<div :data-hint="text"><slot /></div>' },
+            ObjectiveRequiredItems: true,
+            ObjectiveCountControls: true,
+          },
+        },
+      });
+      const eligible = kind === 'eligible';
+      await wrapper.trigger('click');
+      await wrapper.trigger('keydown', { key: 'Enter' });
+      const button = wrapper.get('[data-objective-controls] button');
+      expect(button.attributes('disabled') !== undefined).toBe(!eligible);
+      await button.trigger('click');
+      expect(toggleObjective).toHaveBeenCalledTimes(eligible ? 3 : 0);
+      const { users } = await readMap();
+      expect(users).toEqual(eligible ? ['self', 'mate'] : ['mate']);
+      expect(wrapper.findAll('[data-hint]').map((node) => node.attributes('data-hint'))).toContain(
+        users?.join(', ')
+      );
+      wrapper.unmount();
+    }
+  );
   it.each(['edition', 'prestige', 'faction', 'invalid'] as const)(
     'requires every visible member to qualify for shared-only maps (%s)',
     async (kind) => {
@@ -384,9 +522,15 @@ describe('recommended map navigation', () => {
       prefs.setTaskUserView('all');
       prefs.setTaskSharedByAllOnly(true);
       page = openMap({ map: woods.id });
-      expect(await readMap()).toMatchObject({ ids: [], count: 0, users: undefined });
+      expect(await readMap()).toMatchObject({
+        ids: [],
+        count: 0,
+        available: 0,
+        trader: 0,
+        users: undefined,
+      });
       prefs.setTaskSharedByAllOnly(false);
-      expect((await readMap()).ids).toEqual(['quest']);
+      expect(await readMap()).toMatchObject({ ids: ['quest'], available: 1, trader: 1 });
     }
   );
   it('keeps tasks everyone needs when shared-only is enabled', async () => {

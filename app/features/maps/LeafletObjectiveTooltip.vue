@@ -66,6 +66,7 @@
 </template>
 <script setup lang="ts">
   import { useI18n, type Composer } from 'vue-i18n';
+  import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
   import { useWikiLink } from '@/composables/useWikiLink';
   import LeafletObjectiveTaskActions from '@/features/maps/LeafletObjectiveTaskActions.vue';
   import ObjectivePopupDetails from '@/features/maps/ObjectivePopupDetails.vue';
@@ -128,6 +129,7 @@
   }) as Composer['t'];
   const router = inject<Router>('router');
   const metadataStore = useMetadataStore();
+  const { canEditMapTask } = useTaskAccountScope();
   const tarkovStore = useTarkovStore();
   const preferencesStore = usePreferencesStore();
   const { toWikiUrl } = useWikiLink();
@@ -202,7 +204,7 @@
     if (!taskId) return false;
     const isTaskComplete = tarkovStore.isTaskComplete(taskId);
     const isTaskFailed = tarkovStore.isTaskFailed(taskId);
-    return isTaskComplete || isTaskFailed;
+    return isTaskComplete || isTaskFailed || !canEditMapTask(taskId);
   });
   // Disable toggle button when parent task is locked or readOnly
   const isToggleDisabled = computed(() => props.readOnly || isParentTaskLocked.value);

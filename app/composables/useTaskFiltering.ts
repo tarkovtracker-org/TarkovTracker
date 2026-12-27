@@ -53,7 +53,7 @@ type MapFilterOptions = {
   hideGlobalTasksOverride?: boolean;
 };
 export function useTaskFiltering() {
-  const { isTeamMap, matchesMember, teamMapAccounts } = useTaskAccountScope();
+  const { isTeamMap, matchesMember, teamMapAccounts, sharedByAll } = useTaskAccountScope();
   const progressStore = useProgressStore();
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
@@ -538,10 +538,6 @@ export function useTaskFiltering() {
       });
     return [...applySort(pinnedTasks), ...applySort(unpinnedTasks)];
   };
-  const needsSharedTask = (task: Task, teamId: string) =>
-    matchesMember(task, teamId) &&
-    !isUserTaskInvalid(task.id, teamId) &&
-    isAvailableTeamTask(getTaskStatus(task.id, teamId));
   const filterSharedByAllTasks = (
     taskList: Task[],
     userView: string,
@@ -556,8 +552,7 @@ export function useTaskFiltering() {
     }
     // Test the entire visible roster. Dropping ineligible players first makes exclusive tasks look shared.
     const teamIds = allVisibleTeamIds();
-    if (teamIds.length === 0) return [];
-    return taskList.filter((task) => teamIds.every((teamId) => needsSharedTask(task, teamId)));
+    return taskList.filter((task) => sharedByAll(task, teamIds));
   };
   const calculateFilteredTasksForOptions = (
     taskList: Task[],

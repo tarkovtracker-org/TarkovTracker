@@ -1523,7 +1523,8 @@ describe('tasks page', () => {
       expect(session.status.value).toBe('watching');
       session.setFollow(true);
       selectedMap.value = 'map-2';
-      await nextTick();
+      // Let the queued map navigation finish before navigating away from the task map.
+      await vi.waitFor(() => expect(wrapper.vm.$router.currentRoute.value.query.map).toBe('map-2'));
       expect(session.status.value).toBe('watching');
       expect(session.follow.value).toBe(true);
       expect(picker).toHaveBeenCalledOnce();

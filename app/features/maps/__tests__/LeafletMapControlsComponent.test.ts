@@ -183,6 +183,7 @@ vi.mock('@/stores/useMetadata', () => ({
     ],
   }),
 }));
+vi.mock('@/stores/useProgress', () => ({ useProgressStore: () => ({ visibleTeamStores: {} }) }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
     getObjectiveCount: () => 0,

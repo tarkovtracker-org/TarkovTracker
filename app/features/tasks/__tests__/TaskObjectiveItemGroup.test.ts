@@ -5,6 +5,10 @@ import ObjectiveItemDisplay from '@/features/tasks/ObjectiveItemDisplay.vue';
 import { isMapViewKey, trackTaskProgressInteractionKey } from '@/features/tasks/task-context';
 import TaskObjectiveItemGroup from '@/features/tasks/TaskObjectiveItemGroup.vue';
 import type { TaskObjective } from '@/types/tarkov';
+const canEditMapTask = vi.fn(() => true);
+vi.mock('@/composables/useTaskAccountScope', () => ({
+  useTaskAccountScope: () => ({ canEditMapTask }),
+}));
 let currentCount = 1;
 const isObjectiveComplete = ref(false);
 const metadataStoreMock = {
@@ -84,6 +88,7 @@ const mountComponent = (trackTaskProgressInteraction = vi.fn()) => {
 describe('TaskObjectiveItemGroup', () => {
   beforeEach(() => {
     currentCount = 1;
+    canEditMapTask.mockReturnValue(true);
     isObjectiveComplete.value = false;
     metadataStoreMock.objectives = [
       {
@@ -95,6 +100,16 @@ describe('TaskObjectiveItemGroup', () => {
       } as TaskObjective,
     ];
     vi.clearAllMocks();
+  });
+  it('rejects grouped count and completion changes for a teammate-only quest', async () => {
+    canEditMapTask.mockReturnValue(false);
+    const wrapper = mountComponent();
+    for (const action of ['increase', 'decrease', 'toggle', 'set-count']) {
+      await wrapper.get(`[data-testid="${action}"]`).trigger('click');
+    }
+    expect(tarkovStoreMock.setObjectiveCount).not.toHaveBeenCalled();
+    expect(tarkovStoreMock.setTaskObjectiveComplete).not.toHaveBeenCalled();
+    expect(tarkovStoreMock.setTaskObjectiveUncomplete).not.toHaveBeenCalled();
   });
   it('shows the full handover count while checked and restores partial progress on undo', async () => {
     const wrapper = mountComponent();

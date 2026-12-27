@@ -153,6 +153,11 @@ export function useTaskRouteSync({
   } = storeToRefs(preferencesStore);
   const routeView = computed(() => resolveTaskRouteView(route.path));
   const routeMap = computed(() => getQueryString(route.query.map));
+  const staleRecommendation = computed(() => {
+    const mode = getQueryString(route.query.recommendation);
+    if (mode !== 'solo' && mode !== 'squad') return false;
+    return routeView.value === 'maps' && !isRecommendationMap(maps.value, routeMap.value ?? '');
+  });
   onScopeDispose(() => {
     preferencesStore.mapRecommendation = null;
   });
@@ -176,7 +181,7 @@ export function useTaskRouteSync({
     ([view, , mapParam]) => {
       // A screenshot can change the map while a filter write is already queued.
       // Apply the explicit map even if the generic route sync is waiting on that write.
-      if (view === 'maps' && mapParam) {
+      if (view === 'maps' && mapParam && !staleRecommendation.value) {
         syncMapFromRoute(preferencesStore, maps.value, 'maps', mapParam);
       }
       if (view === 'traders' && !getQueryString(route.query.trader)) {
@@ -195,6 +200,8 @@ export function useTaskRouteSync({
       routeView.value === 'traders',
     extraRouteSources: [routeView],
     onRouteToStore: (values) => {
+      // An expired recommendation must not apply default filters to the saved profile.
+      if (staleRecommendation.value) return;
       const primaryView = resolvePrimaryViewFromRoute(routeView.value);
       syncViewsFromRoute(preferencesStore, primaryView, values.status);
       syncMapFromRoute(preferencesStore, maps.value, primaryView, values.map);
