@@ -487,7 +487,10 @@ this layer identifies locations, not whether a particular player can use them in
 No overlay additions or additional upstream requests are required.
 
 `app/features/maps/LeafletMap.vue` renders the layer and `useLeafletMapControls` derives its
-visibility. `app/composables/useLeafletMap.ts` owns layer creation and cleanup.
+visibility. `app/composables/useLeafletMap.ts` owns layer creation and cleanup. Popups, tooltips
+and marker icons take DOM elements, never strings: Leaflet writes strings to `innerHTML`.
+`patches/@types__leaflet@1.9.23.patch` makes typecheck enforce this; carry it to each new version of
+`@types/leaflet`.
 
 ## Map location accuracy and elevation
 

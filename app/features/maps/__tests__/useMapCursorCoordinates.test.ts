@@ -83,6 +83,17 @@ const expectPosition = (actual: { x: number; z: number } | null, x: number, z: n
   expect(actual!.x).toBeCloseTo(x, 6);
   expect(actual!.z).toBeCloseTo(z, 6);
 };
+const createPinHead = () => {
+  const head = document.createElement('span');
+  head.className = 'pin-head';
+  return head;
+};
+const createDetailsButton = () => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Details';
+  return button;
+};
 describe('useMapCursorCoordinates', () => {
   afterEach(() => {
     scope?.stop();
@@ -138,7 +149,7 @@ describe('useMapCursorCoordinates', () => {
     const { position } = track(map);
     const pin = leaflet
       .marker(gameToLatLng(10, 20), {
-        icon: leaflet.divIcon({ html: '<span class="pin-head"></span>', iconSize: [36, 36] }),
+        icon: leaflet.divIcon({ html: createPinHead(), iconSize: [36, 36] }),
       })
       .addTo(map);
     const pinHead = pin.getElement()!.querySelector('.pin-head')!;
@@ -150,7 +161,7 @@ describe('useMapCursorCoordinates', () => {
     const popup = leaflet
       .popup()
       .setLatLng(gameToLatLng(10, 20))
-      .setContent('<button type="button">Details</button>')
+      .setContent(createDetailsButton())
       .openOn(map);
     hoverGamePoint(map, 10, 20, popup.getElement()!.querySelector('button')!);
     expect(position.value).toBeNull();
@@ -166,7 +177,7 @@ describe('useMapCursorCoordinates', () => {
     const popup = leaflet
       .popup()
       .setLatLng(gameToLatLng(10, 20))
-      .setContent('<button type="button">Details</button>')
+      .setContent(createDetailsButton())
       .openOn(map);
     hoverGamePoint(map, 10, 20, popup.getElement()!.querySelector('button')!);
     expect(position.value).toBeNull();
@@ -183,7 +194,7 @@ describe('useMapCursorCoordinates', () => {
     const popup = leaflet
       .popup({ autoPan: false })
       .setLatLng(gameToLatLng(10, 20))
-      .setContent('<button type="button">Details</button>')
+      .setContent(createDetailsButton())
       .openOn(map);
     expect(position.value).toBeNull();
     // Browsers fade a closing popup out before Leaflet removes it; the test DOM has no 3D
