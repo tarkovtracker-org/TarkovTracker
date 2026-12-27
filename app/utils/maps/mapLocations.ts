@@ -45,7 +45,7 @@ export const hasObjectiveCoordinates = (objective: TaskObjective): boolean =>
   someEntry(objective.zones, (zone) => hasPoints(zone?.outline)) ||
   someEntry(objective.possibleLocations, (location) => hasPoints(location?.positions));
 const entryMapIds = (entries: readonly { map?: { id: string } }[] | undefined): string[] =>
-  (entries ?? []).flatMap((entry) => entry.map?.id ?? []);
+  (entries ?? []).flatMap((entry) => entry.map?.id || []);
 /** Maps that show the objective: those of its zones and possible locations, else its listed maps. */
 export function getObjectiveMapIds(
   objective: TaskObjective,
@@ -53,8 +53,10 @@ export function getObjectiveMapIds(
 ): string[] {
   const { id, taskId } = objective;
   if (!taskId) return [];
-  const located = [...entryMapIds(objective.zones), ...entryMapIds(objective.possibleLocations)];
+  // A location without positions draws no marker, so its map does not show the objective.
+  const places = objective.possibleLocations?.filter(({ positions }) => positions?.length !== 0);
+  const located = [...entryMapIds(objective.zones), ...entryMapIds(places)];
   if (located.length > 0) return located;
   const listed = objectiveMaps?.[taskId] ?? [];
-  return listed.filter((info) => info.objectiveID === id).map((info) => info.mapID);
+  return listed.flatMap((info) => (info.objectiveID === id && info.mapID) || []);
 }

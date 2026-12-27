@@ -79,6 +79,7 @@ describe('getObjectiveMapIds', () => {
       { objectiveID: 'obj-2', mapID: 'woods' },
       { objectiveID: 'obj-1', mapID: 'shoreline' },
     ],
+    'task-2': [{ objectiveID: 'obj-2', mapID: '' }],
   };
   const possibleLocations = [{ map: { id: 'interchange' } }, { map: { id: 'reserve' } }];
   it('lists the maps of every zone, then of every possible location', () => {
@@ -89,6 +90,17 @@ describe('getObjectiveMapIds', () => {
     expect(getObjectiveMapIds({ id: 'o', taskId: 't', zones: [{}], possibleLocations })).toEqual([
       'interchange',
       'reserve',
+    ]);
+  });
+  it('skips maps without a marker position or an id', () => {
+    const position = { x: 1, y: 0, z: 1 };
+    const zones = [{ map: { id: '' } }];
+    const places = [
+      { map: { id: 'lab' }, positions: [] },
+      { map: { id: 'customs' }, positions: [position] },
+    ];
+    expect(getObjectiveMapIds({ id: 'o', taskId: 't', zones, possibleLocations: places })).toEqual([
+      'customs',
     ]);
   });
   it('falls back to the maps listed for the objective', () => {
