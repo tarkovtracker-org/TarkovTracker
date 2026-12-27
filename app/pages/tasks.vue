@@ -495,8 +495,7 @@
       container.querySelectorAll<HTMLElement>(FULLSCREEN_FOCUSABLE_SELECTOR)
     ).filter(
       (element) =>
-        element.getAttribute('aria-hidden') !== 'true' &&
-        getComputedStyle(element).display !== 'none'
+        element.getAttribute('aria-hidden') !== 'true' && (element.checkVisibility?.() ?? true)
     );
   };
   let fullscreenOpenerElement: HTMLElement | null = null;

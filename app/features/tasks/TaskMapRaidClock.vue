@@ -1,60 +1,62 @@
 <template>
-  <UPopover :open="open" :content="contentOptions" @update:open="setOpen">
-    <button
-      v-bind="$attrs"
-      type="button"
-      class="focus-visible:ring-primary-400 cursor-help text-start focus:outline-none focus-visible:ring-2"
-      @pointerenter="openOnHover"
-      @pointerleave="scheduleHoverClose"
-      @focus="openOnFocus"
-      @blur="closeOnBlur"
-      @click.capture="keepHoverOpen"
-    >
-      <template v-for="(entry, index) in styledEntries" :key="`${entry.value}-${index}`">
-        <span v-if="index > 0" :class="separatorClass" />
-        <span class="flex items-center gap-1 text-[11px]">
-          <UIcon :name="entry.icon" :class="['h-3.5 w-3.5 shrink-0', entry.style.icon]" />
-          <span class="tracking-wide uppercase" :class="entry.style.label">
-            {{ entry.label }}
-          </span>
-          <span class="tabular-nums" :class="entry.style.value">
-            {{ entry.value }}
-          </span>
-          <!-- Always takes its space so the clock never shifts when the window opens or closes. -->
-          <span
-            v-if="entry.cultist !== undefined"
-            class="inline-flex h-3 w-3 shrink-0"
-            :class="{ invisible: !entry.cultist }"
-            data-testid="cultist-marker"
-          >
-            <UIcon name="i-mdi-knife-military" class="text-info-300 h-3 w-3" aria-hidden="true" />
-            <span class="sr-only">{{ t('page.tasks.map.cultist_hours') }}</span>
-          </span>
+  <span v-bind="$attrs" class="relative">
+    <template v-for="(entry, index) in styledEntries" :key="`${entry.value}-${index}`">
+      <span v-if="index > 0" :class="separatorClass" />
+      <span class="flex items-center gap-1 text-[11px]">
+        <UIcon :name="entry.icon" :class="['h-3.5 w-3.5 shrink-0', entry.style.icon]" />
+        <span class="tracking-wide uppercase" :class="entry.style.label">
+          {{ entry.label }}
         </span>
-      </template>
-    </button>
-    <template #content>
-      <div
-        class="text-surface-200 max-w-72 space-y-1 p-2 text-xs"
-        data-testid="raid-clock-details"
-        @pointerenter="cancelHoverClose"
-        @pointerleave="scheduleHoverClose"
-      >
-        <p>{{ t('page.tasks.map.raid_time_tooltip') }}</p>
-        <template v-if="cultistHint">
-          <p class="text-surface-50 flex items-center gap-1 font-semibold">
-            <UIcon
-              name="i-mdi-knife-military"
-              class="text-info-300 h-3.5 w-3.5 shrink-0"
-              aria-hidden="true"
-            />
-            {{ t('page.tasks.map.cultist_hours') }}
-          </p>
-          <p>{{ cultistHint }}</p>
-        </template>
-      </div>
+        <span class="tabular-nums" :class="entry.style.value">
+          {{ entry.value }}
+        </span>
+        <!-- Always takes its space so the clock never shifts when the window opens or closes. -->
+        <span
+          v-if="entry.cultist !== undefined"
+          class="inline-flex h-3 w-3 shrink-0"
+          :class="{ invisible: !entry.cultist }"
+          data-testid="cultist-marker"
+        >
+          <UIcon name="i-mdi-knife-military" class="text-info-300 h-3 w-3" aria-hidden="true" />
+          <span class="sr-only">{{ t('page.tasks.map.cultist_hours') }}</span>
+        </span>
+      </span>
     </template>
-  </UPopover>
+    <!-- Covers the clock, so the ticking times stay readable text and never rename the button. -->
+    <UPopover :open="open" :content="contentOptions" @update:open="setOpen">
+      <button
+        type="button"
+        class="focus-visible:ring-primary-400 absolute inset-0 cursor-help rounded-[inherit] focus:outline-none focus-visible:ring-2"
+        :aria-label="t('page.tasks.map.raid_time_tooltip')"
+        @pointerenter="openOnHover"
+        @pointerleave="scheduleHoverClose"
+        @focus="openOnFocus"
+        @blur="closeOnBlur"
+        @click.capture="keepHoverOpen"
+      />
+      <template #content>
+        <div
+          class="text-surface-200 max-w-72 space-y-1 p-2 text-xs"
+          data-testid="raid-clock-details"
+          @pointerenter="cancelHoverClose"
+          @pointerleave="scheduleHoverClose"
+        >
+          <p>{{ t('page.tasks.map.raid_time_tooltip') }}</p>
+          <template v-if="cultistHint">
+            <p class="text-surface-50 flex items-center gap-1 font-semibold">
+              <UIcon
+                name="i-mdi-knife-military"
+                class="text-info-300 h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              />
+              {{ t('page.tasks.map.cultist_hours') }}
+            </p>
+            <p>{{ cultistHint }}</p>
+          </template>
+        </div>
+      </template>
+    </UPopover>
+  </span>
 </template>
 <script setup lang="ts">
   import { useTaskCardPreview } from '@/features/tasks/composables/useTaskCardPreview';

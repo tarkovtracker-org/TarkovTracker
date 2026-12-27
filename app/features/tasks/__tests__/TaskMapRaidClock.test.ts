@@ -43,15 +43,17 @@ const cultistEntries = (cultistScope: TaskMapClockEntry['cultistScope']): TaskMa
 ];
 const hoverClock = async (wrapper: ReturnType<typeof mountClock>, pointerType = 'mouse') => {
   wrapper
-    .get('[data-testid="clock"]')
+    .get('button')
     .element.dispatchEvent(Object.assign(new MouseEvent('pointerenter'), { pointerType }));
   await nextTick();
 };
 describe('TaskMapRaidClock', () => {
-  it('forwards attributes to the clock button', () => {
+  it('keeps the ticking times outside the button that opens the details', () => {
     const clock = mountClock().get('[data-testid="clock"]');
-    expect(clock.element.tagName).toBe('BUTTON');
     expect(clock.classes()).toContain('clock-root');
+    const button = clock.get('button');
+    expect(button.attributes('aria-label')).toBe('page.tasks.map.raid_time_tooltip');
+    expect(button.text()).toBe('');
   });
   it('renders each labelled reading with a separator between readings', () => {
     const wrapper = mountClock();
