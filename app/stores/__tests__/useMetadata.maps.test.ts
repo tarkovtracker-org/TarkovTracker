@@ -62,6 +62,15 @@ describe('useMetadataStore mapsWithSvg extracts additions', () => {
       bossSpawns: [{ ...wedge, mapName: 'The Lab (Dark)' }],
     });
   });
+  it('names the merged Lab after The Lab when upstream gives display names only', async () => {
+    const store = useMetadataStore();
+    await store.loadStaticMapData();
+    store.maps = [
+      { id: 'dark', name: 'The Lab (Dark)' },
+      { id: 'lab', name: 'The Lab' },
+    ];
+    expect(store.mapsWithSvg).toMatchObject([{ id: 'lab', name: 'The Lab' }]);
+  });
   it('merges extractsAdd from static map data into mapsWithSvg', async () => {
     const store = useMetadataStore();
     await store.loadStaticMapData();
