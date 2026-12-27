@@ -148,7 +148,7 @@
         <div
           ref="mapContainer"
           data-testid="map-canvas"
-          class="bg-surface-900 w-full rounded ring-1 ring-white/10 ring-inset"
+          class="bg-surface-900 w-full scroll-mt-18 scroll-mb-4 rounded ring-1 ring-white/10 ring-inset"
           :class="{ 'h-full': props.fill, 'h-100 sm:h-125 lg:h-150': !props.fill }"
           :style="mapHeightStyle"
           @wheel.passive="onMapHintWheel"

@@ -718,7 +718,8 @@ above its zone and below extract pins. Distant-floor chips fade and regain contr
 Zone outlines appear at two chip widths/heights or on hover at any size. Close objective chips
 and their floor arrows share a numbered marker. Click, tap, or focus it and press Enter to
 choose an objective; zooming in separates markers as space becomes available. Jumping to an
-objective from a task card or the required items summary centers it and zooms in until its marker
+objective from a task card or the required items summary scrolls the page only as far as showing the
+whole map needs, centers the objective and zooms in until its marker
 stands alone. If another objective shares its spot, such as one directly above on another floor, the
 marker shows the jump target instead of the number while the popup is open.
 An objective with several places is framed with all of them in view and highlighted. When a plant or

@@ -297,6 +297,28 @@ describe('useMapObjectivePopup', () => {
       result.cleanup();
       wrapper.unmount();
     });
+    it.each([0, 500])('moves only as far as the map needs from scroll %i', async (scrollY) => {
+      const mocks = mockSetup({
+        objectives: [{ id: 'obj-1', taskId: 'task-1' }],
+        activateResult: true,
+      });
+      const map = document.createElement('div');
+      map.className = 'leaflet-container';
+      map.scrollIntoView = vi.fn();
+      const scrollCard = vi.fn();
+      mocks.mapContainerRef.value!.scrollIntoView = scrollCard;
+      mocks.mapContainerRef.value!.append(map);
+      const { result, wrapper } = await setupComposable(mocks);
+      scrollPageTo(scrollY);
+      await result.jumpToMapObjective('obj-1');
+      expect(map.scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+      expect(scrollCard).not.toHaveBeenCalled();
+      result.cleanup();
+      wrapper.unmount();
+    });
     it('drops a delayed popup once a newer jump starts or the map unmounts', async () => {
       const mocks = mockSetup({
         objectives: [

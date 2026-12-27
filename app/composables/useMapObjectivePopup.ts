@@ -59,9 +59,16 @@ export function useMapObjectivePopup({
     };
     tryActivate();
   };
+  /** Bring the whole map into view, moving the page only as far as that needs. */
   const scrollToMap = () => {
-    if (mapContainerRef.value) {
-      mapContainerRef.value.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const container = mapContainerRef.value;
+    const map = container?.querySelector('.leaflet-container');
+    if (map) {
+      map.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    if (container) {
+      container.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -87,13 +94,13 @@ export function useMapObjectivePopup({
       setTimeout(resolve, MAP_POPUP_POST_RERENDER_DELAY);
     });
   };
-  /** Open the popup now when the map is in view, otherwise after scrolling to it. */
+  /** Bring the map into view and open the popup, after a pause when the page is scrolled down. */
   const openObjectivePopup = (objectiveId: string, requestId: number) => {
+    scrollToMap();
     if (window.scrollY < NEAR_TOP_SCROLL_THRESHOLD) {
       activateObjectivePopupWithRetry(objectiveId);
       return;
     }
-    scrollToMap();
     jumpToMapTimeoutId = setTimeout(() => {
       jumpToMapTimeoutId = null;
       if (isCurrentJump(requestId)) activateObjectivePopupWithRetry(objectiveId);
