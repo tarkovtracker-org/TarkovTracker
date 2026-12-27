@@ -583,8 +583,10 @@ Extract pins show always-visible requirement icons beside the pin head, in the m
 the co-op handshake is skipped on co-op pins because the glyph already shows it. Selecting an
 extract (or pressing Enter on its marker) opens a compact plain-text popup above the pin head, so
 the pin and its name stay visible: one icon row per requirement with a short instruction and an
-optional qualifier (price variance, train window). The data source and the not-live notice appear
-once per map, in a line at the map's lower-left corner, instead of in every popup. It names the
+optional qualifier (price variance, train window). A timed extract shows its approximate opening
+time, plus the raid time left at that point when the map's `raidDuration` is known. It never shows
+its few-second range or claims how long it stays open. The data source and the not-live notice
+appear once per map, in a line at the map's lower-left corner, instead of in every popup. It names the
 game client version for the current mode, says when the map also uses curated cues, and gives
 the full client build and curation note on hover. Money, item handover, keys, gear, empty
 backpack/armor slots, flares, activation, green smoke, train, timer, skill level, conditional

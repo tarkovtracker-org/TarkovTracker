@@ -1047,6 +1047,8 @@
       "restriction_detail": "Gear restriction, see in-raid prompt",
       "train_detail": "Board before the train leaves",
       "timer_detail": "Opens on a timer",
+      "timer_opens_detail": "Opens about {minutes} minutes into the raid",
+      "time_left_detail": "Around {time} left on the raid timer",
       "window_detail": "Window: {min}–{max} into the raid",
       "legend_title": "Extract icons",
       "tags": {
