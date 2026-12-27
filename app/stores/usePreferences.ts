@@ -174,8 +174,6 @@ export interface PreferencesState {
   mapPanSpeed: number;
   mapZoneOpacity: number;
   mapTooltipDensity: 'default' | 'compact';
-  // In-game raid clock in the app bar; local only
-  showAppBarClock: boolean;
   pinnedTaskIds: string[];
   // Quests the user hid from the Tasks map (#918); persisted locally only, not synced to Supabase
   mapHiddenTaskIds: string[];
@@ -275,7 +273,6 @@ export const preferencesDefaultState: PreferencesState = {
   mapPanSpeed: 1,
   mapZoneOpacity: 0.24,
   mapTooltipDensity: 'default',
-  showAppBarClock: false,
   pinnedTaskIds: [],
   mapHiddenTaskIds: [],
   mapLayerVisibility: {},
@@ -620,9 +617,6 @@ export const usePreferencesStore = defineStore('preferences', {
     getMapTooltipDensity: (state) => {
       return state.mapTooltipDensity ?? 'default';
     },
-    getShowAppBarClock: (state) => {
-      return state.showAppBarClock === true;
-    },
     getLocaleOverride: (state) => {
       return state.localeOverride ?? null;
     },
@@ -818,9 +812,6 @@ export const usePreferencesStore = defineStore('preferences', {
     // fallow-ignore-next-line unused-store-member -- not actionable: invoked through a structural interface parameter, not the store
     setMapTooltipDensity(density: 'default' | 'compact') {
       this.mapTooltipDensity = density;
-    },
-    setShowAppBarClock(show: boolean) {
-      this.showAppBarClock = show;
     },
     setTaskMapView(view: string) {
       this.taskMapView = normalizeOptionalStringSelection(view) ?? 'all';
@@ -1156,7 +1147,6 @@ export const usePreferencesStore = defineStore('preferences', {
       'mapPanSpeed',
       'mapZoneOpacity',
       'mapTooltipDensity',
-      'showAppBarClock',
       'pinnedTaskIds',
       'mapHiddenTaskIds',
       'mapLayerVisibility',

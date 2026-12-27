@@ -1,6 +1,15 @@
 <template>
-  <AppTooltip :text="tooltipText" :content="{ side: 'bottom' }">
-    <span v-bind="$attrs">
+  <UPopover :open="open" :content="contentOptions" @update:open="setOpen">
+    <button
+      v-bind="$attrs"
+      type="button"
+      class="focus-visible:ring-primary-400 cursor-help text-start focus:outline-none focus-visible:ring-2"
+      @pointerenter="openOnHover"
+      @pointerleave="scheduleHoverClose"
+      @focus="openOnFocus"
+      @blur="closeOnBlur"
+      @click.capture="keepHoverOpen"
+    >
       <template v-for="(entry, index) in styledEntries" :key="`${entry.value}-${index}`">
         <span v-if="index > 0" :class="separatorClass" />
         <span class="flex items-center gap-1 text-[11px]">
@@ -11,18 +20,44 @@
           <span class="tabular-nums" :class="entry.style.value">
             {{ entry.value }}
           </span>
-          <CultistMarker
+          <!-- Always takes its space so the clock never shifts when the window opens or closes. -->
+          <span
             v-if="entry.cultist !== undefined"
-            :active="entry.cultist"
-            :label="cultistMarkerLabel"
-          />
+            class="inline-flex h-3 w-3 shrink-0"
+            :class="{ invisible: !entry.cultist }"
+            data-testid="cultist-marker"
+          >
+            <UIcon name="i-mdi-knife-military" class="text-info-300 h-3 w-3" aria-hidden="true" />
+            <span class="sr-only">{{ t('page.tasks.map.cultist_hours') }}</span>
+          </span>
         </span>
       </template>
-    </span>
-  </AppTooltip>
+    </button>
+    <template #content>
+      <div
+        class="text-surface-200 max-w-72 space-y-1 p-2 text-xs"
+        data-testid="raid-clock-details"
+        @pointerenter="cancelHoverClose"
+        @pointerleave="scheduleHoverClose"
+      >
+        <p>{{ t('page.tasks.map.raid_time_tooltip') }}</p>
+        <template v-if="cultistHint">
+          <p class="text-surface-50 flex items-center gap-1 font-semibold">
+            <UIcon
+              name="i-mdi-knife-military"
+              class="text-info-300 h-3.5 w-3.5 shrink-0"
+              aria-hidden="true"
+            />
+            {{ t('page.tasks.map.cultist_hours') }}
+          </p>
+          <p>{{ cultistHint }}</p>
+        </template>
+      </div>
+    </template>
+  </UPopover>
 </template>
 <script setup lang="ts">
-  import CultistMarker from '@/components/ui/CultistMarker.vue';
+  import { useTaskCardPreview } from '@/features/tasks/composables/useTaskCardPreview';
   import type { TaskMapClockEntry } from '@/features/tasks/taskMapView';
   defineOptions({ inheritAttrs: false });
   const props = defineProps<{
@@ -31,27 +66,33 @@
     separatorClass: string;
   }>();
   const { t } = useI18n({ useScope: 'global' });
-  const cultistScope = computed(() => {
-    const explicit = props.entries.find((entry) => entry.cultistScope)?.cultistScope;
-    if (explicit) return explicit;
-    return props.entries.some((entry) => entry.cultist !== undefined) ? 'standard' : undefined;
+  // Hover and keyboard focus show the details; a tap toggles them for touch.
+  const {
+    open,
+    setOpen,
+    openOnHover,
+    openOnFocus,
+    closeOnBlur,
+    scheduleHoverClose,
+    cancelHoverClose,
+    onOpenAutoFocus,
+    onCloseAutoFocus,
+    keepHoverOpen,
+  } = useTaskCardPreview();
+  const contentOptions = computed(() => ({
+    'aria-label': t('page.tasks.map.raid_time_tooltip'),
+    side: 'bottom' as const,
+    sideOffset: 6,
+    onOpenAutoFocus,
+    onCloseAutoFocus,
+  }));
+  const cultistHint = computed(() => {
+    const scope = props.entries.find((entry) => entry.cultistScope)?.cultistScope;
+    if (!scope) return undefined;
+    return scope === 'ground-zero-21'
+      ? t('page.tasks.map.cultist_hours_hint_ground_zero')
+      : t('page.tasks.map.cultist_hours_hint');
   });
-  const tooltipText = computed(() => {
-    if (cultistScope.value === 'ground-zero-21') {
-      return t('page.tasks.map.raid_time_cultist_ground_zero_tooltip');
-    }
-    if (cultistScope.value === 'standard') {
-      return t('page.tasks.map.raid_time_cultist_tooltip');
-    }
-    return t('page.tasks.map.raid_time_tooltip');
-  });
-  const cultistMarkerLabel = computed(() =>
-    t(
-      cultistScope.value === 'ground-zero-21'
-        ? 'page.tasks.map.cultist_window_ground_zero'
-        : 'page.tasks.map.cultist_window'
-    )
-  );
   type MapClockPeriod = 'dawn' | 'day' | 'dusk' | 'night' | 'default';
   interface ClockEntryStyle {
     icon: string;
