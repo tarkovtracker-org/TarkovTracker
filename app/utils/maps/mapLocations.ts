@@ -44,22 +44,37 @@ const someEntry = <T>(entries: readonly T[] | undefined, test: (entry: T) => boo
 export const hasObjectiveCoordinates = (objective: TaskObjective): boolean =>
   someEntry(objective.zones, (zone) => hasPoints(zone?.outline)) ||
   someEntry(objective.possibleLocations, (location) => hasPoints(location?.positions));
-const firstEntryMapId = (entries?: readonly { map?: { id: string } }[]): string | undefined =>
-  entries?.[0]?.map?.id;
-const getListedMapId = (
+const entryMapIds = (entries?: readonly { map?: { id?: string } }[]): string[] =>
+  Array.isArray(entries) ? entries.flatMap((entry) => (entry?.map?.id ? [entry.map.id] : [])) : [];
+const getListedMapIds = (
   objectiveMaps: TaskObjectiveIndex<ObjectiveMapInfo> | undefined,
-  objective: TaskObjectiveRef
-): string | null => findObjectiveMapInfo(objectiveMaps, objective)?.mapID || null;
+  { id, taskId }: TaskObjectiveRef
+): string[] =>
+  (objectiveMaps?.[taskId] ?? [])
+    .filter((info) => info.objectiveID === id)
+    .map((info) => info.mapID)
+    .filter(Boolean);
+/** All map IDs where the objective has zones, possible locations or listed map entries. */
+export function getObjectiveMapIds(
+  objective: TaskObjective,
+  objectiveMaps?: TaskObjectiveIndex<ObjectiveMapInfo>,
+  objectiveGps?: TaskObjectiveIndex<ObjectiveGPSInfo>
+): string[] {
+  const { id, taskId } = objective;
+  if (!taskId) return [];
+  const locationMaps = [
+    ...entryMapIds(objective.zones),
+    ...entryMapIds(objective.possibleLocations),
+  ];
+  const includeListed =
+    locationMaps.length === 0 || hasObjectiveGpsPoint(objectiveGps, { id, taskId });
+  const listedMaps = includeListed ? getListedMapIds(objectiveMaps, { id, taskId }) : [];
+  return [...new Set([...locationMaps, ...listedMaps])];
+}
 /** The objective's map: its first zone's, else its first possible location's, else its listed map. */
 export function getObjectiveMapId(
   objective: TaskObjective,
   objectiveMaps?: TaskObjectiveIndex<ObjectiveMapInfo>
 ): string | null {
-  const { id, taskId } = objective;
-  if (!taskId) return null;
-  return (
-    firstEntryMapId(objective.zones) ||
-    firstEntryMapId(objective.possibleLocations) ||
-    getListedMapId(objectiveMaps, { id, taskId })
-  );
+  return getObjectiveMapIds(objective, objectiveMaps)[0] ?? null;
 }

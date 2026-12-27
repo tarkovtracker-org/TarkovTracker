@@ -721,7 +721,9 @@ above its zone and below extract pins. Distant-floor chips fade and regain contr
 Zone outlines appear at two chip widths/heights or on hover at any size. Close objective chips
 and their floor arrows share a numbered marker. Click, tap, or focus it and press Enter to
 choose an objective; zooming in separates markers as space becomes available. Jumping to an
-objective from a task card or the required items summary scrolls the page only as far as showing the
+objective from a task card or the required items summary stays on the current map when the
+objective already has a location on it (including merged variants and multi-map objectives), scrolls
+the page only as far as showing the
 whole map needs, centers the objective and zooms in until its marker
 stands alone. If another objective shares its spot, such as one directly above on another floor, the
 marker shows the jump target instead of the number while the popup is open.
@@ -826,7 +828,8 @@ quantity. Each player's recorded count in their current mode is subtracted from 
 required quantity before summing, so extra progress on one objective never covers another. A full
 count on an open objective subtracts nothing: the items are collected but not placed, or the quest
 was reopened, so they stay listed until the objective is complete. Everyone who
-needs a key shares one row for it, whatever quantities they have left. Groups with the
+needs a key on a task shares one row for it across that task's objectives, whatever quantities or
+objectives each player has left, and clicking it cycles through every drawn objective that uses it. Groups with the
 local player come first and pinned tasks lead each list. Task names link to the task card. Items
 with a marker on the map open it, moving to the next objective on each click. Pinned tasks follow
 the Pinned toggle, other rows follow Self or Team, so hidden teammates and Solo recommendations

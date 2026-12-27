@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   findObjectiveMapInfo,
   getObjectiveMapId,
+  getObjectiveMapIds,
   hasObjectiveCoordinates,
   hasObjectiveGpsPoint,
 } from '@/utils/maps/mapLocations';
@@ -95,5 +96,58 @@ describe('getObjectiveMapId', () => {
     expect(getObjectiveMapId({ id: 'obj-2', taskId: 'task-2' }, objectiveMaps)).toBeNull();
     expect(getObjectiveMapId({ id: 'obj-9', taskId: 'task-1' }, objectiveMaps)).toBeNull();
     expect(getObjectiveMapId({ id: 'obj-1', taskId: 'task-1' })).toBeNull();
+  });
+});
+describe('getObjectiveMapIds', () => {
+  it('collects unique map IDs across zones and possible locations in priority order', () => {
+    const objective: TaskObjective = {
+      id: 'obj-1',
+      taskId: 'task-1',
+      zones: [{ map: { id: 'lab' } }, { map: { id: 'lab-dark' } }, { map: { id: 'lab' } }],
+      possibleLocations: [{ map: { id: 'lab-dark' } }, { map: { id: 'woods' } }],
+    };
+    expect(getObjectiveMapIds(objective)).toEqual(['lab', 'lab-dark', 'woods']);
+  });
+  it('collects all listed maps when an objective has no direct location maps', () => {
+    const multiMaps = {
+      'task-1': [
+        { objectiveID: 'obj-1', mapID: 'lab' },
+        { objectiveID: 'obj-1', mapID: 'lab-dark' },
+        { objectiveID: 'obj-1', mapID: '' },
+      ],
+    };
+    expect(getObjectiveMapIds({ id: 'obj-1', taskId: 'task-1' }, multiMaps)).toEqual([
+      'lab',
+      'lab-dark',
+    ]);
+  });
+  it('includes listed maps alongside direct locations only when GPS coordinates exist', () => {
+    const multiMaps = {
+      'task-1': [
+        { objectiveID: 'obj-1', mapID: 'lab' },
+        { objectiveID: 'obj-1', mapID: 'lab-dark' },
+      ],
+    };
+    const objective: TaskObjective = {
+      id: 'obj-1',
+      taskId: 'task-1',
+      zones: [{ map: { id: 'lab' } }],
+    };
+    expect(getObjectiveMapIds(objective, multiMaps)).toEqual(['lab']);
+    expect(
+      getObjectiveMapIds(objective, multiMaps, {
+        'task-1': [{ objectiveID: 'obj-1', x: 10, y: 20 }],
+      })
+    ).toEqual(['lab', 'lab-dark']);
+  });
+  it('returns an empty list without a task ID or with malformed location arrays', () => {
+    expect(getObjectiveMapIds({ id: 'obj-1', zones: [{ map: { id: 'lab' } }] })).toEqual([]);
+    const malformed = {
+      id: 'obj-1',
+      taskId: 'task-1',
+      zones: [null],
+      possibleLocations: { map: { id: 'lab' } },
+    } as unknown as TaskObjective;
+    expect(getObjectiveMapIds(malformed)).toEqual([]);
   });
 });

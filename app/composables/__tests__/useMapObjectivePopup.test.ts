@@ -13,10 +13,14 @@ const createMetadataStore = (
     zones?: Array<{ map?: { id?: string } }>;
     possibleLocations?: Array<{ map?: { id?: string } }>;
   }> = [],
-  objectiveMaps: Record<string, Array<{ objectiveID: string; mapID: string }>> = {}
+  objectiveMaps: Record<string, Array<{ objectiveID: string; mapID: string }>> = {},
+  objectiveGPS: Record<string, Array<{ objectiveID: string; x?: number; y?: number }>> = {},
+  mapsWithSvg: Array<{ id: string; mergedIds?: string[] }> = []
 ) => ({
   objectives,
   objectiveMaps,
+  objectiveGPS,
+  mapsWithSvg,
 });
 const createPreferencesStore = (mapView = 'customs') => {
   const normalizeMapView = (value: unknown): string => {
@@ -41,12 +45,16 @@ const createPreferencesStore = (mapView = 'customs') => {
 const mockSetup = (options?: {
   objectives?: Parameters<typeof createMetadataStore>[0];
   objectiveMaps?: Parameters<typeof createMetadataStore>[1];
+  objectiveGPS?: Parameters<typeof createMetadataStore>[2];
+  mapsWithSvg?: Parameters<typeof createMetadataStore>[3];
   mapView?: string;
   activateResult?: boolean | (() => boolean);
 }) => {
   const metadataStore = createMetadataStore(
     options?.objectives ?? [],
-    options?.objectiveMaps ?? {}
+    options?.objectiveMaps ?? {},
+    options?.objectiveGPS ?? {},
+    options?.mapsWithSvg ?? []
   );
   const preferencesStore = createPreferencesStore(options?.mapView ?? 'customs');
   vi.doMock('@/stores/useMetadata', () => ({
@@ -261,6 +269,101 @@ describe('useMapObjectivePopup', () => {
       const { result, wrapper } = await setupComposable(mocks);
       await result.jumpToMapObjective('obj-p');
       expect(mocks.preferencesStore.setTaskMapView).toHaveBeenCalledWith('interchange');
+      result.cleanup();
+      wrapper.unmount();
+    });
+    it('stays on the current map when a multi-map objective also has a location on it', async () => {
+      const mocks = mockSetup({
+        objectives: [
+          {
+            id: 'flash-drive',
+            taskId: 'terragroup',
+            possibleLocations: [{ map: { id: 'lab' } }, { map: { id: 'lab-dark' } }],
+          },
+        ],
+        mapsWithSvg: [
+          { id: 'lab', mergedIds: ['lab'] },
+          { id: 'lab-dark', mergedIds: ['lab-dark'] },
+        ],
+        mapView: 'lab-dark',
+        activateResult: true,
+      });
+      const { result, wrapper } = await setupComposable(mocks);
+      await result.jumpToMapObjective('flash-drive');
+      expect(mocks.preferencesStore.setTaskMapView).not.toHaveBeenCalled();
+      expect(mocks.activateObjectivePopup).toHaveBeenCalledExactlyOnceWith('flash-drive', {
+        zoom: true,
+      });
+      result.cleanup();
+      wrapper.unmount();
+    });
+    it('stays on the current map when a GPS-backed objective is listed on it', async () => {
+      const mocks = mockSetup({
+        objectives: [
+          {
+            id: 'flash-drive',
+            taskId: 'terragroup',
+            zones: [{ map: { id: 'lab' } }],
+          },
+        ],
+        objectiveMaps: {
+          terragroup: [
+            { objectiveID: 'flash-drive', mapID: 'lab' },
+            { objectiveID: 'flash-drive', mapID: 'lab-dark' },
+          ],
+        },
+        objectiveGPS: {
+          terragroup: [{ objectiveID: 'flash-drive', x: 1, y: 2 }],
+        },
+        mapView: 'lab-dark',
+        activateResult: true,
+      });
+      const { result, wrapper } = await setupComposable(mocks);
+      await result.jumpToMapObjective('flash-drive');
+      expect(mocks.preferencesStore.setTaskMapView).not.toHaveBeenCalled();
+      result.cleanup();
+      wrapper.unmount();
+    });
+    it('switches to the objective map when listed on the current map without local coordinates', async () => {
+      const mocks = mockSetup({
+        objectives: [
+          {
+            id: 'flash-drive',
+            taskId: 'terragroup',
+            zones: [{ map: { id: 'lab' } }],
+          },
+        ],
+        objectiveMaps: {
+          terragroup: [
+            { objectiveID: 'flash-drive', mapID: 'lab' },
+            { objectiveID: 'flash-drive', mapID: 'lab-dark' },
+          ],
+        },
+        mapView: 'lab-dark',
+        activateResult: true,
+      });
+      const { result, wrapper } = await setupComposable(mocks);
+      await result.jumpToMapObjective('flash-drive');
+      expect(mocks.preferencesStore.setTaskMapView).toHaveBeenCalledWith('lab');
+      result.cleanup();
+      wrapper.unmount();
+    });
+    it('stays on a merged map when the objective belongs to one of its variants', async () => {
+      const mocks = mockSetup({
+        objectives: [
+          {
+            id: 'gz-obj',
+            taskId: 'task-1',
+            zones: [{ map: { id: 'ground-zero-21' } }],
+          },
+        ],
+        mapsWithSvg: [{ id: 'ground-zero', mergedIds: ['ground-zero', 'ground-zero-21'] }],
+        mapView: 'ground-zero',
+        activateResult: true,
+      });
+      const { result, wrapper } = await setupComposable(mocks);
+      await result.jumpToMapObjective('gz-obj');
+      expect(mocks.preferencesStore.setTaskMapView).not.toHaveBeenCalled();
       result.cleanup();
       wrapper.unmount();
     });

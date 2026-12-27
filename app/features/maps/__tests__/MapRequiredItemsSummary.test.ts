@@ -310,6 +310,62 @@ describe('MapRequiredItemsSummary', () => {
     expect(readRows(wrapper)).toEqual({ self: ['keys key:key-a,key-b key:key-c'] });
     expect(wrapper.text()).not.toMatch(/x\d/);
   });
+  it('merges a shared key across task objectives when squad members are at different stages', async () => {
+    const key = [[item('blue-card')]];
+    const task = makeTask(
+      'terragroup',
+      plant('visit', [], { type: 'visit', requiredKeys: key }),
+      plant('flash-drive', [], { type: 'findQuestItem', requiredKeys: key })
+    );
+    const wrapper = mountSummary([task], {
+      visit: ['mate'],
+      'flash-drive': ['self', 'mate'],
+    });
+    expect(readRows(wrapper)).toEqual({ 'self,mate': ['terragroup key:blue-card'] });
+    const link = wrapper.get('[data-task="terragroup"] a');
+    expect(JSON.parse(link.attributes('data-to')!).query.highlightObjective).toBe('flash-drive');
+    const button = wrapper.get('[data-item="key:blue-card"] button');
+    expect(button.attributes('aria-label')).toBe('show_item_location|blue-card|1|2');
+    await button.trigger('click');
+    await button.trigger('click');
+    await button.trigger('click');
+    expect(jumpToMapObjective.mock.calls).toEqual([['visit'], ['flash-drive'], ['visit']]);
+  });
+  it('merges a shared key across objectives needed by different players and keeps canonical group order', async () => {
+    const key = [[item('blue-card')]];
+    const task = makeTask(
+      'terragroup',
+      plant('visit', [], { type: 'visit', requiredKeys: key }),
+      plant('flash-drive', [item('marker')], { requiredKeys: key })
+    );
+    const wrapper = mountSummary([task], { visit: ['mate'], 'flash-drive': ['self', 'mate'] }, [], {
+      visit: 2,
+      'flash-drive': 3,
+    });
+    expect(readRows(wrapper)).toEqual({
+      'self,mate': ['terragroup item:marker key:blue-card'],
+    });
+    expect(
+      wrapper.findAll('[data-players]').map((group) => group.attributes('data-players'))
+    ).toEqual(['self,mate']);
+    expect(wrapper.find('[data-item="key:blue-card"] [data-spot-choices]').exists()).toBe(false);
+  });
+  it('merges a shared key when disjoint squad members each need a different objective', async () => {
+    const key = [[item('blue-card')]];
+    const task = makeTask(
+      'terragroup',
+      plant('visit', [], { type: 'visit', requiredKeys: key }),
+      plant('flash-drive', [], { type: 'findQuestItem', requiredKeys: key })
+    );
+    const wrapper = mountSummary([task], { visit: ['mate'], 'flash-drive': ['self'] });
+    expect(readRows(wrapper)).toEqual({ 'self,mate': ['terragroup key:blue-card'] });
+    const link = wrapper.get('[data-task="terragroup"] a');
+    expect(JSON.parse(link.attributes('data-to')!).query.highlightObjective).toBe('flash-drive');
+    const button = wrapper.get('[data-item="key:blue-card"] button');
+    await button.trigger('click');
+    await button.trigger('click');
+    expect(jumpToMapObjective.mock.calls).toEqual([['visit'], ['flash-drive']]);
+  });
   it('skips other maps, items to hand in, and objectives nobody needs', () => {
     const task = makeTask(
       'mixed',

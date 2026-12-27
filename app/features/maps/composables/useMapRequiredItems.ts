@@ -38,6 +38,20 @@ export interface RequirementGroup {
   tasks: TaskRequirement[];
 }
 type Need = Pick<RequiredItem, 'kind' | 'options' | 'count'>;
+interface NeedPlacement {
+  objectiveId: string;
+  markedIds: string[];
+  spotChoices: number | undefined;
+}
+interface TaskKeyRequirement {
+  options: TarkovItem[];
+  players: Set<string>;
+  objectiveIds: Set<string>;
+  firstObjectiveId: string;
+  selfNeedsFirstObjective: boolean;
+  markedObjectiveIds: string[];
+  spotChoices?: number;
+}
 const getItemChoices = (objective: TaskObjective): TarkovItem[][] => {
   const { equipment, choice } = getObjectiveBringRequirement(objective);
   return [...equipment.map((item) => [item]), choice].filter((options) => options.length > 0);
@@ -68,6 +82,83 @@ const addNeed = (
   existing.objectiveIds.push(...markedObjectiveIds);
   // Each objective has its own places, so one number would be wrong for the row.
   existing.spotChoices = undefined;
+};
+const appendUnique = (list: string[], value: string) => {
+  if (!list.includes(value)) list.push(value);
+};
+const createTaskKey = (
+  objectiveId: string,
+  players: string[],
+  options: TarkovItem[],
+  marked: boolean,
+  spotChoices: number | undefined
+): TaskKeyRequirement => ({
+  options,
+  players: new Set(players),
+  objectiveIds: new Set([objectiveId]),
+  firstObjectiveId: objectiveId,
+  selfNeedsFirstObjective: players.includes('self'),
+  markedObjectiveIds: marked ? [objectiveId] : [],
+  spotChoices,
+});
+const preferSelfObjective = (
+  existing: TaskKeyRequirement,
+  objectiveId: string,
+  players: string[]
+) => {
+  if (existing.selfNeedsFirstObjective || !players.includes('self')) return;
+  existing.firstObjectiveId = objectiveId;
+  existing.selfNeedsFirstObjective = true;
+};
+const mergeTaskKey = (
+  existing: TaskKeyRequirement,
+  objectiveId: string,
+  players: string[],
+  marked: boolean
+) => {
+  players.forEach((playerId) => existing.players.add(playerId));
+  existing.objectiveIds.add(objectiveId);
+  preferSelfObjective(existing, objectiveId, players);
+  if (marked) appendUnique(existing.markedObjectiveIds, objectiveId);
+  if (existing.objectiveIds.size > 1) existing.spotChoices = undefined;
+};
+const recordTaskKey = (
+  taskKeys: Map<string, TaskKeyRequirement>,
+  objectiveId: string,
+  players: string[],
+  options: TarkovItem[],
+  marked: boolean,
+  spotChoices: number | undefined
+) => {
+  const key = itemChoiceKey(options);
+  const existing = taskKeys.get(key);
+  if (!existing) {
+    taskKeys.set(key, createTaskKey(objectiveId, players, options, marked, spotChoices));
+    return;
+  }
+  mergeTaskKey(existing, objectiveId, players, marked);
+};
+const buildPlayerRank = (
+  teamStoreIds: string[],
+  visibility: ReadonlyMap<string, MapObjectiveVisibility>
+): Map<string, number> => {
+  const visiblePlayers = [...visibility.values()].flatMap((entry) => entry.neededBy);
+  return new Map(
+    [...new Set(['self', ...teamStoreIds, ...visiblePlayers])].map((id, index) => [id, index])
+  );
+};
+const orderPlayers = (players: ReadonlySet<string>, rank: ReadonlyMap<string, number>): string[] =>
+  [...players].sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity));
+const getOrCreateGroup = (
+  groups: Map<string, RequirementGroup>,
+  playerIds: string[]
+): RequirementGroup => {
+  const key = playerIds.join();
+  const existing = groups.get(key);
+  if (existing) return existing;
+  const group: RequirementGroup = { playerIds, tasks: [] };
+  groups.set(key, group);
+  return group;
 };
 const compareGroups = (a: RequirementGroup, b: RequirementGroup): number =>
   Number(b.playerIds.includes('self')) - Number(a.playerIds.includes('self')) ||
@@ -120,14 +211,14 @@ export function useMapRequiredItems({
     const required = objective.count ?? 1;
     return recorded < required ? required - recorded : required;
   };
-  const getTaskRow = (group: RequirementGroup, task: Task, objective: TaskObjective) => {
+  const getTaskRow = (group: RequirementGroup, task: Task, objectiveId: string) => {
     const existing = group.tasks.find((row) => row.taskId === task.id);
     if (existing) return existing;
     const row: TaskRequirement = {
       taskId: task.id,
       taskName: task.name ?? '',
       pinned: pinnedTaskIds.value.has(task.id),
-      objectiveId: objective.id,
+      objectiveId,
       items: [],
     };
     group.tasks.push(row);
@@ -136,38 +227,84 @@ export function useMapRequiredItems({
   const addNeeds = (
     groups: Map<string, RequirementGroup>,
     task: Task,
-    objective: TaskObjective,
     playerIds: string[],
-    needs: Need[]
+    needs: Need[],
+    placement: NeedPlacement
   ) => {
     if (playerIds.length === 0 || needs.length === 0) return;
-    const key = playerIds.join();
-    const group = groups.get(key) ?? { playerIds, tasks: [] };
-    groups.set(key, group);
-    const row = getTaskRow(group, task, objective);
-    const visibility = objectiveVisibility.value.get(objective.id);
-    const markedIds = isDrawn(visibility) ? [objective.id] : [];
-    for (const need of needs) addNeed(row.items, need, markedIds, visibility?.spotChoices);
+    const group = getOrCreateGroup(groups, playerIds);
+    const row = getTaskRow(group, task, placement.objectiveId);
+    for (const need of needs) {
+      addNeed(row.items, need, placement.markedIds, placement.spotChoices);
+    }
   };
-  /** Players with different quantities left get separate item rows, but always share key rows. */
-  const addObjective = (
+  const addObjectiveItems = (
     groups: Map<string, RequirementGroup>,
     task: Task,
-    objective: TaskObjective
+    objective: TaskObjective,
+    players: string[]
   ) => {
-    const players = getPlayers(task, objective);
+    const visibility = objectiveVisibility.value.get(objective.id);
+    const placement: NeedPlacement = {
+      objectiveId: objective.id,
+      markedIds: isDrawn(visibility) ? [objective.id] : [],
+      spotChoices: visibility?.spotChoices,
+    };
     const byRemaining = Map.groupBy(players, (playerId) => getRemaining(playerId, objective));
     for (const [remaining, playerIds] of byRemaining) {
-      addNeeds(groups, task, objective, playerIds, getItemNeeds(objective, remaining));
+      addNeeds(groups, task, playerIds, getItemNeeds(objective, remaining), placement);
     }
-    addNeeds(groups, task, objective, players, getKeyNeeds(objective));
+  };
+  const collectObjectiveKeys = (
+    taskKeys: Map<string, TaskKeyRequirement>,
+    objective: TaskObjective,
+    players: string[]
+  ) => {
+    if (players.length === 0) return;
+    const visibility = objectiveVisibility.value.get(objective.id);
+    const marked = isDrawn(visibility);
+    for (const need of getKeyNeeds(objective)) {
+      recordTaskKey(taskKeys, objective.id, players, need.options, marked, visibility?.spotChoices);
+    }
+  };
+  const flushTaskKeys = (
+    groups: Map<string, RequirementGroup>,
+    task: Task,
+    taskKeys: Map<string, TaskKeyRequirement>,
+    playerRank: Map<string, number>
+  ) => {
+    for (const entry of taskKeys.values()) {
+      const playerIds = orderPlayers(entry.players, playerRank);
+      const need: Need = { kind: 'key', options: entry.options, count: 1 };
+      addNeeds(groups, task, playerIds, [need], {
+        objectiveId: entry.firstObjectiveId,
+        markedIds: entry.markedObjectiveIds,
+        spotChoices: entry.spotChoices,
+      });
+    }
+  };
+  /** Players with different quantities left get separate item rows; shared keys merge across a task. */
+  const addTask = (
+    groups: Map<string, RequirementGroup>,
+    task: Task,
+    playerRank: Map<string, number>
+  ) => {
+    const taskKeys = new Map<string, TaskKeyRequirement>();
+    for (const objective of task.objectives ?? []) {
+      const players = getPlayers(task, objective);
+      addObjectiveItems(groups, task, objective, players);
+      collectObjectiveKeys(taskKeys, objective, players);
+    }
+    flushTaskKeys(groups, task, taskKeys, playerRank);
   };
   return computed(() => {
     const groups = new Map<string, RequirementGroup>();
+    const playerRank = buildPlayerRank(
+      Object.keys(progressStore.teamStores),
+      objectiveVisibility.value
+    );
     for (const task of tasks.value) {
-      for (const objective of task.objectives ?? []) {
-        addObjective(groups, task, objective);
-      }
+      addTask(groups, task, playerRank);
     }
     for (const group of groups.values()) {
       group.tasks.sort((a, b) => Number(b.pinned) - Number(a.pinned));
