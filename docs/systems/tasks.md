@@ -828,8 +828,9 @@ only collected in Needed Items, so it cannot say how many are placed. A key can 
 quest's key is listed once, without a count, with everyone who needs it for any of its objectives.
 Pinned tasks lead, then tasks the local player needs items for. Task names link to the task card.
 Items with a marker on the map open it, moving to the next objective on each click. Both start at an
-objective the local player still needs. Pinned tasks follow the Pinned toggle, other players' shares
-follow Self or Team, so hidden teammates and Solo recommendations leave only the player's own items.
+objective the local player still needs, or at a teammate's when only teammates need it. Pinned tasks
+follow the Pinned toggle, other players' shares follow Self or Team, so hidden teammates and Solo
+recommendations leave only the player's own items.
 Player names appear only when a teammate has items to bring.
 [Objective equipment](../../app/features/tasks/task-objective-equipment.ts)
 owns which items count as bring items and which are alternatives.

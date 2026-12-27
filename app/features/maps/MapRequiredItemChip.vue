@@ -60,6 +60,13 @@
   const { t } = useI18n({ useScope: 'global' });
   const jumpToMapObjective = inject(jumpToMapObjectiveKey, null);
   const clicks = ref(0);
+  // Finishing an objective reorders the list, so the next click starts from the top again.
+  watch(
+    () => props.item.objectiveIds.join(),
+    () => {
+      clicks.value = 0;
+    }
+  );
   const locationCount = computed(() => props.item.objectiveIds.length);
   const canShowOnMap = computed(() => jumpToMapObjective !== null && locationCount.value > 0);
   const label = computed(() => itemFullLabel(props.item.options[0]!));

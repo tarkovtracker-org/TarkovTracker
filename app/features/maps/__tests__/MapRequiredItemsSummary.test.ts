@@ -33,13 +33,12 @@ const plant = (id: string, items: TarkovItem[], extra: Partial<TaskObjective> = 
 const makeTask = (id: string, ...objectives: TaskObjective[]): Task =>
   ({ id, name: `Task ${id}`, objectives }) as Task;
 const jumpToMapObjective = vi.fn();
-const mountSummary = (
-  tasks: Task[],
+const makeVisibility = (
   neededBy: Record<string, string[]>,
   unmarked: string[] = [],
   spotChoices: Record<string, number> = {}
-) => {
-  const objectiveVisibility = new Map<string, MapObjectiveVisibility>(
+) =>
+  new Map<string, MapObjectiveVisibility>(
     Object.entries(neededBy).map(([id, players]) => [
       id,
       {
@@ -50,8 +49,9 @@ const mountSummary = (
       },
     ])
   );
-  return mount(MapRequiredItemsSummary, {
-    props: { mapId: 'customs', tasks, objectiveVisibility },
+const mountSummary = (tasks: Task[], ...visibility: Parameters<typeof makeVisibility>) =>
+  mount(MapRequiredItemsSummary, {
+    props: { mapId: 'customs', tasks, objectiveVisibility: makeVisibility(...visibility) },
     global: {
       provide: { [jumpToMapObjectiveKey as symbol]: jumpToMapObjective },
       mocks: { $t: (key: string) => key },
@@ -69,7 +69,6 @@ const mountSummary = (
       },
     },
   });
-};
 type Wrapper = ReturnType<typeof mountSummary>;
 const cleanText = (text: string) => text.replace(/\s+/g, ' ').trim();
 /** "item total (each player's share)". */
@@ -162,6 +161,17 @@ describe('MapRequiredItemsSummary', () => {
     await button.trigger('click');
     await button.trigger('click');
     expect(jumpToMapObjective.mock.calls).toEqual([['c2'], ['c1']]);
+  });
+  it('starts again at an objective the local player still needs after one is done', async () => {
+    const task = makeTask('cams', plant('c1', [item('cam')]), plant('c2', [item('cam')]));
+    const wrapper = mountSummary([task], { c1: ['self', 'mate'], c2: ['self', 'mate'] });
+    const button = wrapper.get('[data-item="item:cam"] button');
+    await button.trigger('click');
+    await wrapper.setProps({
+      objectiveVisibility: makeVisibility({ c1: ['mate'], c2: ['self', 'mate'] }),
+    });
+    await button.trigger('click');
+    expect(jumpToMapObjective.mock.calls).toEqual([['c1'], ['c2']]);
   });
   it('leaves out player names when only the local player has items', () => {
     const wrapper = mountSummary([camera], { 'camera-obj': ['self'] });
