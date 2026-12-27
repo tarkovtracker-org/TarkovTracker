@@ -40,6 +40,8 @@ type Options = {
   skillName?: (id: string) => string | undefined;
   /** Formats counts in the app's selected locale; defaults to the runtime locale. */
   formatNumber?: (count: number) => string;
+  /** The map's raid length in minutes for the current mode, when known. */
+  raidDuration?: number;
 };
 const CURRENCY_KEYS: Record<string, string> = {
   '5449016a4bdc2d6f028b456f': 'rubles',
@@ -129,6 +131,24 @@ function availability(rule: Rule, options: Options): number {
 /** A chance rule matters only in a mode where the exit is not always open. */
 const appliesInMode = (rule: Rule, options: Options): boolean =>
   rule.type !== 'chance' || availability(rule, options) < 100;
+/** The configured window for the current mode; PvE has its own train schedule on some maps. */
+function timeWindow(rule: Rule, options: Options): { min: number; max?: number } {
+  const pve = isPve(options);
+  return {
+    min: (pve ? rule.minPve : undefined) ?? rule.min ?? 0,
+    max: (pve ? rule.maxPve : undefined) ?? rule.max,
+  };
+}
+/**
+ * A timed extract's range is only seconds wide, so it is shown as an approximate opening time. A
+ * range would look like the only moment the exit can be used.
+ */
+function timerDetail(rule: Rule, options: Options): string {
+  const minutes = Math.round(timeWindow(rule, options).min / 60);
+  return minutes > 0
+    ? text(options, 'timer_opens_detail', { minutes: formatCount(options, minutes) })
+    : text(options, 'timer_detail');
+}
 const DETAIL_BUILDERS: Record<string, (rule: Rule, options: Options) => string> = {
   item: (rule, options) =>
     text(options, 'bring', {
@@ -145,28 +165,34 @@ const DETAIL_BUILDERS: Record<string, (rule: Rule, options: Options) => string> 
   empty: (rule, options) => text(options, 'empty_slot', { slot: slotLabel(rule, options) }),
   chance: (rule, options) =>
     text(options, 'chance_detail', { percent: availability(rule, options) }),
+  timer: timerDetail,
 };
 function detail(rule: Rule, options: Options): string {
   const build = own(DETAIL_BUILDERS, rule.type);
   return build ? build(rule, options) : text(options, `${rule.type}_detail`);
 }
-/** The configured window for the current mode; PvE has its own train schedule on some maps. */
-function timeWindow(rule: Rule, options: Options): { min: number; max?: number } {
-  const pve = isPve(options);
-  return {
-    min: (pve ? rule.minPve : undefined) ?? rule.min ?? 0,
-    max: (pve ? rule.maxPve : undefined) ?? rule.max,
-  };
-}
-/** Trains and timed extracts carry their configured window as the row's qualifier. */
-function timingHint(rule: Rule, options: Options): string | undefined {
-  if (!['train', 'timer'].includes(rule.type)) return undefined;
+/** Trains carry their configured window as the row's qualifier. */
+function trainWindowHint(rule: Rule, options: Options): string | undefined {
   const window = timeWindow(rule, options);
   if (window.max === undefined) return undefined;
   return text(options, 'window_detail', { min: clock(window.min), max: clock(window.max) });
 }
+/** The in-raid timer counts down, so a timed extract also shows what it reads at the opening. */
+function timeLeftHint(rule: Rule, options: Options): string | undefined {
+  const { min } = timeWindow(rule, options);
+  const left = (options.raidDuration ?? 0) * 60 - min;
+  return min > 0 && left > 0 ? text(options, 'time_left_detail', { time: clock(left) }) : undefined;
+}
+const HINT_BUILDERS: Record<string, (rule: Rule, options: Options) => string | undefined> = {
+  train: trainWindowHint,
+  timer: timeLeftHint,
+};
 function ruleDetail(rule: Rule, options: Options): TaggedDetail {
-  return { tag: ruleTag(rule), text: detail(rule, options), hint: timingHint(rule, options) };
+  return {
+    tag: ruleTag(rule),
+    text: detail(rule, options),
+    hint: own(HINT_BUILDERS, rule.type)?.(rule, options),
+  };
 }
 function appendRule(
   rule: Rule,

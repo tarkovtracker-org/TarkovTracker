@@ -1906,6 +1906,7 @@
         itemName: (id) => metadataStore.itemsById?.get(id)?.name,
         skillName: (id) => getSkillMetadata(id)?.name,
         formatNumber,
+        raidDuration: props.map.raidDuration,
       });
       extractLayer.value!.addLayer(
         createPinMarker(
