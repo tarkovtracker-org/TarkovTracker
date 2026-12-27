@@ -44,22 +44,17 @@ const someEntry = <T>(entries: readonly T[] | undefined, test: (entry: T) => boo
 export const hasObjectiveCoordinates = (objective: TaskObjective): boolean =>
   someEntry(objective.zones, (zone) => hasPoints(zone?.outline)) ||
   someEntry(objective.possibleLocations, (location) => hasPoints(location?.positions));
-const firstEntryMapId = (entries?: readonly { map?: { id: string } }[]): string | undefined =>
-  entries?.[0]?.map?.id;
-const getListedMapId = (
-  objectiveMaps: TaskObjectiveIndex<ObjectiveMapInfo> | undefined,
-  objective: TaskObjectiveRef
-): string | null => findObjectiveMapInfo(objectiveMaps, objective)?.mapID || null;
-/** The objective's map: its first zone's, else its first possible location's, else its listed map. */
-export function getObjectiveMapId(
+const entryMapIds = (entries: readonly { map?: { id: string } }[] | undefined): string[] =>
+  (entries ?? []).flatMap((entry) => entry.map?.id ?? []);
+/** Maps that show the objective: those of its zones and possible locations, else its listed maps. */
+export function getObjectiveMapIds(
   objective: TaskObjective,
   objectiveMaps?: TaskObjectiveIndex<ObjectiveMapInfo>
-): string | null {
+): string[] {
   const { id, taskId } = objective;
-  if (!taskId) return null;
-  return (
-    firstEntryMapId(objective.zones) ||
-    firstEntryMapId(objective.possibleLocations) ||
-    getListedMapId(objectiveMaps, { id, taskId })
-  );
+  if (!taskId) return [];
+  const located = [...entryMapIds(objective.zones), ...entryMapIds(objective.possibleLocations)];
+  if (located.length > 0) return located;
+  const listed = objectiveMaps?.[taskId] ?? [];
+  return listed.filter((info) => info.objectiveID === id).map((info) => info.mapID);
 }

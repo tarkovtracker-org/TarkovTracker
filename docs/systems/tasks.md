@@ -821,12 +821,10 @@ in `app/composables/useTaskAccountScope.ts`.
 same selected-map tasks. Pin by task ID before self/team classification. Locked/All may show
 unowned locked objectives as self markers, never failed tasks. Pinned, self and team preferences
 control markers separately. The summary lists required equipment and keys by task, using `neededBy`
-from the same visibility records, and groups items needed by exactly the same players in the same
-quantity. Each player's recorded count in their current mode is subtracted from each objective's
-required quantity before summing, so extra progress on one objective never covers another. A full
-count on an open objective subtracts nothing: the items are collected but not placed, or the quest
-was reopened, so they stay listed until the objective is complete. Everyone who
-needs a key shares one row for it, whatever quantities they have left. Groups with the
+from the same visibility records, and groups items needed by exactly the same players. Quantities stay
+at each objective's full amount until it is complete: its saved count also goes up when an item is
+only collected in Needed Items, so it cannot say how many are placed. A quest's key is listed once
+for everyone who needs it for any of its objectives. Groups with the
 local player come first and pinned tasks lead each list. Task names link to the task card. Items
 with a marker on the map open it, moving to the next objective on each click. Pinned tasks follow
 the Pinned toggle, other rows follow Self or Team, so hidden teammates and Solo recommendations

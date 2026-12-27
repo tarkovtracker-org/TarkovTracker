@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   findObjectiveMapInfo,
-  getObjectiveMapId,
+  getObjectiveMapIds,
   hasObjectiveCoordinates,
   hasObjectiveGpsPoint,
 } from '@/utils/maps/mapLocations';
@@ -72,28 +72,33 @@ describe('hasObjectiveCoordinates', () => {
     expect(hasObjectiveCoordinates(malformed)).toBe(false);
   });
 });
-describe('getObjectiveMapId', () => {
-  it("uses the first zone's map, then the first possible location's map", () => {
-    const zones = [{ map: { id: 'factory' } }, { map: { id: 'woods' } }];
-    const possibleLocations = [{ map: { id: 'interchange' } }];
-    expect(getObjectiveMapId({ id: 'o', taskId: 't', zones, possibleLocations })).toBe('factory');
-    expect(getObjectiveMapId({ id: 'o', taskId: 't', zones: [{}], possibleLocations })).toBe(
-      'interchange'
-    );
-    expect(getObjectiveMapId({ id: 'o', taskId: 't', zones: [], possibleLocations })).toBe(
-      'interchange'
-    );
-  });
-  it('falls back to the map listed for the objective', () => {
-    expect(getObjectiveMapId({ id: 'obj-1', taskId: 'task-1' }, objectiveMaps)).toBe('customs');
+describe('getObjectiveMapIds', () => {
+  const objectiveMaps = {
+    'task-1': [
+      { objectiveID: 'obj-1', mapID: 'customs' },
+      { objectiveID: 'obj-2', mapID: 'woods' },
+      { objectiveID: 'obj-1', mapID: 'shoreline' },
+    ],
+  };
+  const possibleLocations = [{ map: { id: 'interchange' } }, { map: { id: 'reserve' } }];
+  it('lists the maps of every zone, then of every possible location', () => {
+    const zones = [{ map: { id: 'factory' } }, {}, { map: { id: 'lab' } }];
     expect(
-      getObjectiveMapId({ id: 'obj-1', taskId: 'task-1', possibleLocations: [{}] }, objectiveMaps)
-    ).toBe('customs');
+      getObjectiveMapIds({ id: 'obj-1', taskId: 'task-1', zones, possibleLocations }, objectiveMaps)
+    ).toEqual(['factory', 'lab', 'interchange', 'reserve']);
+    expect(getObjectiveMapIds({ id: 'o', taskId: 't', zones: [{}], possibleLocations })).toEqual([
+      'interchange',
+      'reserve',
+    ]);
+  });
+  it('falls back to the maps listed for the objective', () => {
+    const objective = { id: 'obj-1', taskId: 'task-1', possibleLocations: [{}] };
+    expect(getObjectiveMapIds(objective, objectiveMaps)).toEqual(['customs', 'shoreline']);
   });
   it('has no map without a task, a known location or a listed map id', () => {
-    expect(getObjectiveMapId({ id: 'obj-1', zones: [{ map: { id: 'factory' } }] })).toBeNull();
-    expect(getObjectiveMapId({ id: 'obj-2', taskId: 'task-2' }, objectiveMaps)).toBeNull();
-    expect(getObjectiveMapId({ id: 'obj-9', taskId: 'task-1' }, objectiveMaps)).toBeNull();
-    expect(getObjectiveMapId({ id: 'obj-1', taskId: 'task-1' })).toBeNull();
+    expect(getObjectiveMapIds({ id: 'obj-1', zones: [{ map: { id: 'factory' } }] })).toEqual([]);
+    expect(getObjectiveMapIds({ id: 'obj-2', taskId: 'task-2' }, objectiveMaps)).toEqual([]);
+    expect(getObjectiveMapIds({ id: 'obj-9', taskId: 'task-1' }, objectiveMaps)).toEqual([]);
+    expect(getObjectiveMapIds({ id: 'obj-1', taskId: 'task-1' })).toEqual([]);
   });
 });

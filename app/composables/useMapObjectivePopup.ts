@@ -1,7 +1,8 @@
+import { resolveSelectedMapIds } from '@/features/tasks/taskCardHelpers';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { logger } from '@/utils/logger';
-import { getObjectiveMapId } from '@/utils/maps/mapLocations';
+import { getObjectiveMapIds } from '@/utils/maps/mapLocations';
 export type LeafletMapRef = {
   activateObjectivePopup: (id: string, options?: { zoom?: boolean }) => boolean;
   closeActivePopup: () => void;
@@ -36,9 +37,9 @@ export function useMapObjectivePopup({
     });
     popupActivateTimers.value = [];
   };
-  const findObjectiveMapId = (objectiveId: string): string | null => {
+  const findObjectiveMapIds = (objectiveId: string): string[] => {
     const objective = metadataStore.objectives.find((o) => o.id === objectiveId);
-    return objective ? getObjectiveMapId(objective, metadataStore.objectiveMaps) : null;
+    return objective ? getObjectiveMapIds(objective, metadataStore.objectiveMaps) : [];
   };
   const activateObjectivePopupWithRetry = (objectiveId: string) => {
     clearPopupActivateTimers();
@@ -80,10 +81,14 @@ export function useMapObjectivePopup({
     clearTimeout(jumpToMapTimeoutId);
     jumpToMapTimeoutId = null;
   };
-  /** The objective's map when another map is on screen. */
+  /** The objective's first map, unless the map on screen already shows the objective. */
   const findMapToShow = (objectiveId: string): string | null => {
-    const targetMapId = findObjectiveMapId(objectiveId);
-    return targetMapId && targetMapId !== preferencesStore.getTaskMapView ? targetMapId : null;
+    const mapIds = findObjectiveMapIds(objectiveId);
+    const shownIds = resolveSelectedMapIds(
+      preferencesStore.getTaskMapView,
+      metadataStore.mapsWithSvg
+    );
+    return mapIds.some((mapId) => shownIds.includes(mapId)) ? null : (mapIds[0] ?? null);
   };
   /** Show the map and give it time to render, unless a newer jump or unmount takes over. */
   const showTaskMap = async (mapId: string, requestId: number): Promise<void> => {

@@ -15,6 +15,7 @@ const createMetadataStore = (
   }> = [],
   objectiveMaps: Record<string, Array<{ objectiveID: string; mapID: string }>> = {}
 ) => ({
+  mapsWithSvg: [{ id: 'factory', mergedIds: ['factory', 'night-factory'] }],
   objectives,
   objectiveMaps,
 });
@@ -100,6 +101,31 @@ describe('useMapObjectivePopup', () => {
     });
     afterEach(() => {
       vi.useRealTimers();
+    });
+    it.each([
+      { shows: 'the objective', mapView: 'lab-dark', maps: ['lab', 'lab-dark'], switches: [] },
+      { shows: 'a merged variant', mapView: 'factory', maps: ['night-factory'], switches: [] },
+      { shows: 'nothing of it', mapView: 'customs', maps: ['lab', 'lab-dark'], switches: ['lab'] },
+      { shows: 'all maps', mapView: 'all', maps: ['lab', 'lab-dark'], switches: ['lab'] },
+    ])('switches maps only when needed: open map shows $shows', async (scenario) => {
+      const mocks = mockSetup({
+        objectives: [
+          {
+            id: 'drive',
+            taskId: 'employee',
+            possibleLocations: scenario.maps.map((id) => ({ map: { id } })),
+          },
+        ],
+        mapView: scenario.mapView,
+        activateResult: true,
+      });
+      const { result, wrapper } = await setupComposable(mocks);
+      const jump = result.jumpToMapObjective('drive');
+      await vi.runAllTimersAsync();
+      await jump;
+      expect(mocks.preferencesStore.setTaskMapView.mock.calls.flat()).toEqual(scenario.switches);
+      expect(mocks.activateObjectivePopup).toHaveBeenCalledWith('drive', { zoom: true });
+      wrapper.unmount();
     });
     it('stops retrying on first success', async () => {
       const mocks = mockSetup({
