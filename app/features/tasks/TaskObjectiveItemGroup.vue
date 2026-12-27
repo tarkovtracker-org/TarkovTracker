@@ -89,6 +89,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
   import ObjectiveCountControls from '@/features/tasks/ObjectiveCountControls.vue';
   import ObjectiveItemDisplay from '@/features/tasks/ObjectiveItemDisplay.vue';
   import ObjectiveRequiredItems from '@/features/tasks/ObjectiveRequiredItems.vue';
@@ -123,6 +124,7 @@
   const { t } = useI18n({ useScope: 'global' });
   const tarkovStore = useTarkovStore();
   const metadataStore = useMetadataStore();
+  const { canEditMapTask } = useTaskAccountScope();
   const preferencesStore = usePreferencesStore();
   type ConsolidatedRow = ConsolidatedObjectiveRow;
   const fullObjectives = computed(() => metadataStore.objectives);
@@ -287,7 +289,11 @@
     return parentTaskIds.value.some((taskId) => tarkovStore.isTaskFailed(taskId));
   });
   const isParentTaskLocked = computed(() => {
-    return isParentTaskComplete.value || isParentTaskFailed.value;
+    return (
+      isParentTaskComplete.value ||
+      isParentTaskFailed.value ||
+      parentTaskIds.value.some((id) => !canEditMapTask(id))
+    );
   });
   const trackDashboardFocusProgress = () => {
     const taskId = parentTaskIds.value[0];

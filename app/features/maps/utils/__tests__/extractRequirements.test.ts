@@ -295,6 +295,40 @@ describe('extract requirements', () => {
     appendExtractRequirementTags(coopOnly, { tags: [tag('coop')], details: [] }, ['coop']);
     expect(coopOnly.querySelector('.map-extract-requirements')).toBeNull();
   });
+  it('names the skill and level of a skill-gated extract', () => {
+    const skillData = {
+      requirements: {
+        sources: data.requirements.sources,
+        maps: {
+          map: {
+            gate: {
+              name: 'gate',
+              pvp: [],
+              seasonal: [{ type: 'skill', skill: 'Endurance', level: 7 }],
+            },
+          },
+        },
+      },
+      cues: {},
+    } as ExtractRuleData;
+    const gate = { id: 'gate', name: 'Gate' };
+    const result = inspect('map', gate, 'seasonal', skillData);
+    expect(result.tags).toEqual([{ key: 'skill', label: 'Skill' }]);
+    // Without a localized name the skill ID still names the requirement.
+    expect(result.details).toEqual([{ tag: 'skill', text: 'Requires Endurance level 7' }]);
+    const panel = createExtractDetails('Gate', result);
+    expect(panel.querySelectorAll('li svg')).toHaveLength(1);
+    const localized = getExtractRequirements({
+      mapId: 'map',
+      extract: gate,
+      mode: 'seasonal',
+      t,
+      data: skillData,
+      skillName: (id) => (id === 'Endurance' ? 'Выносливость' : undefined),
+    });
+    expect(copy(localized)).toContain('Requires Выносливость level 7');
+    expect(inspect('map', gate, 'pvp', skillData).tags).toEqual([]);
+  });
   it('formats costs with the app locale formatter instead of the browser default', () => {
     const result = getExtractRequirements({
       mapId: groundZero,

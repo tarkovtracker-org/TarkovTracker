@@ -36,6 +36,8 @@ type Options = {
   /** Overlay extract rules and cues; `null` until they load or while the overlay is unavailable. */
   data: ExtractRuleData | null;
   itemName?: (id: string) => string | undefined;
+  /** Display name for a game skill ID; the ID itself shows when it is unknown. */
+  skillName?: (id: string) => string | undefined;
   /** Formats counts in the app's selected locale; defaults to the runtime locale. */
   formatNumber?: (count: number) => string;
 };
@@ -66,6 +68,7 @@ function itemLabel(options: Options, id: string, suppliedName?: string): string 
   if (key) return text(options, key);
   return suppliedName ?? options.itemName?.(id) ?? text(options, 'unknown_item', { id });
 }
+const skillLabel = (options: Options, id: string): string => options.skillName?.(id) ?? id;
 function fallbackTransfer(extract: MapExtract): Rule[] {
   const transfer = extract.transferItem;
   if (!transfer || !Number.isFinite(transfer.count) || transfer.count <= 0) return [];
@@ -134,6 +137,11 @@ const DETAIL_BUILDERS: Record<string, (rule: Rule, options: Options) => string> 
     }),
   key: (rule, options) =>
     text(options, 'key_detail', { item: itemLabel(options, rule.item ?? '') }),
+  skill: (rule, options) =>
+    text(options, 'skill_detail', {
+      skill: skillLabel(options, rule.skill ?? ''),
+      level: rule.level ?? 0,
+    }),
   empty: (rule, options) => text(options, 'empty_slot', { slot: slotLabel(rule, options) }),
   chance: (rule, options) =>
     text(options, 'chance_detail', { percent: availability(rule, options) }),

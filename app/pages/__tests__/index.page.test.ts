@@ -194,6 +194,7 @@ const setup = async (
 };
 const defaultGlobalStubs = {
   AppTooltip: { template: '<span><slot /></span>' },
+  RecommendedMapsCard: true,
   DashboardUpNext: {
     template: '<div data-testid="dashboard-up-next"></div>',
   },
@@ -229,7 +230,9 @@ describe('dashboard page', () => {
     const { DashboardPage } = await setup({ traderStats: [] }, {}, metadata);
     const wrapper = await mountSuspended(DashboardPage, { global: { stubs: defaultGlobalStubs } });
     const summary = '[data-testid="dashboard-progress-summary"]';
+    const recommendations = { name: 'RecommendedMapsCard' };
     expect(wrapper.find(summary).exists()).toBe(false);
+    expect(wrapper.findComponent(recommendations).exists()).toBe(false);
     expect(wrapper.get('[role="status"]').text()).toContain('Loading Tarkov Data');
     metadata.tasks = [{ id: 'cached' }];
     await nextTick();
@@ -237,9 +240,14 @@ describe('dashboard page', () => {
     metadata.initializationFailed = true;
     await nextTick();
     expect(wrapper.get('[role="status"]').text()).toContain('Error Loading Tarkov Data');
+    expect(wrapper.findComponent(recommendations).exists()).toBe(false);
     metadata.hideoutStations = [{ id: 'station' }];
     await nextTick();
     expect(wrapper.find(summary).exists()).toBe(true);
+    expect(wrapper.getComponent(recommendations).props()).toMatchObject({
+      variant: 'dashboard',
+      mode: 'solo',
+    });
     expect(wrapper.find('[role="status"]').exists()).toBe(false);
   });
   it('renders the up next list', async () => {

@@ -1,5 +1,9 @@
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+const canEditMapTask = vi.fn(() => true);
+vi.mock('@/composables/useTaskAccountScope', () => ({
+  useTaskAccountScope: () => ({ canEditMapTask }),
+}));
 type MockTask = {
   id: string;
   name: string;
@@ -76,6 +80,16 @@ const setup = async (
 describe('LeafletObjectiveTooltip', () => {
   beforeEach(() => {
     vi.resetModules();
+    canEditMapTask.mockReturnValue(true);
+  });
+  it('keeps a teammate-only marker visible without changing personal progress', async () => {
+    canEditMapTask.mockReturnValue(false);
+    const { wrapper, tarkovStore } = await setup({ id: 'task-1', name: 'Teammate task' });
+    const button = wrapper.get('[data-testid="objective-complete-toggle"]');
+    expect(button.attributes('disabled')).toBeDefined();
+    await button.trigger('click');
+    expect(tarkovStore.setTaskObjectiveComplete).not.toHaveBeenCalled();
+    expect(tarkovStore.setObjectiveCount).not.toHaveBeenCalled();
   });
   it('renders wiki and Tarkov.dev task links in objective tooltip', async () => {
     const { wrapper } = await setup({

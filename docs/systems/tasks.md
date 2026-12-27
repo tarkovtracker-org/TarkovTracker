@@ -584,8 +584,8 @@ optional qualifier (price variance, train window). The data source and the not-l
 once per map, in a line at the map's lower-left corner, instead of in every popup. It names the
 game client version for the current mode, says when the map also uses curated cues, and gives
 the full client build and curation note on hover. Money, item handover, keys, gear, empty
-backpack/armor slots, flares, activation, green smoke, train, timer, conditional availability,
-and unknown requirements have distinct icons. These cues supplement faction glyphs and floor
+backpack/armor slots, flares, activation, green smoke, train, timer, skill level, conditional
+availability, and unknown requirements have distinct icons. These cues supplement faction glyphs and floor
 badges; they never indicate live raid availability or replace the in-raid extraction list.
 
 The rules come from the data overlay, because the public static API omits equipment
@@ -611,6 +611,11 @@ line when the data arrives.
 
 Rules shared by the Regular and Seasonal captures sit in `rules`; otherwise `pvp` and `seasonal`
 keep their own lists, and a mode without a capture has no rules (an unknown-requirements cue).
+tarkov.dev serves one extract list for every mode, so an extract whose entry lists rules only for
+the other capture is hidden from the map and its Layers rows. Extracts without an entry stay
+visible in every mode, as does everything before the rules load or when the current mode has no
+capture. A `skill` rule carries the game skill ID and required `level`; the popup uses the
+skill name the task catalog provides and falls back to the ID.
 PvE has no session of its own, so it reads the regular definitions' `countPve` / `percentPve` /
 `minPve` / `maxPve` values. A chance that is 100% in the current mode shows nothing, so an exit closed only in PvE shows its chance only in PvE. Never join translated names or assume a
 same-named exit on another map has the same requirements. Unmatched or incomplete exits keep an
@@ -748,6 +753,50 @@ Inline height follows 75% of the window, bounded by 320 px and 85%, until an exp
 drag/keyboard resize. Enter/double-click reset it. Migrate legacy `tasks_map_height` unless
 it equals the old untouched default of 520. Keep panned or zoomed views on resize. Otherwise
 refit via ResizeObserver with Leaflet native resize disabled.
+
+## Recommended maps
+
+The dashboard and Team page rank up to three maps by incomplete objectives on unlocked
+tasks. Map variants share one ranking entry. The task map draws zones, points and GPS
+markers from all of its variants on the selected map. Identical locations for one objective
+appear once. Locations on different floors stay separate. The personal equipment and key summary
+includes requirements from every variant on the selected map, subject to the same
+visibility and personal progress rules.
+The dashboard starts in Solo and offers Squad
+when teammates are visible, even if only teammates have objectives.
+
+Hiding a task in the list or on the map excludes it from every member's contribution to
+your recommendations. Turning off **Show team members' map objectives** leaves only Solo
+on the dashboard. The Team page hides its recommendation card when no teammate is visible.
+Marker layer toggles only affect the map display.
+
+Links to `/tasks/maps?map=<id>&recommendation=solo` open the player's available objectives.
+`recommendation=squad` opens the whole team, including tasks needed by only one member.
+The linked map and scope stay active if sign-in finishes after the page opens.
+Opening the link leaves the saved map, player, status and shared-only filters intact.
+Selecting another player ends the override and keeps the current map on screen.
+Ordinary map links use the saved player selection.
+If the map in a recommendation is missing or no longer in the catalog, keep the saved
+map and filters, including when the catalog loads after the link opens.
+
+Whole-team maps evaluate edition and prestige together for each visible member before
+building the task list, counts and marker users. A teammate can qualify for a task that the
+viewer cannot. Changing a teammate's edition or prestige refreshes the list on the open
+map. A missing or empty task faction allows either faction. Other task views keep their
+existing edition and prestige filters.
+A recorded start does not override permanent task invalidation. The team list, marker
+users and objective hints exclude ineligible players. Players can inspect teammate-only
+tasks without changing their own progress from the card, grouped objectives or map popup.
+
+**Shared by whole team** requires every visible member to qualify for the task and still
+need it. If even one visible member cannot take a quest, it stays out of this filtered
+view. The Available badge, map totals and trader counts use the same rule.
+Restoring team tasks from the player picker exits the recommendation and clears
+the saved shared-only filter. Individually hidden teammates stay hidden.
+
+`app/composables/useRecommendedMaps.ts` selects tasks and members using the account rules
+in `app/composables/useTaskAccountScope.ts`.
+`app/utils/mapRecommender.ts` scores them using the same map objective types as the task list.
 
 ## Map objective visibility and required items
 

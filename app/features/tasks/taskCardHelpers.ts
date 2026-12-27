@@ -1,4 +1,4 @@
-import { isMapObjectiveType } from '@/features/tasks/taskObjectiveTypes';
+import { isMapObjectiveType } from '@/utils/tasks/objectiveTypes';
 import type { Task, TaskObjective } from '@/types/tarkov';
 type MapWithMergedIds = {
   id: string;

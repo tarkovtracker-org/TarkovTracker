@@ -1014,6 +1014,7 @@ describe('useNeededItems', () => {
   describe('allItems collection rules', () => {
     const tasks = [
       { id: 'task-1', name: 'Task One', factionName: 'Any' },
+      { id: 'task-no-faction', name: 'Unrestricted Task', factionName: '' },
       { id: 'task-bear', name: 'Bear Task', factionName: 'BEAR' },
       { id: 'task-usec', name: 'Usec Task', factionName: 'USEC' },
       { id: 'task-excluded', name: 'Edition Task', factionName: 'Any' },
@@ -1101,6 +1102,7 @@ describe('useNeededItems', () => {
           { ...createTaskObjective('unknown-team-usec', 'task-usec', item, 1), teamId: 'team-2' },
           { ...createTaskObjective('invalid-team', 'task-1', item, 1), teamId: 'team-2' },
           createTaskObjective('self-any', 'task-1', item, 1),
+          createTaskObjective('self-no-faction', 'task-no-faction', item, 1),
         ] as NeededItemTaskObjective[]),
         progressStore: {
           playerFaction: { self: 'USEC', 'team-1': 'BEAR' } as { self: string },
@@ -1114,6 +1116,7 @@ describe('useNeededItems', () => {
         'empty-team-usec',
         'unknown-team-usec',
         'self-any',
+        'self-no-faction',
       ]);
     });
     it('drops edition-excluded and other-prestige tasks', async () => {

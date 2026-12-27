@@ -85,6 +85,55 @@ describe('useLeafletMapControls', () => {
     expect(controls.hasCoopExtracts.value).toBe(true);
     expect(controls.hasSharedExtracts.value).toBe(false);
   });
+  it('hides extracts of another mode once rules load, keeping extracts without rule data', async () => {
+    const extract = (id: string, faction: 'pmc' | 'shared') => ({
+      id,
+      name: id,
+      faction,
+      position: { x: 0, y: 0, z: 0 },
+    });
+    const gameMode = ref('pvp');
+    const controls = useLeafletMapControls({
+      map: ref({
+        id: 'customs',
+        name: 'Customs',
+        extracts: [
+          extract('regular', 'pmc'),
+          extract('vent', 'shared'),
+          extract('both', 'pmc'),
+          extract('unlisted', 'pmc'),
+        ],
+      } as TarkovMap),
+      preferencesStore: createPreferencesStore(),
+      gameMode,
+    });
+    const listed = () => controls.mapExtracts.value.map(({ id }) => id);
+    expect(listed()).toEqual(['regular', 'vent', 'both', 'unlisted']);
+    mockTarkovApiFetch.mockResolvedValue({
+      data: {
+        requirements: {
+          sources: extractRuleFixture.requirements.sources,
+          maps: {
+            customs: {
+              regular: { name: 'regular', pvp: [] },
+              vent: { name: 'vent', seasonal: [{ type: 'empty', slot: 'Backpack' }] },
+              both: { name: 'both', pvp: [], seasonal: [{ type: 'timer' }] },
+            },
+          },
+        },
+        cues: {},
+      },
+    });
+    useExtractRuleData();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(listed()).toEqual(['regular', 'both', 'unlisted']);
+    expect(controls.hasSharedExtracts.value).toBe(false);
+    gameMode.value = 'pve';
+    expect(listed()).toEqual(['regular', 'both', 'unlisted']);
+    gameMode.value = 'seasonal';
+    expect(listed()).toEqual(['vent', 'both', 'unlisted']);
+    expect(controls.hasSharedExtracts.value).toBe(true);
+  });
   it('uses the same source-map validation for layer availability and drawn locations', () => {
     const native = {
       id: 'native',

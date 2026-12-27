@@ -108,6 +108,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
   import ObjectiveCountControls from '@/features/tasks/ObjectiveCountControls.vue';
   import ObjectiveItemDisplay from '@/features/tasks/ObjectiveItemDisplay.vue';
   import ObjectiveRequiredItems from '@/features/tasks/ObjectiveRequiredItems.vue';
@@ -145,6 +146,7 @@
     objective: TaskObjective;
   }>();
   const metadataStore = useMetadataStore();
+  const { canEditMapTask, isTeamMap, needsTask } = useTaskAccountScope();
   const isWeaponBuild = computed(() => props.objective.type === 'buildWeapon');
   const objectives = computed(() => metadataStore.objectives);
   const tarkovStore = useTarkovStore();
@@ -260,7 +262,9 @@
     if (!taskId) return false;
     return tarkovStore.isTaskFailed(taskId);
   });
+  const canEditProgress = computed(() => !parentTaskId.value || canEditMapTask(parentTaskId.value));
   const isParentTaskLocked = computed(() => {
+    if (!canEditProgress.value) return true;
     return isParentTaskComplete.value || isParentTaskFailed.value;
   });
   const objectiveItemDisplayProps = computed(() => ({
@@ -287,23 +291,20 @@
       : 'opacity-80',
   ]);
   const userNeeds = computed(() => {
-    const needingUsers: string[] = [];
-    if (fullObjective.value == undefined) {
-      return needingUsers;
+    const taskId = parentTaskId.value;
+    if (!taskId) return [];
+    const completions = progressStore.objectiveCompletions?.[props.objective.id];
+    if (isTeamMap.value) {
+      const task = metadataStore.getTaskById(taskId);
+      if (!task) return [];
+      return Object.keys(progressStore.visibleTeamStores).filter(
+        (teamId) => needsTask(task, teamId) && completions?.[teamId] !== true
+      );
     }
-    const taskId = fullObjective.value.taskId;
-    if (!taskId) return needingUsers;
-    const unlocked = progressStore.unlockedTasks[taskId];
-    if (!unlocked) return needingUsers;
-    Object.entries(unlocked).forEach(([teamId, isUnlocked]) => {
-      if (
-        isUnlocked &&
-        progressStore.objectiveCompletions?.[props.objective.id]?.[teamId] === false
-      ) {
-        needingUsers.push(teamId);
-      }
-    });
-    return needingUsers;
+    const unlocked = progressStore.unlockedTasks[taskId] ?? {};
+    return Object.keys(unlocked).filter(
+      (teamId) => unlocked[teamId] && completions?.[teamId] === false
+    );
   });
   const userNeedsTitle = computed(() => {
     return userNeeds.value
@@ -411,7 +412,7 @@
   });
   // Watch for objective completion to auto-complete item collection
   watch(isComplete, (newVal) => {
-    if (newVal) {
+    if (newVal && canEditProgress.value) {
       const requiredCount = neededCount.value;
       if (requiredCount > 1) {
         tarkovStore.setObjectiveCount(props.objective.id, requiredCount);

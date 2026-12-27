@@ -12,6 +12,11 @@ import type { MapSvgConfig, TarkovMap } from '@/types/tarkov';
 // Saved Layers rows, shared by every map the test mounts and reactive like the real store. The
 // preferences mock reads it lazily, after module evaluation.
 const savedLayers = shallowRef<Record<string, boolean>>({});
+const baseTasks = [
+  { id: 'task-a', name: 'Task A' },
+  { id: 'task-b', name: 'Task B' },
+];
+const metadataTasks = shallowRef<unknown[]>(baseTasks);
 const { mapState, mockMapInstance, resetMapMarkerColorsSpy } = vi.hoisted(() => {
   const instance = {
     size: { x: 800, y: 600 },
@@ -177,12 +182,12 @@ vi.mock('@/stores/useMetadata', () => ({
       { id: 'objective-a', taskId: 'task-a', description: 'Objective A' },
       { id: 'objective-b', taskId: 'task-b', description: 'Objective B' },
     ],
-    tasks: [
-      { id: 'task-a', name: 'Task A' },
-      { id: 'task-b', name: 'Task B' },
-    ],
+    get tasks() {
+      return metadataTasks.value;
+    },
   }),
 }));
+vi.mock('@/stores/useProgress', () => ({ useProgressStore: () => ({ visibleTeamStores: {} }) }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
     getObjectiveCount: () => 0,
@@ -255,6 +260,7 @@ describe('LeafletMap controls', () => {
     mapState.artworkAttribution = undefined;
     localStorage.clear();
     savedLayers.value = {};
+    metadataTasks.value = baseTasks;
     resetExtractRuleData();
     mockTarkovApiFetch.mockReset();
     mockTarkovApiFetch.mockResolvedValue({ data: null });
@@ -882,6 +888,49 @@ describe('LeafletMap controls', () => {
     resize();
     expect(popup.options).toMatchObject({ maxWidth: 160, minWidth: 160, maxHeight: 140 });
     expect(popup.update).toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it('names a required skill from the task catalog once tasks load', async () => {
+    const markerInstance = {
+      on: vi.fn(),
+      getPopup: vi.fn(),
+      bindPopup: vi.fn<(content: HTMLElement, options: unknown) => unknown>().mockReturnThis(),
+    };
+    const layer = () => ({ clearLayers: vi.fn(), addLayer: vi.fn(), eachLayer: vi.fn() });
+    mapState.leaflet = {
+      marker: vi.fn(() => markerInstance),
+      divIcon: vi.fn((options) => options),
+      layerGroup: createLayerGroup,
+    };
+    mapState.objectiveLayer = layer();
+    mapState.spawnLayer = layer();
+    mapState.extractLayer = layer();
+    const id = '653e6760052c01c1c805532f';
+    const rules = [{ type: 'skill', skill: 'Endurance', level: 5 }];
+    mockTarkovApiFetch.mockResolvedValue({
+      data: {
+        requirements: {
+          sources: extractRuleFixture.requirements.sources,
+          maps: { [id]: { stairs: { name: 'stairs', rules } } },
+        },
+        cues: {},
+      },
+    });
+    const map = {
+      ...mapData,
+      id,
+      svg: maps.groundzero.svg as unknown as MapSvgConfig,
+      extracts: [{ id: 'stairs', name: 'Stairs', faction: 'pmc', position: { x: 0, y: 0, z: 0 } }],
+    } as TarkovMap;
+    const wrapper = await mountMap({ map });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextTick();
+    const popupText = () => markerInstance.bindPopup.mock.calls.at(-1)![0].textContent;
+    expect(popupText()).toContain('Requires Endurance level 5');
+    const skillLevelReward = [{ name: 'Выносливость', level: 1, skill: { id: 'Endurance' } }];
+    metadataTasks.value = [{ ...baseTasks[0], finishRewards: { skillLevelReward } }];
+    await nextTick();
+    expect(popupText()).toContain('Requires Выносливость level 5');
     wrapper.unmount();
   });
   it('scales location pins relative to the fitted map and keeps doors smaller', async () => {
