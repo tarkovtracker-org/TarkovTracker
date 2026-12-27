@@ -42,7 +42,7 @@
       </AppTooltip>
       <span
         v-if="getItemCount(item.id) > 1"
-        class="bg-surface-700 text-surface-200/90 ml-1 inline-block min-w-5 rounded px-1 text-center text-[10px] leading-relaxed font-bold tabular-nums"
+        class="bg-surface-700 text-surface-200/90 ml-1 inline-block min-w-5 rounded px-1 text-center text-xs font-bold tabular-nums"
       >
         x{{ getItemCount(item.id) }}
       </span>
@@ -76,7 +76,7 @@
       />
       <span
         v-if="getItemCount(id) > 1"
-        class="bg-surface-700 text-surface-200/90 inline-block min-w-5 rounded px-1 text-center text-[10px] leading-relaxed font-bold tabular-nums"
+        class="bg-surface-700 text-surface-200/90 inline-block min-w-5 rounded px-1 text-center text-xs font-bold tabular-nums"
       >
         x{{ getItemCount(id) }}
       </span>
