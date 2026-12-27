@@ -27,7 +27,7 @@ overrides:
   deepmerge: 'npm:@stackline/deepmerge@1.1.0'
   es-set-tostringtag: 'npm:@socketregistry/es-set-tostringtag@^1'
   esbuild: '^0.28.1'
-  'fast-uri@3': '^3.1.8'
+  'fast-uri@3': '^3.1.9'
   fast-xml-parser: '5.12.1'
   # SNYK-JS-FFLATE-23401432: 0.8.4 fixes unzip hangs and bounds DEFLATE expansion (app EFT log import).
   'fflate@<0.8.4': '0.8.4'
@@ -66,6 +66,8 @@ overrides:
   'undici@6': '^6.29.2'
   'undici@7': '^7.30.4'
   'undici@8': '^8.14.1'
+  # SNYK-JS-URIJS-19963963: uri-js is unmaintained. ajv 6 (ESLint) gets the API-compatible package ajv 8 uses.
+  uri-js: 'npm:fast-uri@^3.1.9'
   vite: '8.4.0'
   vue-i18n: 'catalog:'
   ws: '8.23.0'
