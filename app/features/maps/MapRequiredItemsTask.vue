@@ -21,7 +21,12 @@
       </NuxtLink>
     </span>
     <span class="flex min-w-0 flex-1 flex-wrap gap-1.5">
-      <MapRequiredItemChip v-for="item in task.items" :key="item.id" :item="item" />
+      <MapRequiredItemChip
+        v-for="item in task.items"
+        :key="item.id"
+        :item="item"
+        :show-players="showPlayers"
+      />
     </span>
   </li>
 </template>
@@ -29,7 +34,7 @@
   import MapRequiredItemChip from '@/features/maps/MapRequiredItemChip.vue';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import type { TaskRequirement } from '@/features/maps/composables/useMapRequiredItems';
-  const props = defineProps<{ task: TaskRequirement }>();
+  const props = defineProps<{ task: TaskRequirement; showPlayers: boolean }>();
   const route = useRoute();
   const preferencesStore = usePreferencesStore();
   const pinnedAccent = computed(() => preferencesStore.getMapMarkerColors.PINNED_OBJECTIVE);

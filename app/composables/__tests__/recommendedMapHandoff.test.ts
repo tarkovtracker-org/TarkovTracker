@@ -414,19 +414,19 @@ describe('recommended map navigation', () => {
     const summary = useMapRequiredItems({ ...source, objectiveVisibility: mapObjectiveVisibility });
     // The teammate needs this task too, but a Solo recommendation lists only the player's items.
     expect(summary.value).toEqual([
-      {
-        playerIds: ['self'],
-        tasks: [
+      expect.objectContaining({
+        taskId: 'quest',
+        objectiveId: 'objective',
+        items: [
           expect.objectContaining({
-            taskId: 'quest',
-            objectiveId: 'objective',
-            items: [
-              expect.objectContaining({ options: [marker], objectiveIds: ['objective'] }),
-              expect.objectContaining({ options: [key], objectiveIds: ['objective'] }),
-            ],
+            options: [marker],
+            count: 1,
+            players: [{ id: 'self', count: 1 }],
+            objectiveIds: ['objective'],
           }),
+          expect.objectContaining({ options: [key], objectiveIds: ['objective'] }),
         ],
-      },
+      }),
     ]);
   });
   it('shows a variant-only marker on the map opened by the squad recommendation', async () => {

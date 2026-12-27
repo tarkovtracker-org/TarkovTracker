@@ -1,6 +1,6 @@
 <template>
   <span
-    class="bg-surface-700/50 inline-flex max-w-full min-w-0 items-center rounded-sm text-xs"
+    class="bg-surface-700/50 inline-flex max-w-full min-w-0 flex-wrap items-center rounded-sm text-xs"
     :data-item="item.id"
   >
     <AppTooltip :text="tooltip">
@@ -42,6 +42,7 @@
         />
       </component>
     </AppTooltip>
+    <MapRequiredItemPlayers v-if="showPlayers" :item="item" />
     <AcceptedItemsPopover
       v-if="item.options.length > 1"
       :items="item.options"
@@ -50,14 +51,22 @@
   </span>
 </template>
 <script setup lang="ts">
+  import MapRequiredItemPlayers from '@/features/maps/MapRequiredItemPlayers.vue';
   import { jumpToMapObjectiveKey } from '@/features/tasks/task-context';
   import { itemFullLabel } from '@/features/tasks/taskCardView';
   import { getItemDisplayIcon } from '@/utils/tasks/equipment';
   import type { RequiredItem } from '@/features/maps/composables/useMapRequiredItems';
-  const props = defineProps<{ item: RequiredItem }>();
+  const props = defineProps<{ item: RequiredItem; showPlayers: boolean }>();
   const { t } = useI18n({ useScope: 'global' });
   const jumpToMapObjective = inject(jumpToMapObjectiveKey, null);
   const clicks = ref(0);
+  // Finishing an objective reorders the list, so the next click starts from the top again.
+  watch(
+    () => props.item.objectiveIds.join(),
+    () => {
+      clicks.value = 0;
+    }
+  );
   const locationCount = computed(() => props.item.objectiveIds.length);
   const canShowOnMap = computed(() => jumpToMapObjective !== null && locationCount.value > 0);
   const label = computed(() => itemFullLabel(props.item.options[0]!));
