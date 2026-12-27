@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { computed, isRef, ref } from 'vue';
+import { getDrawableObjectiveMapIds } from '@/utils/maps/mapLocations';
 import {
   assignTaskColors,
   getObjectiveTypeColors,
@@ -118,6 +119,30 @@ const objectiveWithLocation = (id: string, mapId: string) => ({
   ],
 });
 describe('useMapObjectiveMarks', () => {
+  it.each([false, true])(
+    'keeps GPS markers, card buttons and jumps aligned (located: %s)',
+    async (located) => {
+      const { useMapObjectiveMarks } = await setup();
+      const { objectiveHasMapLocation } = await import('@/features/tasks/task-objective-helpers');
+      const objective = { id: 'gps', taskId: 'task', type: 'visit' };
+      unlockedTasks.value = { task: { self: true } };
+      objectiveMaps.value = { task: [{ objectiveID: 'gps', mapID: 'customs' }] };
+      if (located) objectiveGPS.value = { task: [{ objectiveID: 'gps', x: 0, y: 0 }] };
+      const { mapObjectiveMarks } = useMapObjectiveMarks({
+        mapId: computed(() => 'customs'),
+        tasks: computed<Task[]>(() => [{ id: 'task', name: 'Visit', objectives: [objective] }]),
+        shouldShowCompletedObjectives: computed(() => false),
+      });
+      const targets = getDrawableObjectiveMapIds(
+        objective,
+        objectiveMaps.value,
+        objectiveGPS.value
+      );
+      expect(mapObjectiveMarks.value).toHaveLength(located ? 1 : 0);
+      expect(objectiveHasMapLocation(objective)).toBe(located);
+      expect(targets).toEqual(located ? ['customs'] : []);
+    }
+  );
   it('projects variant zones, points and GPS onto the selected map without duplicate markers', async () => {
     const { useMapObjectiveMarks } = await setup([{ id: 'factory', mergedIds: ['night'] }]);
     unlockedTasks.value = { task: { self: true } };

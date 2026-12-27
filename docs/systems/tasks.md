@@ -724,9 +724,10 @@ Zone outlines appear at two chip widths/heights or on hover at any size. Close o
 and their floor arrows share a numbered marker. Click, tap, or focus it and press Enter to
 choose an objective; zooming in separates markers as space becomes available. Jumping to an
 objective from a task card or the required items summary stays on the current map when the
-objective already has a location on it (including merged variants and multi-map objectives), scrolls
-the page only as far as showing the
-whole map needs, centers the objective and zooms in until its marker
+objective already has a location on it (including merged variants and multi-map objectives).
+A map listing needs both GPS coordinates to supply a location. Zero is valid on either axis.
+Starting another jump cancels pending popup retries immediately, even during scrolling or a map
+change. The page scrolls just enough to show the whole map, centers the objective and zooms in until its marker
 stands alone. If another objective shares its spot, such as one directly above on another floor, the
 marker shows the jump target instead of the number while the popup is open.
 An objective with several places is framed with all of them in view and highlighted, clear of the

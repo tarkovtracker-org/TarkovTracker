@@ -30,13 +30,14 @@ export const findObjectiveMapInfo = (
   objectiveMaps: TaskObjectiveIndex<ObjectiveMapInfo> | undefined,
   { id, taskId }: TaskObjectiveRef
 ): ObjectiveMapInfo | undefined => objectiveMaps?.[taskId]?.find((info) => info.objectiveID === id);
-const hasGpsCoordinate = (point: ObjectiveGPSInfo | undefined): boolean =>
-  point !== undefined && (point.x !== undefined || point.y !== undefined);
-/** The task's GPS list gives the objective an x or y coordinate. */
+/** The marker renderer needs both axes. Zero is a valid coordinate. */
 export const hasObjectiveGpsPoint = (
   objectiveGps: TaskObjectiveIndex<ObjectiveGPSInfo> | undefined,
   { id, taskId }: TaskObjectiveRef
-): boolean => hasGpsCoordinate(objectiveGps?.[taskId]?.find((point) => point.objectiveID === id));
+): boolean => {
+  const point = objectiveGps?.[taskId]?.find((entry) => entry.objectiveID === id);
+  return point?.x != null && point?.y != null;
+};
 const hasPoints = (points: unknown): boolean => Array.isArray(points) && points.length > 0;
 const someEntry = <T>(entries: readonly T[] | undefined, test: (entry: T) => boolean): boolean =>
   Array.isArray(entries) && entries.some(test);
@@ -51,13 +52,6 @@ const isDrawableZone = (zone: ObjectiveZoneEntry | null | undefined): boolean =>
 const isDrawablePossibleLocation = (
   location: ObjectivePossibleLocationEntry | null | undefined
 ): boolean => Array.isArray(location?.positions) && location.positions.length > 0;
-const hasDrawableGpsPoint = (
-  objectiveGps: TaskObjectiveIndex<ObjectiveGPSInfo> | undefined,
-  { id, taskId }: TaskObjectiveRef
-): boolean => {
-  const point = objectiveGps?.[taskId]?.find((entry) => entry.objectiveID === id);
-  return point?.x != null && point?.y != null;
-};
 const entryMapIds = (entries?: readonly { map?: { id?: string } }[]): string[] =>
   Array.isArray(entries) ? entries.flatMap((entry) => (entry?.map?.id ? [entry.map.id] : [])) : [];
 const drawableEntryMapIds = <T extends { map?: { id?: string } }>(
@@ -72,8 +66,6 @@ const getListedMapIds = (
     .filter((info) => info.objectiveID === id)
     .map((info) => info.mapID)
     .filter(Boolean);
-const hasDirectMapEntries = (objective: TaskObjective): boolean =>
-  entryMapIds(objective.zones).length > 0 || entryMapIds(objective.possibleLocations).length > 0;
 /** Map IDs where the renderer can actually draw a marker for this objective. */
 export function getDrawableObjectiveMapIds(
   objective: TaskObjective,
@@ -86,9 +78,9 @@ export function getDrawableObjectiveMapIds(
     ...drawableEntryMapIds(objective.zones, isDrawableZone),
     ...drawableEntryMapIds(objective.possibleLocations, isDrawablePossibleLocation),
   ];
-  const includeListed =
-    !hasDirectMapEntries(objective) || hasDrawableGpsPoint(objectiveGps, { id, taskId });
-  const listedMaps = includeListed ? getListedMapIds(objectiveMaps, { id, taskId }) : [];
+  const listedMaps = hasObjectiveGpsPoint(objectiveGps, { id, taskId })
+    ? getListedMapIds(objectiveMaps, { id, taskId })
+    : [];
   return [...new Set([...drawableMaps, ...listedMaps])];
 }
 /** The objective's map: its first zone's, else its first possible location's, else its listed map. */

@@ -36,9 +36,9 @@ describe('hasObjectiveGpsPoint', () => {
       { objectiveID: 'no-coordinates' },
     ],
   };
-  it('needs an x or a y coordinate', () => {
-    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'x-only', taskId: 'task-1' })).toBe(true);
-    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'y-only', taskId: 'task-1' })).toBe(true);
+  it('rejects a missing axis even when the other coordinate is zero', () => {
+    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'x-only', taskId: 'task-1' })).toBe(false);
+    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'y-only', taskId: 'task-1' })).toBe(false);
     expect(hasObjectiveGpsPoint(objectiveGps, { id: 'no-coordinates', taskId: 'task-1' })).toBe(
       false
     );
@@ -118,7 +118,7 @@ describe('getDrawableObjectiveMapIds', () => {
     };
     expect(getDrawableObjectiveMapIds(objective)).toEqual(['lab', 'lab-dark', 'woods']);
   });
-  it('collects all listed maps when an objective has no direct map entries', () => {
+  it('requires both GPS axes for listed maps even without direct map entries', () => {
     const multiMaps = {
       'task-1': [
         { objectiveID: 'obj-1', mapID: 'lab' },
@@ -126,10 +126,10 @@ describe('getDrawableObjectiveMapIds', () => {
         { objectiveID: 'obj-1', mapID: '' },
       ],
     };
-    expect(getDrawableObjectiveMapIds({ id: 'obj-1', taskId: 'task-1' }, multiMaps)).toEqual([
-      'lab',
-      'lab-dark',
-    ]);
+    const objective = { id: 'obj-1', taskId: 'task-1' };
+    expect(getDrawableObjectiveMapIds(objective, multiMaps)).toEqual([]);
+    const gps = { 'task-1': [{ objectiveID: 'obj-1', x: 0, y: 0 }] };
+    expect(getDrawableObjectiveMapIds(objective, multiMaps, gps)).toEqual(['lab', 'lab-dark']);
   });
   it('includes listed maps alongside direct locations only when GPS has both x and y', () => {
     const multiMaps = {
