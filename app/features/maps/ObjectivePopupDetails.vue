@@ -34,6 +34,18 @@
       {{ description }}
     </p>
     <p
+      v-if="labLights"
+      data-testid="objective-lab-lights"
+      class="text-info-300 mt-1.5 flex items-start gap-1.5 text-xs"
+    >
+      <UIcon
+        :name="LAB_LIGHTS_ICONS[labLights]"
+        class="mt-px h-3.5 w-3.5 shrink-0"
+        aria-hidden="true"
+      />
+      <span class="min-w-0">{{ translate(`maps.lab_lights.${labLights}`) }}</span>
+    </p>
+    <p
       v-if="spotChoices"
       data-testid="objective-spot-choices"
       class="text-primary-200 mt-1.5 flex items-start gap-1.5 text-xs"
@@ -108,6 +120,7 @@
     MAP_OBJECTIVE_GLYPH_PATHS,
     type MapObjectiveGlyphKind,
   } from '@/features/maps/utils/objectiveGlyphs';
+  import { LAB_LIGHTS_ICONS, type LabLights } from '@/utils/maps/labLights';
   import type { ObjectivePopupProgress } from '@/features/maps/utils/objectivePopup';
   /** What the objective asks for at this location: action, item, keys and progress. */
   const props = defineProps<{
@@ -117,6 +130,8 @@
     foundInRaid: boolean;
     item: { label: string; icon: string } | null;
     keyLabels: string[];
+    /** Set when the objective counts in only one of the two Lab variants. */
+    labLights: LabLights | null;
     /** Places to choose from when any one of several is enough. */
     spotChoices?: number;
     progress: ObjectivePopupProgress | null;

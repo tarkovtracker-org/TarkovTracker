@@ -124,6 +124,15 @@ describe('TaskObjective interaction boundaries', () => {
       );
     });
   });
+  it('labels an objective that counts in only one Lab variant', () => {
+    const lab = { id: '5b0fc42d86f7744a585f9105' };
+    const dark = { id: '6a294a5b5eb5f9a1700417b7' };
+    const label = (maps: { id: string }[]) =>
+      createWrapper({ maps }).find('[data-testid="objective-lab-lights"]');
+    expect(label([lab]).text()).toBe('maps.lab_lights.on');
+    expect(label([dark]).text()).toBe('maps.lab_lights.off');
+    expect(label([lab, dark]).exists()).toBe(false);
+  });
   it('activates the row once with Enter or Space', async () => {
     const wrapper = createWrapper();
     await wrapper.trigger('keydown', { key: 'Enter' });

@@ -29,8 +29,6 @@ describe('useMetadataStore mapsWithSvg extracts additions', () => {
         normalizedName: 'infected-factory',
         bossSpawns: [infected],
       },
-      { id: 'dark', name: 'The Lab (Dark)', normalizedName: 'the-lab-dark' },
-      { id: 'dark-name-only', name: 'The Lab (Dark)' },
       { id: 'infected-lab', name: 'Infected Lab', normalizedName: 'infected-lab' },
     ];
     const byId = new Map(store.mapsWithSvg.map((map) => [map.id, map]));
@@ -38,10 +36,31 @@ describe('useMetadataStore mapsWithSvg extracts additions', () => {
     expect(byId.get('infected')).toMatchObject({ mergedIds: ['infected'] });
     expect(byId.get('infected')?.bossSpawns).toEqual([infected]);
     expect(byId.get('infected')?.extracts).toBeUndefined();
-    for (const id of ['dark', 'dark-name-only', 'infected-lab']) {
-      expect(byId.get(id)?.tile).toMatchObject({ elevationKey: 'lab' });
-      expect(byId.get(id)).toMatchObject({ mergedIds: [id] });
-    }
+    expect(byId.get('infected-lab')?.tile).toMatchObject({ elevationKey: 'lab' });
+    expect(byId.get('infected-lab')).toMatchObject({ mergedIds: ['infected-lab'] });
+  });
+  it('merges both Labs under The Lab, whichever comes first', async () => {
+    const store = useMetadataStore();
+    await store.loadStaticMapData();
+    const wedge = { name: 'Wedge', chance: 1, locations: [] };
+    store.maps = [
+      { id: 'dark', name: 'The Lab (Dark)', normalizedName: 'the-lab-dark', bossSpawns: [wedge] },
+      { id: 'dark-name-only', name: 'The Lab (Dark)' },
+      {
+        id: 'lab',
+        name: 'The Lab',
+        normalizedName: 'the-lab',
+        extracts: [{ id: 'elevator', name: 'Main Elevator' }],
+      },
+      { id: 'infected-lab', name: 'Infected Lab', normalizedName: 'infected-lab' },
+    ];
+    expect(store.mapsWithSvg.map((map) => map.id)).toEqual(['lab', 'infected-lab']);
+    expect(store.mapsWithSvg[0]).toMatchObject({
+      name: 'The Lab',
+      mergedIds: ['dark', 'dark-name-only', 'lab'],
+      extracts: [{ id: 'elevator' }],
+      bossSpawns: [{ ...wedge, mapName: 'The Lab (Dark)' }],
+    });
   });
   it('merges extractsAdd from static map data into mapsWithSvg', async () => {
     const store = useMetadataStore();
