@@ -6,6 +6,7 @@ import {
   isExtractCuesSection,
   isExtractRequirementsSection,
   isExtractRuleData,
+  isOtherModeExtract,
   type ExtractRuleData,
 } from '@/utils/extractRuleData';
 const source = { clientBuild: '1.3.0.0.48484', definitionsSha256: 'a'.repeat(64) };
@@ -29,6 +30,10 @@ describe('extract rule data validation', () => {
     ['a transfer without a count', section([{ type: 'transfer', item: 'roubles' }])],
     ['an item rule without an item', section([{ type: 'item', count: 1 }])],
     ['an empty-slot rule without a slot', section([{ type: 'empty' }])],
+    ['a skill rule without a skill', section([{ type: 'skill', level: 5 }])],
+    ['a skill rule without a level', section([{ type: 'skill', skill: 'Endurance' }])],
+    ['a skill rule with a blank skill', section([{ type: 'skill', skill: ' ', level: 5 }])],
+    ['a non-numeric skill level', section([{ type: 'skill', skill: 'Endurance', level: '5' }])],
     ['an unknown rule type', section([{ type: 'teleport' }])],
   ])('rejects %s', (_case, value) => {
     expect(isExtractRequirementsSection(value)).toBe(false);
@@ -39,6 +44,7 @@ describe('extract rule data validation', () => {
         section([
           { type: 'transfer', item: 'roubles', count: 20000, vehicle: true },
           { type: 'chance', percent: 100, percentPve: 0 },
+          { type: 'skill', skill: 'Endurance', level: 5 },
         ])
       )
     ).toBe(true);
@@ -70,6 +76,23 @@ describe('extract rule selection', () => {
     for (const mode of ['pvp', 'pve', 'seasonal']) {
       expect(extractRulesForMode(mixed, ids, mode)).toEqual(shared);
     }
+  });
+  it('places an extract in another mode only when its entry lists rules for that mode alone', () => {
+    const both = { regular: source, 'pvp-season': source };
+    const modesHiding = (entry: object, sources: object = both) =>
+      ['pvp', 'pve', 'seasonal'].filter((mode) =>
+        isOtherModeExtract(data(entry, sources), ids, mode)
+      );
+    expect(modesHiding({ seasonal: coop })).toEqual(['pvp', 'pve']);
+    expect(modesHiding({ pvp: coop })).toEqual(['seasonal']);
+    // An empty list is a real entry: the exit exists in that mode without requirements.
+    expect(modesHiding({ pvp: [], seasonal: coop })).toEqual([]);
+    expect(modesHiding({ rules: [] })).toEqual([]);
+    // No Seasonal capture, no entry, and an unsupported mode prove nothing.
+    expect(modesHiding({ pvp: coop }, { regular: source })).toEqual([]);
+    const missing = { mapId: 'map', extractId: 'missing' };
+    expect(isOtherModeExtract(data({ pvp: coop }, both), missing, 'seasonal')).toBe(false);
+    expect(isOtherModeExtract(data({ seasonal: coop }, both), ids, 'arena')).toBe(false);
   });
   it('gives a mode without a capture no rules, even when shared rules exist', () => {
     const regularOnly = data({ rules: coop });

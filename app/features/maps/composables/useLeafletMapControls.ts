@@ -1,5 +1,5 @@
 import { currentExtractRuleData } from '@/features/maps/composables/useExtractRuleData';
-import { extractRulesForMode } from '@/utils/extractRuleData';
+import { extractRulesForMode, isOtherModeExtract } from '@/utils/extractRuleData';
 import { isDrawableMapPosition } from '@/utils/maps/mapLocations';
 import type { MapExtract, MapPosition, MapSpawn, MapTransit, TarkovMap } from '@/types/tarkov';
 import type { SavedMapLayerKey, SavedMapLayerVisibility } from '@/utils/maps/mapLayerVisibility';
@@ -24,7 +24,7 @@ type UseLeafletMapControlsOptions = {
   showPmcExtracts?: boolean;
   showPmcSpawns?: boolean;
   showScavExtracts?: boolean;
-  /** App game mode (pvp, pve, seasonal); co-op classification follows its rules. */
+  /** App game mode (pvp, pve, seasonal); listed extracts and co-op classification follow it. */
   gameMode?: RefLike<string | undefined>;
 };
 export const ZOOM_SPEED_MIN = 0.5;
@@ -53,6 +53,11 @@ export const isCoopExtract = (extract: MapExtract, mode = 'pvp'): boolean => {
     );
   return coop || /\bco-?op\b/i.test(extract.name || '');
 };
+/** An extract the current rule data places only in another mode; false until the rules load. */
+const belongsToOtherMode = (mapId: string, extract: MapExtract, mode: string): boolean => {
+  const data = currentExtractRuleData();
+  return data !== null && isOtherModeExtract(data, { mapId, extractId: extract.id }, mode);
+};
 /** Derive available map locations and expose independent layer toggles and display controls. */
 export function useLeafletMapControls({
   map,
@@ -63,11 +68,14 @@ export function useLeafletMapControls({
   showScavExtracts: initialShowScavExtracts,
   gameMode,
 }: UseLeafletMapControlsOptions) {
-  const isCoop = (extract: MapExtract) => isCoopExtract(extract, gameMode?.value ?? 'pvp');
+  const currentMode = () => gameMode?.value ?? 'pvp';
+  const isCoop = (extract: MapExtract) => isCoopExtract(extract, currentMode());
   const mapColors = computed(() => preferencesStore.getMapMarkerColors);
   const mapExtracts = computed<MapExtract[]>(() =>
-    (map.value?.extracts ?? []).filter((extract) =>
-      isDrawableMapPosition(map.value, extract.position)
+    (map.value?.extracts ?? []).filter(
+      (extract) =>
+        isDrawableMapPosition(map.value, extract.position) &&
+        !belongsToOtherMode(map.value.id, extract, currentMode())
     )
   );
   const mapTransits = computed(() =>

@@ -280,6 +280,7 @@
     mapObjectiveCategory,
     type MapObjectiveCategory,
   } from '@/composables/useMapObjectiveMarks';
+  import { useSkillCalculation } from '@/composables/useSkillCalculation';
   import { useExtractRuleData } from '@/features/maps/composables/useExtractRuleData';
   import {
     MAP_BUTTON_ACTIVE_CLASS,
@@ -758,6 +759,7 @@
       : null
   );
   const extractRuleData = useExtractRuleData();
+  const { getSkillMetadata } = useSkillCalculation();
   /** Which extract glyph categories are drawn; markers and the source line share this rule. */
   const extractVisibility = computed<Record<ReturnType<typeof getExtractGlyphKind>, boolean>>(
     () => ({
@@ -1874,6 +1876,7 @@
         t,
         data: extractRuleData.value,
         itemName: (id) => metadataStore.itemsById?.get(id)?.name,
+        skillName: (id) => getSkillMetadata(id)?.name,
         formatNumber,
       });
       extractLayer.value!.addLayer(
@@ -2193,8 +2196,15 @@
   watch([showPmcExtracts, showScavExtracts, showSharedExtracts, showCoopExtracts], () =>
     createExtractMarkers()
   );
-  watch([() => metadataStore.currentGameMode, () => metadataStore.itemsById, extractRuleData], () =>
-    createExtractMarkers()
+  // Tasks carry the skill names that skill-gated extracts show.
+  watch(
+    [
+      () => metadataStore.currentGameMode,
+      () => metadataStore.itemsById,
+      () => metadataStore.tasks,
+      extractRuleData,
+    ],
+    () => createExtractMarkers()
   );
   watch(showPmcSpawns, () => createPmcSpawnMarkers());
   watch([leaflet, transitLayer, visibleTransits], () => createTransitMarkers());

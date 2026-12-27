@@ -1031,6 +1031,7 @@
       "base_cost_hint": "Price varies with reputation",
       "hand_over": "Hand over {count} × {item}",
       "bring": "Bring {count} × {item}",
+      "skill_detail": "Requires {skill} level {level}",
       "empty_slot": "No {slot} equipped",
       "equipment_slot": "restricted gear",
       "backpack_slot": "backpack",
@@ -1061,6 +1062,7 @@
         "activation": "Activate",
         "train": "Train",
         "timer": "Timed",
+        "skill": "Skill",
         "flare": "Flare",
         "green_smoke": "Green smoke",
         "unknown": "Unknown"
