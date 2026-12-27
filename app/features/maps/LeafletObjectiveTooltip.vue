@@ -22,6 +22,7 @@
       :found-in-raid="objective.foundInRaid === true"
       :item="itemDetails"
       :key-labels="keyLabels"
+      :lab-lights="labLights"
       :spot-choices="spotChoices"
       :progress="readOnly ? null : progress"
       :compact="isCompact"
@@ -84,6 +85,7 @@
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { logger } from '@/utils/logger';
+  import { getLabLights } from '@/utils/maps/labLights';
   import type { TarkovItem } from '@/types/tarkov';
   import type { MapTaskVisibilityActions } from '@/utils/maps/mapTaskVisibility';
   import type { Router } from 'vue-router';
@@ -169,6 +171,7 @@
   const keyLabels = computed(() =>
     objective.value ? getObjectiveKeyLabels(objective.value, itemName) : []
   );
+  const labLights = computed(() => getLabLights(objective.value?.maps));
   const progress = computed(() => getObjectiveProgress(currentCount.value, requiredCount.value));
   const taskTarkovDevUrl = computed(() =>
     task.value?.id ? `https://tarkov.dev/task/${task.value.id}` : ''

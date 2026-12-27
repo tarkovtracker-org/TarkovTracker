@@ -548,8 +548,14 @@ spawn entries across game-mode captures. The pinned public archive corroborates 
 IDs and horizontal coordinates. Shoreline uses the elevations from the newer captures.
 [Retail location archive](https://github.com/carlsmei/tarkovdata/blob/08649f48a43fe8f4bea311b23a224a278a26492b/locations.json)
 
-The Lab (Dark), Infected Lab and Infected Factory reuse the backgrounds that Tarkov.dev declares
-for those variants. Each variant keeps its own boss rates, locations and extracts.
+The Lab and The Lab (Dark) are one map, like Factory and Night Factory. The Lab names it and
+supplies its extracts; boss rows say which variant they belong to. An objective that upstream
+lists for The Lab but not The Lab (Dark) reads "Lab lights on" in the task list and its map popup,
+and one listed for The Lab (Dark) alone reads "Lab lights off". Objectives listed for both carry
+no label. Neither does a dark-only listing next to other maps, which says nothing about the lights.
+
+Infected Lab and Infected Factory reuse the backgrounds that Tarkov.dev declares for those
+variants. Each keeps its own boss rates, locations and extracts.
 
 `mapElevation.ts` classifies points and vertical volumes using half-open height intervals and
 scoped spatial exceptions before the base layer. A volume spanning several levels uses the

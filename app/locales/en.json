@@ -1003,6 +1003,12 @@
       "main_decks": "Main Decks",
       "engine_room": "Engine Room"
     },
+    "lab_lights": {
+      "on": "Lab lights on",
+      "on_hint": "Listed for The Lab, but not for The Lab (Dark).",
+      "off": "Lab lights off",
+      "off_hint": "Listed for The Lab (Dark), but not for The Lab."
+    },
     "boss_spawns": {
       "raid_chance": "Configured spawn chance",
       "show_chances": "Show boss spawn chances",

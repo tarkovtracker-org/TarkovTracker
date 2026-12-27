@@ -146,6 +146,7 @@ export const LOCALE_TO_API_MAPPING: Record<string, string> = {
 export const MAP_NAME_MAPPING: Record<string, string> = {
   'night factory': 'factory',
   'the lab': 'lab',
+  'the lab (dark)': 'lab',
   'ground zero 21+': 'groundzero',
   'ground zero tutorial': 'groundzero',
   'the labyrinth': 'labyrinth',
@@ -155,6 +156,7 @@ export const MAP_NAME_MAPPING: Record<string, string> = {
 export const MAP_NORMALIZED_NAME_MAPPING: Record<string, string> = {
   'night-factory': 'factory',
   'the-lab': 'lab',
+  'the-lab-dark': 'lab',
   'ground-zero': 'groundzero',
   'ground-zero-21': 'groundzero',
   'ground-zero-tutorial': 'groundzero',

@@ -251,6 +251,20 @@ describe('LeafletObjectiveTooltip', () => {
     expect(readOnly.wrapper.find('[data-testid="objective-complete-toggle"]').exists()).toBe(false);
     expect(readOnly.wrapper.find('[data-testid="objective-progress"]').exists()).toBe(false);
   });
+  it.each([
+    ['labels an objective for one Lab variant', ['5b0fc42d86f7744a585f9105'], 'maps.lab_lights.on'],
+    [
+      'leaves an objective for both Labs unlabelled',
+      ['5b0fc42d86f7744a585f9105', '6a294a5b5eb5f9a1700417b7'],
+      undefined,
+    ],
+  ])('%s', async (_, mapIds, expected) => {
+    const maps = mapIds.map((id) => ({ id }));
+    const { wrapper } = await setup({ id: 'task-1', name: 'Task' }, {}, { maps });
+    expect(wrapper.findAll('[data-testid="objective-lab-lights"]').map((el) => el.text())).toEqual(
+      expected ? [expected] : []
+    );
+  });
   it('says any highlighted spot works only when there is a choice', async () => {
     const task = { id: 'task-1', name: 'Task' };
     const choice = await setup(task, { spotChoices: 5 });

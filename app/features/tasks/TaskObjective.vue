@@ -39,6 +39,7 @@
           >
             ({{ t('common.optional') }})
           </span>
+          <ObjectiveLabLightsBadge :maps="props.objective.maps" />
           <ObjectiveNeedsBadge v-if="needsPlacement === 'description'" v-bind="needsBadge" />
         </div>
         <ObjectiveRequiredItems
@@ -113,6 +114,7 @@
   import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
   import ObjectiveCountControls from '@/features/tasks/ObjectiveCountControls.vue';
   import ObjectiveItemDisplay from '@/features/tasks/ObjectiveItemDisplay.vue';
+  import ObjectiveLabLightsBadge from '@/features/tasks/ObjectiveLabLightsBadge.vue';
   import ObjectiveNeedsBadge from '@/features/tasks/ObjectiveNeedsBadge.vue';
   import ObjectiveRequiredItems from '@/features/tasks/ObjectiveRequiredItems.vue';
   import {
