@@ -58,7 +58,8 @@ const mockSetup = (options?: {
   const rawResult = options?.activateResult;
   const activateResultFn: (id: string) => boolean =
     typeof rawResult === 'function' ? rawResult : () => rawResult ?? false;
-  const activateObjectivePopup = vi.fn<(id: string) => boolean>(activateResultFn);
+  const activateObjectivePopup =
+    vi.fn<(id: string, options?: { zoom?: boolean }) => boolean>(activateResultFn);
   const closeActivePopup = vi.fn();
   const leafletMapRef = ref<LeafletMapRef | null>({
     activateObjectivePopup,
@@ -109,7 +110,7 @@ describe('useMapObjectivePopup', () => {
       const { result, wrapper } = await setupComposable(mocks);
       result.jumpToMapObjective('obj-1');
       expect(mocks.activateObjectivePopup).toHaveBeenCalledTimes(1);
-      expect(mocks.activateObjectivePopup).toHaveBeenCalledWith('obj-1');
+      expect(mocks.activateObjectivePopup).toHaveBeenCalledWith('obj-1', { zoom: true });
       await vi.advanceTimersByTimeAsync(1000);
       expect(mocks.activateObjectivePopup).toHaveBeenCalledTimes(1);
       result.cleanup();
@@ -225,7 +226,7 @@ describe('useMapObjectivePopup', () => {
       const secondJump = result.jumpToMapObjective('obj-b');
       await secondJump;
       expect(mocks.activateObjectivePopup).toHaveBeenCalledTimes(1);
-      expect(mocks.activateObjectivePopup).toHaveBeenCalledWith('obj-b');
+      expect(mocks.activateObjectivePopup).toHaveBeenCalledWith('obj-b', { zoom: true });
       await vi.advanceTimersByTimeAsync(100);
       await firstJump;
       expect(mocks.activateObjectivePopup).toHaveBeenCalledTimes(1);
@@ -292,7 +293,29 @@ describe('useMapObjectivePopup', () => {
       });
       expect(mocks.activateObjectivePopup).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(150);
-      expect(mocks.activateObjectivePopup).toHaveBeenCalledExactlyOnceWith('obj-1');
+      expect(mocks.activateObjectivePopup).toHaveBeenCalledExactlyOnceWith('obj-1', { zoom: true });
+      result.cleanup();
+      wrapper.unmount();
+    });
+    it.each([0, 500])('moves only as far as the map needs from scroll %i', async (scrollY) => {
+      const mocks = mockSetup({
+        objectives: [{ id: 'obj-1', taskId: 'task-1' }],
+        activateResult: true,
+      });
+      const map = document.createElement('div');
+      map.className = 'leaflet-container';
+      map.scrollIntoView = vi.fn();
+      const scrollCard = vi.fn();
+      mocks.mapContainerRef.value!.scrollIntoView = scrollCard;
+      mocks.mapContainerRef.value!.append(map);
+      const { result, wrapper } = await setupComposable(mocks);
+      scrollPageTo(scrollY);
+      await result.jumpToMapObjective('obj-1');
+      expect(map.scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+      expect(scrollCard).not.toHaveBeenCalled();
       result.cleanup();
       wrapper.unmount();
     });
@@ -309,7 +332,7 @@ describe('useMapObjectivePopup', () => {
       await result.jumpToMapObjective('obj-a');
       await result.jumpToMapObjective('obj-b');
       await vi.advanceTimersByTimeAsync(150);
-      expect(mocks.activateObjectivePopup).toHaveBeenCalledExactlyOnceWith('obj-b');
+      expect(mocks.activateObjectivePopup).toHaveBeenCalledExactlyOnceWith('obj-b', { zoom: true });
       await result.jumpToMapObjective('obj-a');
       result.cleanup();
       await vi.advanceTimersByTimeAsync(150);

@@ -178,6 +178,29 @@ describe('useMapObjectiveMarks', () => {
     ]);
     expect(byId('gps')?.possibleLocations).toEqual([{ map, positions: [{ x: 8, z: 9 }] }]);
   });
+  it('counts the places to choose from on the marker and in its visibility', async () => {
+    const { useMapObjectiveMarks } = await setup([{ id: 'factory', mergedIds: [] }]);
+    unlockedTasks.value = { task: { self: true } };
+    const zones = [0, 10, 20].map((x) => ({
+      map: { id: 'factory' },
+      outline: [
+        { x, y: 0, z: 0 },
+        { x: x + 1, y: 0, z: 0 },
+        { x, y: 0, z: 1 },
+      ],
+    }));
+    const objectives = [
+      { id: 'any', type: 'plantItem', count: 1, zones },
+      { id: 'each', type: 'plantItem', count: 3, zones },
+    ];
+    const { mapObjectiveMarks, mapObjectiveVisibility } = useMapObjectiveMarks({
+      mapId: computed(() => 'factory'),
+      tasks: computed(() => [{ id: 'task', name: 'Task', objectives }]),
+      shouldShowCompletedObjectives: computed(() => false),
+    });
+    expect(mapObjectiveMarks.value.map((mark) => mark.spotChoices)).toEqual([3, undefined]);
+    expect(mapObjectiveVisibility.value.get('any')?.spotChoices).toBe(3);
+  });
   it('preserves zone height and keeps legacy GPS elevation unknown', async () => {
     const { useMapObjectiveMarks } = await setup();
     unlockedTasks.value = { task: { self: true } };
@@ -409,7 +432,8 @@ describe('useMapObjectiveMarks', () => {
       ]);
       expect(result.mapObjectiveVisibility.value.get('obj-l')).toEqual({
         category: 'self',
-        selfNeedsObjective: false,
+        neededBy: [],
+        hasLocation: true,
       });
       expect(result.mapTaskIds.value).toEqual(['task-locked']);
     });
@@ -484,7 +508,8 @@ describe('useMapObjectiveMarks', () => {
     expect(unpinnedMark?.pinned).toBe(false);
     expect(mapObjectiveVisibility.value.get('obj-pinned')).toEqual({
       category: 'pinned',
-      selfNeedsObjective: true,
+      neededBy: ['self'],
+      hasLocation: true,
     });
   });
   // A pinned task keeps `category: 'pinned'` even when the local player has no stake in the
@@ -505,7 +530,7 @@ describe('useMapObjectiveMarks', () => {
       },
     },
   ])(
-    'reports selfNeedsObjective:false on a pinned objective only a teammate needs when $route',
+    'names only the teammate on a pinned objective the player does not need when $route',
     async ({ apply }) => {
       const { useMapObjectiveMarks } = await setup();
       visibleTeamStores.value = { self: {}, 'teammate-a': {} };
@@ -525,7 +550,8 @@ describe('useMapObjectiveMarks', () => {
       });
       expect(mapObjectiveVisibility.value.get('obj-pinned')).toEqual({
         category: 'pinned',
-        selfNeedsObjective: false,
+        neededBy: ['teammate-a'],
+        hasLocation: true,
       });
     }
   );

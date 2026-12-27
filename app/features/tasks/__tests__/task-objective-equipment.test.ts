@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getObjectiveBringRequirement,
   getObjectiveEquipmentItems,
   MAX_RENDERED_OBJECTIVE_ITEMS,
 } from '@/features/tasks/task-objective-equipment';
@@ -179,5 +180,19 @@ describe('task-objective-equipment', () => {
       'bring'
     );
     expect(equipment).toEqual([]);
+  });
+  it('separates alternatives from the items an objective always needs', () => {
+    const [marker, a, b] = [createItem('marker'), createItem('a'), createItem('b')];
+    expect(
+      getObjectiveBringRequirement(
+        createObjective({ type: 'plantItem', markerItem: marker, item: a, items: [a, b, a] })
+      )
+    ).toEqual({ equipment: [marker], choice: [a, b] });
+    expect(
+      getObjectiveBringRequirement(createObjective({ type: 'plantItem', items: [a, a] }))
+    ).toEqual({ equipment: [a], choice: [] });
+    expect(
+      getObjectiveBringRequirement(createObjective({ type: 'giveItem', items: [a, b] }))
+    ).toEqual({ equipment: [], choice: [] });
   });
 });

@@ -85,6 +85,7 @@
         <UIcon name="i-mdi-information-outline" class="h-3.5 w-3.5" />
       </button>
     </AppTooltip>
+    <slot />
     <ContextMenu ref="contextMenu">
       <template #default="{ close }">
         <ContextMenuItem
@@ -132,6 +133,7 @@
     getKeyIconSrc,
     getKeyPreviewSrc,
     getKeyPrimaryUrl,
+    itemChoiceKey,
   } from '@/utils/tasks/equipment';
   import type ContextMenu from '@/components/ui/ContextMenu.vue';
   import type { TarkovItem } from '@/types/tarkov';
@@ -182,13 +184,7 @@
     const choices = new Map<string, TarkovItem[]>();
     for (const group of groups) {
       if (group.length < 2) continue;
-      choices.set(
-        group
-          .map((item) => item.id)
-          .sort()
-          .join(','),
-        group
-      );
+      choices.set(itemChoiceKey(group), group);
     }
     return Array.from(choices);
   });

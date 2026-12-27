@@ -22,6 +22,7 @@
       :found-in-raid="objective.foundInRaid === true"
       :item="itemDetails"
       :key-labels="keyLabels"
+      :spot-choices="spotChoices"
       :progress="readOnly ? null : progress"
       :compact="isCompact"
       :translate="translate"
@@ -90,11 +91,13 @@
     defineProps<{
       objectiveId: string;
       readOnly?: boolean;
+      spotChoices?: number;
       t?: Composer['t'];
       taskVisibilityActions?: MapTaskVisibilityActions | null;
     }>(),
     {
       readOnly: false,
+      spotChoices: undefined,
       t: undefined,
       taskVisibilityActions: null,
     }

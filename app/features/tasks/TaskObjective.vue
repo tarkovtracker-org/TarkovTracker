@@ -39,19 +39,25 @@
           >
             ({{ t('common.optional') }})
           </span>
+          <ObjectiveNeedsBadge v-if="needsPlacement === 'description'" v-bind="needsBadge" />
         </div>
         <ObjectiveRequiredItems
           v-if="objectiveRequiredKeys.length"
           variant="keys"
           :required-keys="objectiveRequiredKeys"
           :paused="objectiveItemDisplayProps.paused"
-        />
+        >
+          <ObjectiveNeedsBadge v-if="needsPlacement === 'keys'" v-bind="needsBadge" />
+        </ObjectiveRequiredItems>
         <div
           v-if="objectiveItemDisplayProps.acceptedItems.length"
           class="border-surface-700/50 bg-surface-800/30 mt-1.5 flex items-center gap-1.5 rounded-md border px-2 py-1.5"
           data-objective-display
         >
-          <ObjectiveItemDisplay v-bind="objectiveItemDisplayProps" />
+          <div class="flex min-w-0 items-center gap-1.5">
+            <ObjectiveItemDisplay v-bind="objectiveItemDisplayProps" />
+          </div>
+          <ObjectiveNeedsBadge v-if="needsPlacement === 'items'" v-bind="needsBadge" />
         </div>
         <ObjectiveRequiredItems
           v-if="hasObjectiveEquipment"
@@ -59,13 +65,9 @@
           :equipment="objectiveEquipment.equipment"
           :accepted-equipment="objectiveEquipment.choices"
           :paused="objectiveItemDisplayProps.paused"
-        />
-        <AppTooltip v-if="showTeamNeeds" :text="userNeedsTitle">
-          <div class="text-surface-500 mt-1 inline-flex items-center gap-1 text-[11px]">
-            <UIcon name="i-mdi-account-multiple-outline" aria-hidden="true" class="h-3.5 w-3.5" />
-            <span>{{ userNeeds.length }}</span>
-          </div>
-        </AppTooltip>
+        >
+          <ObjectiveNeedsBadge v-if="needsPlacement === 'equipment'" v-bind="needsBadge" />
+        </ObjectiveRequiredItems>
       </div>
       <div class="ml-auto flex shrink-0 items-center gap-2" data-objective-controls>
         <AppTooltip v-if="hasMapLocation" :text="t('page.tasks.questcard.jump_to_map')">
@@ -111,6 +113,7 @@
   import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
   import ObjectiveCountControls from '@/features/tasks/ObjectiveCountControls.vue';
   import ObjectiveItemDisplay from '@/features/tasks/ObjectiveItemDisplay.vue';
+  import ObjectiveNeedsBadge from '@/features/tasks/ObjectiveNeedsBadge.vue';
   import ObjectiveRequiredItems from '@/features/tasks/ObjectiveRequiredItems.vue';
   import {
     isMapViewKey,
@@ -306,15 +309,20 @@
       (teamId) => unlocked[teamId] && completions?.[teamId] === false
     );
   });
-  const userNeedsTitle = computed(() => {
-    return userNeeds.value
-      .map((id) => progressStore.getDisplayName(id))
-      .filter((name): name is string => typeof name === 'string' && name.length > 0)
-      .join(', ');
-  });
   const showTeamNeeds = computed(
     () => userHasTeam.value && activeUserView.value === 'all' && userNeeds.value.length > 0
   );
+  const needsBadge = computed(() => ({
+    taskId: parentTaskId.value ?? '',
+    userIds: userNeeds.value,
+  }));
+  /** The row that carries the needs badge, so it never takes a line of its own. */
+  const needsPlacement = computed(() => {
+    if (!showTeamNeeds.value) return null;
+    if (hasObjectiveEquipment.value) return 'equipment';
+    if (objectiveItemDisplayProps.value.acceptedItems.length) return 'items';
+    return objectiveRequiredKeys.value.length ? 'keys' : 'description';
+  });
   const isHovered = ref(false);
   const objectiveMouseEnter = () => {
     if (isParentTaskLocked.value) return;

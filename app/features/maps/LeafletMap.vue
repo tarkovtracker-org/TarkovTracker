@@ -148,7 +148,7 @@
         <div
           ref="mapContainer"
           data-testid="map-canvas"
-          class="bg-surface-900 w-full rounded ring-1 ring-white/10 ring-inset"
+          class="bg-surface-900 w-full scroll-mt-18 scroll-mb-4 rounded ring-1 ring-white/10 ring-inset"
           :class="{ 'h-full': props.fill, 'h-100 sm:h-125 lg:h-150': !props.fill }"
           :style="mapHeightStyle"
           @wheel.passive="onMapHintWheel"
@@ -362,6 +362,7 @@
   import {
     createObjectiveStackButton,
     focusStackWhenPopupAttached as scheduleStackFocus,
+    getSeparatingZoom,
     groupObjectiveChips,
     restoreMapFocusAfterPopupClose,
     selectStackedObjective,
@@ -1186,12 +1187,33 @@
   ) & { chip: HTMLElement | null; taskId: string | undefined };
   let objectiveHitSources: ObjectiveHitSource[] = [];
   let objectiveStackLayer: L.LayerGroup | null = null;
+  /** Chips closer than this share a numbered marker. */
+  const OBJECTIVE_CHIP_SPACING = OBJECTIVE_CHIP_SIZE + 4;
   const objectiveStackTasks = new Map<HTMLElement, Set<string>>();
   const objectiveCenter = (source: ObjectiveHitSource) =>
     source.kind === 'zone' ? source.centerMarker : source.marker;
   function showObjectiveOccurrence(source: ObjectiveHitSource, visible: boolean): void {
     source.chip?.classList.toggle('hidden!', !visible);
-    objectiveCenter(source).getTooltip()?.getElement()?.classList.toggle('hidden!', !visible);
+    const badge = objectiveCenter(source).getTooltip();
+    const element = badge?.getElement();
+    if (!badge || !element) return;
+    const wasHidden = element.classList.contains('hidden!');
+    element.classList.toggle('hidden!', !visible);
+    // Leaflet places a hidden badge as if it had no size, so place it again once it shows.
+    if (visible && wasHidden) badge.update();
+  }
+  /** Shown in place of a numbered marker while its popup is open after a jump. */
+  let jumpedObjectiveId: string | null = null;
+  function setJumpedObjective(objectiveId: string | null): void {
+    if (jumpedObjectiveId === objectiveId) return;
+    jumpedObjectiveId = objectiveId;
+    refreshObjectiveStacks();
+  }
+  function showJumpedObjective(group: ObjectiveHitSource[]): boolean {
+    const jumped = group.find((entry) => entry.objectiveId === jumpedObjectiveId);
+    if (!jumped) return false;
+    group.forEach((entry) => showObjectiveOccurrence(entry, entry === jumped));
+    return true;
   }
   function addObjectiveStack(group: ObjectiveHitSource[], layer: L.LayerGroup): void {
     const api = leaflet.value;
@@ -1253,9 +1275,9 @@
       showObjectiveOccurrence(entry, true);
       return { point: map.latLngToContainerPoint(objectiveCenter(entry).getLatLng()), entry };
     });
-    groupObjectiveChips(candidates, OBJECTIVE_CHIP_SIZE + 4).forEach((group) =>
-      addObjectiveStack(group, layer)
-    );
+    groupObjectiveChips(candidates, OBJECTIVE_CHIP_SPACING).forEach((group) => {
+      if (!showJumpedObjective(group)) addObjectiveStack(group, layer);
+    });
     applyStackHighlight();
   }
   const toHitShape = (map: L.Map, source: ObjectiveHitSource): ObjectiveHitShape => {
@@ -1348,6 +1370,7 @@
     return mountPopupContent(LeafletObjectiveTooltip, {
       objectiveId,
       onClose,
+      spotChoices: props.marks.find((mark) => mark.id === objectiveId)?.spotChoices,
       taskVisibilityActions: props.taskVisibilityActions,
     });
   };
@@ -1393,7 +1416,10 @@
     const originalStrokeColor = styledLayer.options?.color || mapColors.value.SELF_OBJECTIVE;
     const isCircleMarker = 'getRadius' in styledLayer;
     const setLayerSelected = (selected: boolean) => {
-      chip?.classList.toggle('is-selected', selected);
+      // Every place of the objective lights up, so its choices stand out from other quests.
+      objectiveHitSources
+        .filter((source) => source.objectiveId === objectiveId)
+        .forEach((source) => source.chip?.classList.toggle('is-selected', selected));
       if (!('setStyle' in styledLayer)) return;
       if (selected) {
         if (isCircleMarker) {
@@ -1420,9 +1446,11 @@
     };
     const unpinAndHide = () => {
       isPinned = false;
-      setLayerSelected(false);
+      // Closing a hover popup leaves the highlights of the pinned one alone.
       if (activePinnedPopupCleanup === unpinAndHide) {
         activePinnedPopupCleanup = null;
+        setLayerSelected(false);
+        setJumpedObjective(null);
       }
       if (mapInstance.value) {
         restoreMapFocusAfterPopupClose(
@@ -1982,6 +2010,10 @@
     openPin?.classList.remove('is-open');
     openPin = null;
   }
+  /** Height the popup's frame, tip and chip offset add around its content. */
+  const POPUP_FRAME_HEIGHT = 60;
+  /** Room above the topmost place while a jump opens its popup; null for any other popup. */
+  let jumpPopupSpace: number | null = null;
   /** Objective popups are 320 px wide, narrowing (and scrolling) inside small maps. */
   function fitObjectivePopup(popup: L.Popup): void {
     const size = mapInstance.value?.getSize();
@@ -1990,7 +2022,7 @@
     Object.assign(popup.options, {
       maxWidth,
       minWidth: Math.min(256, maxWidth),
-      maxHeight: Math.max(160, size.y - 60),
+      maxHeight: Math.max(100, (jumpPopupSpace ?? size.y) - POPUP_FRAME_HEIGHT),
     });
     if (mapInstance.value?.hasLayer(popup)) popup.update();
   }
@@ -2305,10 +2337,91 @@
     mapInstance.value?.panTo(objectiveCenter(point).getLatLng(), { animate: false });
     point.control.showPopup(true);
   };
-  const activateObjectivePopup = (objectiveId: string): boolean => {
+  const CLOSE_UP_ZOOM_DELTA = 2;
+  /** Close enough to recognize the area, while a large zone still fits on screen. */
+  const getCloseUpZoom = (map: L.Map, objectiveId: string): number => {
+    const closeUp = (getFitZoom() ?? map.getZoom()) + CLOSE_UP_ZOOM_DELTA;
+    const zone = objectiveHitSources.find((source) => source.objectiveId === objectiveId);
+    if (zone?.kind !== 'zone') return closeUp;
+    return Math.min(closeUp, map.getBoundsZoom(zone.polygon.getBounds()));
+  };
+  /** Center an objective and zoom in until its marker no longer shares a numbered one. */
+  const zoomToObjective = (objectiveId: string, latLng: L.LatLngExpression) => {
+    const map = mapInstance.value;
+    if (!map) return;
+    const target = map.latLngToContainerPoint(latLng);
+    const neighbors = objectiveHitSources
+      .filter((source) => source.objectiveId !== objectiveId)
+      .map((source) => map.latLngToContainerPoint(objectiveCenter(source).getLatLng()));
+    const zoom = getSeparatingZoom(target, neighbors, OBJECTIVE_CHIP_SPACING * 1.1, {
+      zoom: map.getZoom(),
+      minimum: Math.max(map.getZoom(), getCloseUpZoom(map, objectiveId)),
+      maximum: map.getMaxZoom(),
+    });
+    withoutZoomSnap(map, () => map.setView(latLng, zoom, { animate: false }));
+  };
+  /** Every place of an objective, topmost first; overlapping copies count once. */
+  const getObjectivePlaces = (map: L.Map, objectiveId: string): ObjectiveHitSource[] => {
+    const places = new Map<string, ObjectiveHitSource>();
+    for (const source of objectiveHitSources) {
+      if (source.objectiveId !== objectiveId) continue;
+      const { lat, lng } = objectiveCenter(source).getLatLng();
+      places.set(`${lat},${lng}`, source);
+    }
+    const screenY = (source: ObjectiveHitSource) =>
+      map.latLngToContainerPoint(objectiveCenter(source).getLatLng()).y;
+    return [...places.values()].sort((a, b) => screenY(a) - screenY(b));
+  };
+  const JUMP_POPUP_SPACE = 340;
+  /** The open options panel, its margin and half a chip. */
+  const OPTIONS_PANEL_SPACE = 352;
+  /** Room the open options panel takes on the right. Small maps close it to show the places. */
+  const reserveOptionsPanel = (mapWidth: number): number => {
+    if (panelCoversMap.value && mapWidth < LAYERS_PANEL_MIN_WIDTH) isLayersPanelOpen.value = false;
+    return panelCoversMap.value ? OPTIONS_PANEL_SPACE : 0;
+  };
+  /** Fit all places below the popup, which opens above the topmost one. */
+  const fitObjectivePlaces = (map: L.Map, places: ObjectiveHitSource[]) => {
+    const { x, y } = map.getSize();
+    const side = x * 0.22;
+    const popupSpace = Math.min(JUMP_POPUP_SPACE, y * 0.6);
+    const right = Math.max(side, reserveOptionsPanel(x));
+    jumpPopupSpace = popupSpace;
+    const bounds = places.map((place) => {
+      const { lat, lng } = objectiveCenter(place).getLatLng();
+      return [lat, lng] as L.LatLngTuple;
+    });
+    withoutZoomSnap(map, () =>
+      map.fitBounds(bounds, {
+        paddingTopLeft: [side, popupSpace],
+        paddingBottomRight: [right, OBJECTIVE_CHIP_SPACING * 2],
+        animate: false,
+      })
+    );
+  };
+  /** Bring an objective into view and return the marker whose popup should open. */
+  const frameObjective = (
+    map: L.Map,
+    objectiveId: string,
+    marker: { getLatLng: () => L.LatLngExpression; showPopup: (pinned: boolean) => void }
+  ): { showPopup: (pinned: boolean) => void } => {
+    const places = getObjectivePlaces(map, objectiveId);
+    if (places.length < 2) {
+      zoomToObjective(objectiveId, marker.getLatLng());
+      return marker;
+    }
+    fitObjectivePlaces(map, places);
+    return places[0]!.control;
+  };
+  const activateObjectivePopup = (objectiveId: string, { zoom = false } = {}): boolean => {
     const markerData = objectiveMarkers.get(objectiveId);
     if (!markerData) return false;
-    markerData.showPopup(true);
+    const map = mapInstance.value;
+    const target = zoom && map ? frameObjective(map, objectiveId, markerData) : markerData;
+    target.showPopup(true);
+    jumpPopupSpace = null;
+    // Opening the popup closes the previous one, which clears the previous jump.
+    if (zoom) setJumpedObjective(objectiveId);
     return true;
   };
   const closeActivePopup = (): void => {

@@ -89,6 +89,11 @@ const mountCard = async (
     },
   });
 };
+const readSummary = (wrapper: Awaited<ReturnType<typeof mountCard>>, mapId: string) =>
+  wrapper
+    .get(`[data-testid="recommended-map-${mapId}"]`)
+    .findAll('[data-testid="recommended-map-summary"] p')
+    .map((line) => line.text());
 describe('RecommendedMapsCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -115,20 +120,18 @@ describe('RecommendedMapsCard', () => {
     expect(customsLink.attributes('data-map')).toBe('customs');
     expect(customsLink.attributes('data-scope')).toBe('solo');
     expect(wrapper.text()).toContain('Customs');
-    expect(wrapper.text()).toContain('3 tasks · 4 objectives');
-    expect(wrapper.text()).toContain('Pinned');
-    expect(wrapper.text()).toContain('Kappa');
-    expect(wrapper.find('[data-tooltip]').attributes('data-tooltip')).toBe(
-      'Score: 42 pts (3 tasks · 4 objectives · 1 pinned · 1 Kappa)'
-    );
+    expect(readSummary(wrapper, 'customs')).toEqual(['3 tasks to work on', '4 objectives left']);
+    expect(customsLink.text()).toContain('Pinned task');
+    expect(customsLink.text()).toContain('Kappa progress');
+    expect(wrapper.get('[data-tooltip]').attributes('data-tooltip')).toMatch(/^Ranked by how much/);
+    expect(wrapper.text()).not.toMatch(/pts|Score/);
   });
-  it('prefers a translated label and falls back for missing score and plural messages', async () => {
+  it('prefers a translated label and falls back for missing plural messages', async () => {
     composer.setLocaleMessage('en', { recommended_maps: { title: 'Local title' } });
     try {
       const wrapper = await mountCard({}, { soloItems: [createItem()] });
       expect(wrapper.get('h2').text()).toBe('Local title');
-      expect(wrapper.get('[data-testid="recommended-map-score"]').text()).toBe('42 pts');
-      expect(wrapper.text()).toContain('3 tasks · 4 objectives');
+      expect(readSummary(wrapper, 'customs')).toEqual(['3 tasks to work on', '4 objectives left']);
       expect(wrapper.text()).toContain('Open maps');
     } finally {
       composer.setLocaleMessage('en', {});
@@ -181,13 +184,7 @@ describe('RecommendedMapsCard', () => {
     expect(
       wrapper.get('[data-testid="recommended-map-interchange"]').attributes('data-scope')
     ).toBe('squad');
-    expect(wrapper.find('[data-testid="recommended-map-squad-summary"]').text()).toContain(
-      '2 players · 2 shared'
-    );
-    expect(wrapper.text().match(/2 shared/g)).toHaveLength(1);
-    expect(wrapper.get('[data-tooltip]').attributes('data-tooltip')).toBe(
-      'Score: 108 pts (base 40 + overlap 30 + coverage 20, 1.2× squad multiplier).'
-    );
+    expect(readSummary(wrapper, 'interchange')).toEqual(['2 tasks to do together']);
     hasVisibleTeammates.value = false;
     await nextTick();
     expect(wrapper.find('[data-testid="recommended-maps-mode-toggle"]').exists()).toBe(false);
@@ -228,5 +225,37 @@ describe('RecommendedMapsCard', () => {
     expect(wrapper.find('[data-testid="recommended-maps-empty"]').text()).toContain(
       'No active map objectives across visible teammates right now.'
     );
+  });
+  it.each([
+    {
+      state: 'some tasks are shared',
+      breakdown: { activeMemberCount: 2, taskCount: 14, sharedTaskCount: 9, objectiveCount: 59 },
+      lines: ['9 tasks to do together', '5 more for one player'],
+    },
+    {
+      state: 'one task is shared',
+      breakdown: { activeMemberCount: 3, taskCount: 2, sharedTaskCount: 1, objectiveCount: 9 },
+      lines: ['1 task to do together', '1 more for one player'],
+    },
+    {
+      state: 'nothing is shared',
+      breakdown: { activeMemberCount: 3, taskCount: 4, sharedTaskCount: 0, objectiveCount: 9 },
+      lines: ['4 tasks to work on', 'None shared, 3 players have tasks here'],
+    },
+    {
+      state: 'only one player has tasks',
+      breakdown: { activeMemberCount: 1, taskCount: 1, sharedTaskCount: 0, objectiveCount: 1 },
+      lines: ['1 task to work on', '1 objective left'],
+    },
+  ])('describes a squad map when $state', async ({ breakdown, lines }) => {
+    const base = createItem({ mode: 'squad' });
+    const wrapper = await mountCard(
+      { variant: 'team', mode: 'squad' },
+      {
+        squadItems: [{ ...base, breakdown: { ...base.breakdown, ...breakdown } }],
+        hasVisibleTeammates: true,
+      }
+    );
+    expect(readSummary(wrapper, 'customs')).toEqual(lines);
   });
 });

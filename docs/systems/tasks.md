@@ -720,7 +720,18 @@ The transparent same-size dot or zone owns hover, click and stacked hit-testing.
 above its zone and below extract pins. Distant-floor chips fade and regain contrast on hover.
 Zone outlines appear at two chip widths/heights or on hover at any size. Close objective chips
 and their floor arrows share a numbered marker. Click, tap, or focus it and press Enter to
-choose an objective; zooming in separates markers as space becomes available.
+choose an objective; zooming in separates markers as space becomes available. Jumping to an
+objective from a task card or the required items summary scrolls the page only as far as showing the
+whole map needs, centers the objective and zooms in until its marker
+stands alone. If another objective shares its spot, such as one directly above on another floor, the
+marker shows the jump target instead of the number while the popup is open.
+An objective with several places is framed with all of them in view and highlighted, clear of the
+popup and an open options panel (small maps close the panel). When a plant or
+mark objective needs one item and has several places, `objectiveSpots.ts` counts the choices, and the
+summary and popup say that any one works. Copies of one place count once.
+
+In the whole-team view, `ObjectiveNeedsBadge.vue` shows who still needs an objective inside its item
+row, or after the description without one. Its color is the map's Regular, Pinned or Team color.
 
 `app/utils/maps/objectiveColors.ts` owns category, quest and objective-type colors,
 color-blind-safe palettes and overrides. Stable automatic colors use pre-hide `mapTaskIds`.
@@ -753,7 +764,8 @@ rows only. Panel open state and tab are local. In narrow containers controls sta
 the panel scrolls within its height cap.
 
 Inline height follows 75% of the window, bounded by 320 px and 85%, until an explicit
-drag/keyboard resize. Enter/double-click reset it. Migrate legacy `tasks_map_height` unless
+drag/keyboard resize. Enter/double-click reset it. The resize bar sits below the required
+items, so the list stays next to the map. Migrate legacy `tasks_map_height` unless
 it equals the old untouched default of 520. Keep panned or zoomed views on resize. Otherwise
 refit via ResizeObserver with Leaflet native resize disabled.
 
@@ -762,9 +774,11 @@ refit via ResizeObserver with Leaflet native resize disabled.
 The dashboard and Team page rank up to three maps by incomplete objectives on unlocked
 tasks. Map variants share one ranking entry. The task map draws zones, points and GPS
 markers from all of its variants on the selected map. Identical locations for one objective
-appear once. Locations on different floors stay separate. The personal equipment and key summary
+appear once. Locations on different floors stay separate. The required items summary
 includes requirements from every variant on the selected map, subject to the same
-visibility and personal progress rules.
+visibility and progress rules.
+Cards show shared and remaining tasks instead of the ranking score. Squad cards leave out
+objective totals, which count each player's copy.
 The dashboard starts in Solo and offers Squad
 when teammates are visible, even if only teammates have objectives.
 
@@ -806,10 +820,19 @@ in `app/composables/useTaskAccountScope.ts`.
 `app/composables/useMapObjectiveMarks.ts` derives marks and shared objective visibility from the
 same selected-map tasks. Pin by task ID before self/team classification. Locked/All may show
 unowned locked objectives as self markers, never failed tasks. Pinned, self and team preferences
-control markers separately. The summary uses `selfNeedsObjective` and includes only required
-equipment/alternative key groups that the player still needs. Aggregate pinned and active
-separately, following their own toggles. Team visibility never changes the summary.
-Bring-mode includes canonical `objective.item` for bring objectives without `items`.
+control markers separately. The summary lists required equipment and keys by task, using `neededBy`
+from the same visibility records, and groups items needed by exactly the same players in the same
+quantity. Each player's recorded count in their current mode is subtracted from each objective's
+required quantity before summing, so extra progress on one objective never covers another. A full
+count on an open objective subtracts nothing: the items are collected but not placed, or the quest
+was reopened, so they stay listed until the objective is complete. Everyone who
+needs a key shares one row for it, whatever quantities they have left. Groups with the
+local player come first and pinned tasks lead each list. Task names link to the task card. Items
+with a marker on the map open it, moving to the next objective on each click. Pinned tasks follow
+the Pinned toggle, other rows follow Self or Team, so hidden teammates and Solo recommendations
+leave only the player's own items. Player names appear only when a teammate has items to bring.
+[Objective equipment](../../app/features/tasks/task-objective-equipment.ts)
+owns which items count as bring items and which are alternatives.
 
 Apply local hidden task IDs after filters and categories. Hidden tasks leave visible marks and
 summaries and move into a collapsed list, without being dropped from the filtered task set.
@@ -944,7 +967,7 @@ why and offers to switch to any mode where the quest ID matches. The link stays 
 the quest opens or the player dismisses the notice.
 
 The dedicated chevron controls card expansion in both views. When rewards are visible, the footer
-shows rewards in labeled rows for progression, items and cash, and purchase unlocks. Only
+shows rewards in labeled rows for progression with cash, items, and purchase unlocks. Only
 categories with rewards appear. Items use the same thumbnail and links as objective items.
 Short labels use catalog names with variant qualifiers where available, and full names when
 the short labels would be ambiguous.

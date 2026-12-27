@@ -1,6 +1,7 @@
 import { storeToRefs } from 'pinia';
 import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
 import { getObjectiveGlyphKind } from '@/features/maps/utils/objectiveGlyphs';
+import { countSpotChoices } from '@/features/maps/utils/objectiveSpots';
 import { resolveSelectedMapIds } from '@/features/tasks/taskCardHelpers';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
@@ -32,15 +33,21 @@ export type MapObjectiveMark = {
   users?: string[];
   pinned?: boolean;
   selfNeedsObjective?: boolean;
+  /** Places to choose from when any one of several is enough. */
+  spotChoices?: number;
 };
 export type MapObjectiveCategory = 'self' | 'pinned' | 'team';
 export type MapObjectiveVisibility = {
   category: MapObjectiveCategory;
-  // True only when the local player still needs this objective themselves: the task is unlocked,
-  // neither complete nor failed, and the objective is not ticked off. Consumers that build a
-  // player-facing requirement list must gate on this rather than on `category`, because a pinned
-  // task reports `category: 'pinned'` even when only a teammate still needs the objective.
-  selfNeedsObjective: boolean;
+  // Players who still need this objective: the task is unlocked, neither complete nor failed, and
+  // the objective is not ticked off. Requirement lists must use this rather than `category` or a
+  // mark's `users`: a pinned task reports `pinned` even when only a teammate needs it, and `users`
+  // falls back to the local player for locked and completed tasks.
+  neededBy: string[];
+  /** Whether the selected map draws a marker for this objective. */
+  hasLocation: boolean;
+  /** Places to choose from when any one of several is enough. */
+  spotChoices?: number;
 };
 interface MapObjectiveMarksOptions {
   mapId: ComputedRef<string | null | undefined>;
@@ -137,11 +144,12 @@ const canShowSelfFallback = (options: ObjectiveUsersOptions): boolean =>
     options.selfTaskFailed,
     options.shouldShowCompletedObjectives
   ) || canShowLockedObjective(options);
-const getObjectiveUsers = (options: ObjectiveUsersOptions): string[] => {
-  const users: string[] = [];
-  if (options.selfNeedsObjective) users.push('self');
-  users.push(...getTeammateUsers(options));
-  if (users.length > 0) return users;
+const getPlayersInNeed = (options: ObjectiveUsersOptions): string[] => [
+  ...(options.selfNeedsObjective ? ['self'] : []),
+  ...getTeammateUsers(options),
+];
+const getObjectiveUsers = (options: ObjectiveUsersOptions, neededBy: string[]): string[] => {
+  if (neededBy.length > 0) return neededBy;
   return canShowSelfFallback(options) ? ['self'] : [];
 };
 const getZoneLocation = (
@@ -324,6 +332,7 @@ export function useMapObjectiveMarks({
       id: mapId.value,
       ids: resolveSelectedMapIds(mapId.value, metadataStore.mapsWithSvg),
     };
+    const map = metadataStore.mapsWithSvg?.find(({ id }) => id === selectedMap.id);
     const entries: MapObjectiveEntry[] = [];
     const includeTeammates =
       !preferencesStore.mapTeamAllHidden && preferencesStore.mapRecommendation?.mode !== 'solo';
@@ -341,7 +350,7 @@ export function useMapObjectiveMarks({
       const objectiveGps = metadataStore.objectiveGPS?.[task.id] ?? [];
       task.objectives.forEach((obj) => {
         const selfState = getSelfObjectiveState(task.id, obj.id, includeSelf);
-        const users = getObjectiveUsers({
+        const userOptions: ObjectiveUsersOptions = {
           taskId: task.id,
           objectiveId: obj.id,
           teammateIds: eligibleTeammates,
@@ -352,7 +361,9 @@ export function useMapObjectiveMarks({
           objectiveCompletions: objectiveCompletions.value,
           tasksCompletions: tasksCompletions.value,
           tasksFailed: tasksFailed.value,
-        });
+        };
+        const neededBy = getPlayersInNeed(userOptions);
+        const users = getObjectiveUsers(userOptions, neededBy);
         if (users.length === 0) return;
         const pinned = pinnedTaskIds.has(task.id);
         const { zones, possibleLocations } = getObjectiveLocations(
@@ -362,12 +373,16 @@ export function useMapObjectiveMarks({
           objectiveGps
         );
         const hasLocation = zones.length > 0 || possibleLocations.length > 0;
+        const spotChoices = countSpotChoices(map, obj, zones);
+        const spots = spotChoices ? { spotChoices } : {};
         entries.push({
           taskId: task.id,
           objectiveId: obj.id,
           visibility: {
             category: mapObjectiveCategory(pinned, users),
-            selfNeedsObjective: selfState.selfNeedsObjective,
+            neededBy,
+            hasLocation,
+            ...spots,
           },
           mark: hasLocation
             ? {
@@ -378,6 +393,7 @@ export function useMapObjectiveMarks({
                 users,
                 pinned,
                 selfNeedsObjective: selfState.selfNeedsObjective,
+                ...spots,
               }
             : null,
         });

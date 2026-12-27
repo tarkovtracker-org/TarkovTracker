@@ -52,6 +52,7 @@ const metadata = {
 };
 const useProgress = defineStore('handoffProgress', {
   state: () => ({
+    teamStores: {},
     visibleTeamStores: {
       self: {},
       mate: { $state: { gameEdition: 5, currentGameMode: 'pvp', pvp: { prestigeLevel: 1 } } },
@@ -150,7 +151,7 @@ const readMap = async () => {
     ids: tasks.value.map((entry) => entry.id),
     neededBy: tasks.value[0]?.neededBy,
     users: marks.mapObjectiveMarks.value[0]?.users,
-    selfNeedsObjective: marks.mapObjectiveVisibility.value.get('objective')?.selfNeedsObjective,
+    selfNeedsObjective: marks.mapObjectiveMarks.value[0]?.selfNeedsObjective,
     count: filters.calculateMapTaskTotals(
       [woods],
       metadata.tasks,
@@ -373,7 +374,7 @@ describe('recommended map navigation', () => {
     page = openMap({ map: 'woods', recommendation: 'squad' });
     expect(await readMap()).toMatchObject({ ids: [], count: 0, available: 0, users: undefined });
   });
-  it('includes only the selected map group in the personal equipment and key summary', async () => {
+  it('includes only the selected map group in the required items summary', async () => {
     const variant = { id: 'woods-variant' };
     woods.mergedIds.push(variant.id);
     useProgress().unlockedTasks.quest.self = true;
@@ -402,12 +403,31 @@ describe('recommended map navigation', () => {
       users: ['self'],
       selfNeedsObjective: true,
     });
-    const summary = useMapRequiredItems({
+    const source = {
       mapId: computed(() => item!.mapId),
       tasks: computed(() => metadata.tasks),
+    };
+    const { mapObjectiveVisibility } = useMapObjectiveMarks({
+      ...source,
+      shouldShowCompletedObjectives: computed(() => false),
     });
-    expect(summary.keyGroups.value).toEqual([[key]]);
-    expect(summary.equipment.value).toEqual([marker]);
+    const summary = useMapRequiredItems({ ...source, objectiveVisibility: mapObjectiveVisibility });
+    // The teammate needs this task too, but a Solo recommendation lists only the player's items.
+    expect(summary.value).toEqual([
+      {
+        playerIds: ['self'],
+        tasks: [
+          expect.objectContaining({
+            taskId: 'quest',
+            objectiveId: 'objective',
+            items: [
+              expect.objectContaining({ options: [marker], objectiveIds: ['objective'] }),
+              expect.objectContaining({ options: [key], objectiveIds: ['objective'] }),
+            ],
+          }),
+        ],
+      },
+    ]);
   });
   it('shows a variant-only marker on the map opened by the squad recommendation', async () => {
     const variant = { id: 'woods-variant' };
@@ -493,6 +513,10 @@ describe('recommended map navigation', () => {
             AppTooltip: { props: ['text'], template: '<div :data-hint="text"><slot /></div>' },
             ObjectiveRequiredItems: true,
             ObjectiveCountControls: true,
+            ObjectiveNeedsBadge: {
+              props: ['userIds'],
+              template: '<b :data-needs="userIds.join()" />',
+            },
           },
         },
       });
@@ -505,9 +529,7 @@ describe('recommended map navigation', () => {
       expect(toggleObjective).toHaveBeenCalledTimes(eligible ? 3 : 0);
       const { users } = await readMap();
       expect(users).toEqual(eligible ? ['self', 'mate'] : ['mate']);
-      expect(wrapper.findAll('[data-hint]').map((node) => node.attributes('data-hint'))).toContain(
-        users?.join(', ')
-      );
+      expect(wrapper.get('[data-needs]').attributes('data-needs')).toBe(users?.join());
       wrapper.unmount();
     }
   );

@@ -1,87 +1,61 @@
 <template>
-  <div
-    v-if="showPinnedGroup || showActiveGroup"
-    class="bg-surface-800/50 mt-4 mb-4 shrink-0 rounded-lg p-4"
+  <section
+    v-if="groups.length > 0"
+    class="border-line-subtle mt-2 shrink-0 border-t pt-3"
+    data-testid="map-required-items"
   >
-    <MapRequiredItemsGroup
-      v-if="showPinnedGroup"
-      :title="$t('page.tasks.pinned_tasks_section')"
-      :accent="pinnedAccent"
-      :equipment="pinnedEquipment"
-      :equipment-counts="pinnedEquipmentCounts"
-      :key-groups="pinnedKeyGroups"
-    />
-    <MapRequiredItemsGroup
-      v-if="showActiveGroup"
-      :class="{ 'mt-6': showPinnedGroup }"
-      :title="showPinnedGroup ? $t('page.tasks.map.active_tasks_group') : undefined"
-      :equipment="activeEquipment"
-      :equipment-counts="activeEquipmentCounts"
-      :key-groups="activeKeyGroups"
-    />
-  </div>
+    <h3 class="text-surface-100 flex items-center gap-1.5 text-sm font-semibold">
+      <UIcon
+        name="i-mdi-briefcase-variant-outline"
+        class="text-primary-300 h-4 w-4 shrink-0"
+        aria-hidden="true"
+      />
+      {{ $t('page.tasks.map.required_items_summary') }}
+    </h3>
+    <div
+      v-for="group in groups"
+      :key="group.playerIds.join()"
+      class="mt-2"
+      :data-players="group.playerIds.join()"
+    >
+      <h4 v-if="showPlayerNames" class="text-surface-400 mb-0.5 text-xs font-semibold">
+        {{ groupHeading(group.playerIds) }}
+      </h4>
+      <ul>
+        <MapRequiredItemsTask v-for="task in group.tasks" :key="task.taskId" :task="task" />
+      </ul>
+    </div>
+  </section>
 </template>
 <script setup lang="ts">
   import { useMapRequiredItems } from '@/features/maps/composables/useMapRequiredItems';
-  import MapRequiredItemsGroup from '@/features/maps/MapRequiredItemsGroup.vue';
-  import { usePreferencesStore } from '@/stores/usePreferences';
-  import type {
-    MapObjectiveCategory,
-    MapObjectiveVisibility,
-  } from '@/composables/useMapObjectiveMarks';
-  import type { Task, TaskObjective } from '@/types/tarkov';
+  import MapRequiredItemsTask from '@/features/maps/MapRequiredItemsTask.vue';
+  import { useProgressStore } from '@/stores/useProgress';
+  import type { MapObjectiveVisibility } from '@/composables/useMapObjectiveMarks';
+  import type { Task } from '@/types/tarkov';
   const props = defineProps<{
     mapId: string;
     tasks: Task[];
-    objectiveVisibility?: ReadonlyMap<string, MapObjectiveVisibility>;
+    objectiveVisibility: ReadonlyMap<string, MapObjectiveVisibility>;
   }>();
-  const preferencesStore = usePreferencesStore();
-  const mapId = computed(() => props.mapId);
-  const pinnedIds = computed(() => new Set(preferencesStore.getPinnedTaskIds));
-  const pinnedTasks = computed(() => props.tasks.filter((task) => pinnedIds.value.has(task.id)));
-  const activeTasks = computed(() => props.tasks.filter((task) => !pinnedIds.value.has(task.id)));
-  // `team` is excluded from the parameter type because it must never reach this gate: it has no
-  // corresponding summary preference, so falling through to either chip would be wrong.
-  const isCategoryEnabled = (category: Exclude<MapObjectiveCategory, 'team'>): boolean => {
-    if (category === 'pinned') return preferencesStore.getMapShowPinnedObjectives;
-    return preferencesStore.getMapShowSelfObjectives;
-  };
-  // Only the local player's own outstanding need puts an item on this list. `selfNeedsObjective`
-  // already excludes objectives they ticked off, tasks they completed or failed, and tasks they
-  // have not unlocked — including on a pinned task, where `category` alone would report `pinned`
-  // and so mask a requirement that is really only a teammate's.
-  const isPlayerRequirement = (visibility: MapObjectiveVisibility): boolean => {
-    if (!visibility.selfNeedsObjective) return false;
-    // Unreachable while `selfNeedsObjective` holds, because that puts `self` among the objective's
-    // users and therefore yields `pinned` or `self`. Kept as an explicit gate rather than a cast.
-    if (visibility.category === 'team') return false;
-    return isCategoryEnabled(visibility.category);
-  };
-  const isObjectiveVisible = (objective: TaskObjective, selfComplete: boolean): boolean => {
-    // The summary is the local player's shopping list for this map, so an objective they have
-    // already completed never contributes items, even when a teammate still needs it.
-    if (selfComplete) return false;
-    if (!props.objectiveVisibility) return true;
-    const visibility = props.objectiveVisibility.get(objective.id);
-    return visibility ? isPlayerRequirement(visibility) : false;
-  };
-  const {
-    equipment: pinnedEquipment,
-    equipmentCounts: pinnedEquipmentCounts,
-    keyGroups: pinnedKeyGroups,
-    hasContent: pinnedHasContent,
-  } = useMapRequiredItems({ mapId, objectiveFilter: isObjectiveVisible, tasks: pinnedTasks });
-  const {
-    equipment: activeEquipment,
-    equipmentCounts: activeEquipmentCounts,
-    keyGroups: activeKeyGroups,
-    hasContent: activeHasContent,
-  } = useMapRequiredItems({ mapId, objectiveFilter: isObjectiveVisible, tasks: activeTasks });
-  const showPinnedGroup = computed(
-    () => preferencesStore.getMapShowPinnedObjectives && pinnedHasContent.value
+  const { t, locale } = useI18n({ useScope: 'global' });
+  const progressStore = useProgressStore();
+  const groups = useMapRequiredItems({
+    mapId: computed(() => props.mapId),
+    tasks: computed(() => props.tasks),
+    objectiveVisibility: computed(() => props.objectiveVisibility),
+  });
+  // Without teammates every row is the local player's, so naming them adds nothing.
+  const showPlayerNames = computed(() =>
+    groups.value.some((group) => group.playerIds.some((id) => id !== 'self'))
   );
-  const showActiveGroup = computed(
-    () => preferencesStore.getMapShowSelfObjectives && activeHasContent.value
-  );
-  const pinnedAccent = computed(() => preferencesStore.getMapMarkerColors.PINNED_OBJECTIVE);
+  const nameList = computed(() => new Intl.ListFormat(locale.value, { type: 'conjunction' }));
+  const groupHeading = (playerIds: string[]): string => {
+    const names = playerIds
+      .filter((id) => id !== 'self')
+      .map((id) => progressStore.getDisplayName(id));
+    if (names.length === 0) return t('page.tasks.map.required_by_you');
+    const key = playerIds.includes('self') ? 'required_by_you_and' : 'required_by';
+    return t(`page.tasks.map.${key}`, { name: nameList.value.format(names) });
+  };
 </script>
