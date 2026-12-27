@@ -32,11 +32,11 @@
     </p>
     <p
       v-if="seasonEnd"
-      class="text-surface-400 -mt-0.5 flex items-center justify-center gap-1.5 text-[11px] leading-none"
+      class="text-surface-400 -mt-0.5 text-center text-[11px] leading-tight text-balance"
     >
       <UIcon
         name="i-mdi-timer-sand"
-        class="text-warning-400 size-3.5 shrink-0"
+        class="text-warning-400 mr-1 inline-block size-3.5 align-text-bottom"
         aria-hidden="true"
       />
       <time :datetime="seasonEnd.iso" :title="seasonEnd.date">
