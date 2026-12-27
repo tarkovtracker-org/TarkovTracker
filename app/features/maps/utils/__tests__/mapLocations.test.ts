@@ -81,9 +81,16 @@ describe('getObjectiveMapIds', () => {
     ],
     'task-2': [{ objectiveID: 'obj-2', mapID: '' }],
   };
-  const possibleLocations = [{ map: { id: 'interchange' } }, { map: { id: 'reserve' } }];
+  const possibleLocations = [
+    { map: { id: 'interchange' }, positions: [point] },
+    { map: { id: 'reserve' }, positions: [point] },
+  ];
   it('lists the maps of every zone, then of every possible location', () => {
-    const zones = [{ map: { id: 'factory' } }, {}, { map: { id: 'lab' } }];
+    const zones = [
+      { map: { id: 'factory' }, position: point },
+      {},
+      { map: { id: 'lab' }, outline: [point, point, point] },
+    ];
     expect(
       getObjectiveMapIds({ id: 'obj-1', taskId: 'task-1', zones, possibleLocations }, objectiveMaps)
     ).toEqual(['factory', 'lab', 'interchange', 'reserve']);
@@ -93,11 +100,15 @@ describe('getObjectiveMapIds', () => {
     ]);
   });
   it('skips maps without a marker position or an id', () => {
-    const position = { x: 1, y: 0, z: 1 };
-    const zones = [{ map: { id: '' } }];
+    const zones = [
+      { map: { id: '' }, position: point },
+      { map: { id: 'woods' } },
+      { map: { id: 'factory' }, outline: [point, point] },
+    ];
     const places = [
       { map: { id: 'lab' }, positions: [] },
-      { map: { id: 'customs' }, positions: [position] },
+      { map: { id: 'reserve' } },
+      { map: { id: 'customs' }, positions: [point] },
     ];
     expect(getObjectiveMapIds({ id: 'o', taskId: 't', zones, possibleLocations: places })).toEqual([
       'customs',
@@ -108,7 +119,9 @@ describe('getObjectiveMapIds', () => {
     expect(getObjectiveMapIds(objective, objectiveMaps)).toEqual(['customs', 'shoreline']);
   });
   it('has no map without a task, a known location or a listed map id', () => {
-    expect(getObjectiveMapIds({ id: 'obj-1', zones: [{ map: { id: 'factory' } }] })).toEqual([]);
+    expect(
+      getObjectiveMapIds({ id: 'obj-1', zones: [{ map: { id: 'factory' }, position: point }] })
+    ).toEqual([]);
     expect(getObjectiveMapIds({ id: 'obj-2', taskId: 'task-2' }, objectiveMaps)).toEqual([]);
     expect(getObjectiveMapIds({ id: 'obj-9', taskId: 'task-1' }, objectiveMaps)).toEqual([]);
     expect(getObjectiveMapIds({ id: 'obj-1', taskId: 'task-1' })).toEqual([]);

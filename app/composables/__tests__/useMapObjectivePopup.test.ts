@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { defineComponent, nextTick, ref } from 'vue';
 import type { LeafletMapRef, UseMapObjectivePopupReturn } from '@/composables/useMapObjectivePopup';
+const POINT = { x: 1, y: 0, z: 1 };
 const warn = vi.hoisted(() => vi.fn());
 vi.mock('@/utils/logger', () => ({
   logger: { warn, error: vi.fn(), debug: vi.fn(), info: vi.fn() },
@@ -10,8 +11,8 @@ const createMetadataStore = (
   objectives: Array<{
     id: string;
     taskId?: string;
-    zones?: Array<{ map?: { id?: string } }>;
-    possibleLocations?: Array<{ map?: { id?: string } }>;
+    zones?: Array<{ map?: { id?: string }; position?: typeof POINT }>;
+    possibleLocations?: Array<{ map?: { id?: string }; positions?: (typeof POINT)[] }>;
   }> = [],
   objectiveMaps: Record<string, Array<{ objectiveID: string; mapID: string }>> = {}
 ) => ({
@@ -113,7 +114,7 @@ describe('useMapObjectivePopup', () => {
           {
             id: 'drive',
             taskId: 'employee',
-            possibleLocations: scenario.maps.map((id) => ({ map: { id } })),
+            possibleLocations: scenario.maps.map((id) => ({ map: { id }, positions: [POINT] })),
           },
         ],
         mapView: scenario.mapView,
@@ -261,7 +262,9 @@ describe('useMapObjectivePopup', () => {
     });
     it('uses zone map ID when available', async () => {
       const mocks = mockSetup({
-        objectives: [{ id: 'obj-z', taskId: 'task-1', zones: [{ map: { id: 'factory' } }] }],
+        objectives: [
+          { id: 'obj-z', taskId: 'task-1', zones: [{ map: { id: 'factory' }, position: POINT }] },
+        ],
         mapView: 'customs',
         activateResult: true,
       });
@@ -278,7 +281,7 @@ describe('useMapObjectivePopup', () => {
             id: 'obj-p',
             taskId: 'task-1',
             zones: [],
-            possibleLocations: [{ map: { id: 'interchange' } }],
+            possibleLocations: [{ map: { id: 'interchange' }, positions: [POINT] }],
           },
         ],
         mapView: 'customs',

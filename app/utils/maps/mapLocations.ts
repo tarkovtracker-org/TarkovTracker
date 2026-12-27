@@ -21,6 +21,7 @@ export function isDrawableMapPosition(map: TarkovMap, position?: Position): bool
   const groundZero = ['653e6760052c01c1c805532f', '65b8d6f5cdde2479cb2a3125'].includes(map.id);
   return !groundZero || withinMapBounds(map, position);
 }
+type ObjectiveZone = NonNullable<TaskObjective['zones']>[number];
 /** Per-task lists from the metadata store, keyed by task id. */
 type TaskObjectiveIndex<T> = Readonly<Record<string, readonly T[]>>;
 /** An objective as the per-task lists find it. */
@@ -46,16 +47,19 @@ export const hasObjectiveCoordinates = (objective: TaskObjective): boolean =>
   someEntry(objective.possibleLocations, (location) => hasPoints(location?.positions));
 const entryMapIds = (entries: readonly { map?: { id: string } }[] | undefined): string[] =>
   (entries ?? []).flatMap((entry) => entry.map?.id || []);
-/** Maps that show the objective: those of its zones and possible locations, else its listed maps. */
+/** The map draws a zone from an outline of three or more points, else from its position. */
+const isDrawnZone = (zone: ObjectiveZone): boolean =>
+  (zone.outline?.length ?? 0) >= 3 || Boolean(zone.position);
+/** Maps with a marker for the objective: from its zones and possible locations, else its listed maps. */
 export function getObjectiveMapIds(
   objective: TaskObjective,
   objectiveMaps?: TaskObjectiveIndex<ObjectiveMapInfo>
 ): string[] {
   const { id, taskId } = objective;
   if (!taskId) return [];
-  // A location without positions draws no marker, so its map does not show the objective.
-  const places = objective.possibleLocations?.filter(({ positions }) => positions?.length !== 0);
-  const located = [...entryMapIds(objective.zones), ...entryMapIds(places)];
+  const zones = objective.zones?.filter(isDrawnZone);
+  const places = objective.possibleLocations?.filter(({ positions }) => hasPoints(positions));
+  const located = [...entryMapIds(zones), ...entryMapIds(places)];
   if (located.length > 0) return located;
   const listed = objectiveMaps?.[taskId] ?? [];
   return listed.flatMap((info) => (info.objectiveID === id && info.mapID) || []);
