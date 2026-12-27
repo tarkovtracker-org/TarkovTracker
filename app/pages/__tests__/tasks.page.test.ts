@@ -1358,7 +1358,7 @@ describe('tasks page', () => {
       '[data-testid="map-fullscreen-overlay"] [data-testid="map-fullscreen-toggle"]'
     );
     expect(overlayMapToggle.exists()).toBe(true);
-    const raidClock = wrapper.get<HTMLElement>('[data-testid="map-fullscreen-raid-clock"]');
+    const raidClock = wrapper.get('[data-testid="map-fullscreen-raid-clock"]');
     raidClock.element.focus();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }));
     expect(document.activeElement).toBe(overlayMapToggle.element);
