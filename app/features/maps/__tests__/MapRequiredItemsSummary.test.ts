@@ -1,8 +1,11 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MapRequiredItemsSummary from '@/features/maps/MapRequiredItemsSummary.vue';
+import { useNeededItemProgress } from '@/features/neededitems/useNeededItemProgress';
 import { jumpToMapObjectiveKey } from '@/features/tasks/task-context';
+import { useTarkovStore } from '@/stores/useTarkov';
 import type { MapObjectiveVisibility } from '@/composables/useMapObjectiveMarks';
 import type { TarkovItem, Task, TaskObjective } from '@/types/tarkov';
 mockNuxtImport('useI18n', () => () => ({
@@ -11,8 +14,15 @@ mockNuxtImport('useI18n', () => () => ({
   locale: { value: 'en' },
 }));
 mockNuxtImport('useRoute', () => () => ({ query: { map: 'customs', recommendation: 'squad' } }));
+const mateProgress = reactive({ taskObjectives: {} as Record<string, { count: number }> });
 vi.mock('@/stores/useProgress', () => ({
-  useProgressStore: () => ({ getDisplayName: (id: string) => `Name-${id}` }),
+  useProgressStore: () => ({
+    getDisplayName: (id: string) => `Name-${id}`,
+    teamStores: {
+      self: useTarkovStore(),
+      mate: { $state: { currentGameMode: 'pvp', pvp: mateProgress } },
+    },
+  }),
 }));
 const preferences = {
   getPinnedTaskIds: [] as string[],
@@ -52,7 +62,7 @@ const mountSummary = (
       mocks: { $t: (key: string) => key },
       stubs: {
         UIcon: true,
-        AppTooltip: { template: '<slot />' },
+        AppTooltip: { props: ['text'], template: '<slot />' },
         AcceptedItemsPopover: {
           props: ['items'],
           template: '<i data-any-of>{{ items.map((entry) => entry.id).join() }}</i>',
@@ -77,12 +87,24 @@ const readRows = (wrapper: Wrapper) =>
       }),
     ])
   );
+/** Players -> chip texts, with quantities. */
+const readChips = (wrapper: Wrapper) =>
+  Object.fromEntries(
+    wrapper
+      .findAll('[data-players]')
+      .map((group) => [
+        group.attributes('data-players'),
+        group.findAll('[data-item]').map((chip) => chip.text().replace(/\s+/g, ' ')),
+      ])
+  );
 const headings = (wrapper: Wrapper) => wrapper.findAll('h4').map((heading) => heading.text());
 describe('MapRequiredItemsSummary', () => {
   const camera = makeTask('camera', plant('camera-obj', [item('cam')], { count: 3 }));
   const poster = makeTask('poster', plant('poster-obj', [item('post')]));
   const deal = makeTask('deal', plant('deal-obj', [item('dvl')]));
   beforeEach(() => {
+    setActivePinia(createPinia());
+    mateProgress.taskObjectives = {};
     jumpToMapObjective.mockClear();
     preferences.getPinnedTaskIds = [];
     preferences.getMapShowPinnedObjectives = true;
@@ -166,6 +188,80 @@ describe('MapRequiredItemsSummary', () => {
     expect(wrapper.get('[data-item="item:scope"]').text()).toContain('x3');
     expect(wrapper.get('[data-item="item:m61,m80"]').text()).toContain('x3');
     expect(wrapper.findAll('[data-any-of]').map((entry) => entry.text())).toEqual(['m61,m80']);
+  });
+  it('updates the quantity when the player records or undoes partial progress', async () => {
+    const progress = useNeededItemProgress();
+    const need = {
+      needType: 'taskObjective' as const,
+      taskId: 'camera',
+      id: 'camera-obj',
+      item: { id: 'cam' },
+      count: 3,
+    };
+    const wrapper = mountSummary([camera], { 'camera-obj': ['self'] });
+    expect(readChips(wrapper)).toEqual({ self: ['cam x3'] });
+    progress.increase(need);
+    await nextTick();
+    expect(readChips(wrapper)).toEqual({ self: ['cam x2'] });
+    progress.increase(need);
+    progress.increase(need);
+    await nextTick();
+    expect(wrapper.find('[data-testid="map-required-items"]').exists()).toBe(false);
+    progress.decrease(need);
+    await nextTick();
+    expect(readChips(wrapper)).toEqual({ self: ['cam'] });
+  });
+  it('counts progress per objective so extra items on one never cover another', () => {
+    const store = useTarkovStore();
+    store.setObjectiveCount('a', 2);
+    store.setObjectiveCount('b', 1);
+    store.setObjectiveCount('surplus', 6);
+    const objectives = [
+      plant('a', [item('cam')], { count: 3 }),
+      plant('b', [item('cam')], { count: 4 }),
+      plant('surplus', [item('cam')], { count: 2 }),
+    ];
+    const self = ['self'];
+    const wrapper = mountSummary([makeTask('cams', ...objectives)], {
+      a: self,
+      b: self,
+      surplus: self,
+    });
+    expect(readChips(wrapper)).toEqual({ self: ['cam x4'] });
+  });
+  it.each([-1, NaN])('ignores an invalid saved count (%s)', (count) => {
+    useTarkovStore().$patch({ pvp: { taskObjectives: { 'camera-obj': { count } } } });
+    const wrapper = mountSummary([camera], { 'camera-obj': ['self'] });
+    expect(readChips(wrapper)).toEqual({ self: ['cam x3'] });
+  });
+  it('reads only the current game mode', async () => {
+    const store = useTarkovStore();
+    store.setObjectiveCount('camera-obj', 2);
+    const wrapper = mountSummary([camera], { 'camera-obj': ['self'] });
+    expect(readChips(wrapper)).toEqual({ self: ['cam'] });
+    store.currentGameMode = 'pve';
+    await nextTick();
+    expect(readChips(wrapper)).toEqual({ self: ['cam x3'] });
+  });
+  it("uses each player's own progress and separates different quantities", async () => {
+    const both = { 'camera-obj': ['self', 'mate'] };
+    const wrapper = mountSummary([camera], both);
+    expect(readChips(wrapper)).toEqual({ 'self,mate': ['cam x3'] });
+    mateProgress.taskObjectives = { 'camera-obj': { count: 1 } };
+    await nextTick();
+    expect(readChips(wrapper)).toEqual({ self: ['cam x3'], mate: ['cam x2'] });
+    useTarkovStore().setObjectiveCount('camera-obj', 3);
+    await nextTick();
+    expect(readChips(wrapper)).toEqual({ mate: ['cam x2'] });
+  });
+  it('keeps the keys of an unfinished objective when its item count is full', () => {
+    useTarkovStore().setObjectiveCount('mark', 1);
+    const task = makeTask(
+      'mark-task',
+      plant('mark', [item('marker')], { requiredKeys: [[item('key')]] })
+    );
+    const wrapper = mountSummary([task], { mark: ['self'] });
+    expect(readRows(wrapper)).toEqual({ self: ['mark-task key:key'] });
   });
   it('lists a key once however many doors it opens', () => {
     const mark = (id: string, requiredKeys: TarkovItem[][]) =>

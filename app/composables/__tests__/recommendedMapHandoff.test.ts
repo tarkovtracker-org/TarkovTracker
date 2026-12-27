@@ -52,6 +52,7 @@ const metadata = {
 };
 const useProgress = defineStore('handoffProgress', {
   state: () => ({
+    teamStores: {},
     visibleTeamStores: {
       self: {},
       mate: { $state: { gameEdition: 5, currentGameMode: 'pvp', pvp: { prestigeLevel: 1 } } },

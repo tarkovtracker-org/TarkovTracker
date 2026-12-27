@@ -1,7 +1,9 @@
 import { getObjectiveBringRequirement } from '@/features/tasks/task-objective-equipment';
 import { resolveSelectedMapIds } from '@/features/tasks/taskCardHelpers';
+import { getters } from '@/stores/progressState';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
+import { useProgressStore } from '@/stores/useProgress';
 import { distinctObjectiveItems, itemChoiceKey } from '@/utils/tasks/equipment';
 import type { ComputedRef } from '#imports';
 import type { MapObjectiveVisibility } from '@/composables/useMapObjectiveMarks';
@@ -31,18 +33,17 @@ export interface TaskRequirement {
   items: RequiredItem[];
 }
 export interface RequirementGroup {
-  /** Everyone who needs exactly these items, local player first. */
+  /** Everyone who still needs exactly these items and quantities, local player first. */
   playerIds: string[];
   tasks: TaskRequirement[];
 }
 type Need = Pick<RequiredItem, 'kind' | 'options' | 'count'>;
-const getObjectiveNeeds = (objective: TaskObjective): Need[] => {
+const getObjectiveNeeds = (objective: TaskObjective, remaining: number): Need[] => {
   const { equipment, choice } = getObjectiveBringRequirement(objective);
-  const count = objective.count ?? 1;
-  const items = [...equipment.map((item) => [item]), choice];
+  const items = remaining > 0 ? [...equipment.map((item) => [item]), choice] : [];
   const keys = (objective.requiredKeys ?? []).map(distinctObjectiveItems);
   return [
-    ...items.map((options): Need => ({ kind: 'item', options, count })),
+    ...items.map((options): Need => ({ kind: 'item', options, count: remaining })),
     ...keys.map((options): Need => ({ kind: 'key', options, count: 1 })),
   ].filter((need) => need.options.length > 0);
 };
@@ -69,8 +70,8 @@ const compareGroups = (a: RequirementGroup, b: RequirementGroup): number =>
   b.playerIds.length - a.playerIds.length;
 /**
  * Lists what players still have to bring to the selected map, by task. Items the same players need
- * share one group, so a squad on the same quests reads one list. Rows follow the same Pinned, Self
- * and Team toggles as the map markers.
+ * in the same quantity share one group, so a squad on the same quests reads one list. Rows follow
+ * the same Pinned, Self and Team toggles as the map markers.
  */
 export function useMapRequiredItems({
   mapId,
@@ -79,6 +80,7 @@ export function useMapRequiredItems({
 }: MapRequiredItemsOptions): ComputedRef<RequirementGroup[]> {
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
+  const progressStore = useProgressStore();
   const mapIds = computed(() => resolveSelectedMapIds(mapId.value, metadataStore.mapsWithSvg));
   const pinnedTaskIds = computed(() => new Set(preferencesStore.getPinnedTaskIds));
   const isShown = (task: Task, playerId: string): boolean => {
@@ -102,6 +104,13 @@ export function useMapRequiredItems({
     const neededBy = objectiveVisibility.value.get(objective.id)?.neededBy ?? [];
     return isOnMap(objective) ? neededBy.filter((playerId) => isShown(task, playerId)) : [];
   };
+  /** Extra progress on one objective never counts toward another, so this stays per objective. */
+  const getRemaining = (playerId: string, objective: TaskObjective): number => {
+    const store = progressStore.teamStores[playerId];
+    const count = store ? getters.getObjectiveCount(store.$state)(objective.id) : 0;
+    const recorded = Number.isFinite(count) ? Math.max(0, count) : 0;
+    return Math.max(0, (objective.count ?? 1) - recorded);
+  };
   const getTaskRow = (group: RequirementGroup, task: Task, objective: TaskObjective) => {
     const existing = group.tasks.find((row) => row.taskId === task.id);
     if (existing) return existing;
@@ -118,11 +127,12 @@ export function useMapRequiredItems({
   const addObjective = (
     groups: Map<string, RequirementGroup>,
     task: Task,
-    objective: TaskObjective
+    objective: TaskObjective,
+    playerIds: string[],
+    remaining: number
   ) => {
-    const playerIds = getPlayers(task, objective);
-    const needs = getObjectiveNeeds(objective);
-    if (playerIds.length === 0 || needs.length === 0) return;
+    const needs = getObjectiveNeeds(objective, remaining);
+    if (needs.length === 0) return;
     const key = playerIds.join();
     const group = groups.get(key) ?? { playerIds, tasks: [] };
     groups.set(key, group);
@@ -131,10 +141,25 @@ export function useMapRequiredItems({
     const markedIds = isDrawn(visibility) ? [objective.id] : [];
     for (const need of needs) addNeed(row.items, need, markedIds, visibility?.spotChoices);
   };
+  /** Players with different quantities left get separate rows. */
+  const addObjectiveByRemaining = (
+    groups: Map<string, RequirementGroup>,
+    task: Task,
+    objective: TaskObjective
+  ) => {
+    const byRemaining = Map.groupBy(getPlayers(task, objective), (playerId) =>
+      getRemaining(playerId, objective)
+    );
+    for (const [remaining, playerIds] of byRemaining) {
+      addObjective(groups, task, objective, playerIds, remaining);
+    }
+  };
   return computed(() => {
     const groups = new Map<string, RequirementGroup>();
     for (const task of tasks.value) {
-      for (const objective of task.objectives ?? []) addObjective(groups, task, objective);
+      for (const objective of task.objectives ?? []) {
+        addObjectiveByRemaining(groups, task, objective);
+      }
     }
     for (const group of groups.values()) {
       group.tasks.sort((a, b) => Number(b.pinned) - Number(a.pinned));

@@ -43,6 +43,8 @@ describe('ObjectiveNeedsBadge', () => {
     expect(one.get('[role="img"]').attributes('aria-label')).toBe(
       'page.tasks.questcard.needed_by: Name mate'
     );
+    // The names are only in the tooltip, so the keyboard has to reach it.
+    expect(one.get('[role="img"]').attributes('tabindex')).toBe('0');
     expect(one.text()).toBe('');
     expect(one.get('i').attributes('data-icon')).toBe('i-mdi-account');
     const both = mountBadge('task', ['self', 'mate']);

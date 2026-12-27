@@ -2,8 +2,9 @@
   <AppTooltip :text="label">
     <span
       role="img"
+      tabindex="0"
       :aria-label="label"
-      class="text-surface-300 inline-flex shrink-0 items-center gap-0.5 align-middle text-xs tabular-nums"
+      class="text-surface-300 focus-visible:ring-primary-400 inline-flex shrink-0 items-center gap-0.5 rounded-sm align-middle text-xs tabular-nums focus:outline-none focus-visible:ring-2"
       data-testid="objective-needs"
     >
       <UIcon :name="icon" aria-hidden="true" class="h-4 w-4" :style="{ color }" />

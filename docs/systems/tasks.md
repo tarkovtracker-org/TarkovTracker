@@ -817,13 +817,16 @@ in `app/composables/useTaskAccountScope.ts`.
 same selected-map tasks. Pin by task ID before self/team classification. Locked/All may show
 unowned locked objectives as self markers, never failed tasks. Pinned, self and team preferences
 control markers separately. The summary lists required equipment and keys by task, using `neededBy`
-from the same visibility records, and groups items needed by exactly the same players. Groups with
-the local player come first and pinned tasks lead each list. Task names link to the task card. Items
-with a marker on the map open it, moving to the next objective on each click. Pinned tasks follow the Pinned toggle, other rows follow Self or Team, so
-hidden teammates and Solo recommendations leave only the player's own items. Player names appear
-only when a teammate has items to bring. Several `items` on one bring objective are alternatives
-and show as one choice. Bring-mode includes canonical `objective.item` for bring objectives
-without `items`.
+from the same visibility records, and groups items needed by exactly the same players in the same
+quantity. Each player's recorded count in their current mode is subtracted from each objective's
+required quantity before summing, so extra progress on one objective never covers another. A full
+count drops the item but keeps the objective's keys and does not mark it complete. Groups with the
+local player come first and pinned tasks lead each list. Task names link to the task card. Items
+with a marker on the map open it, moving to the next objective on each click. Pinned tasks follow
+the Pinned toggle, other rows follow Self or Team, so hidden teammates and Solo recommendations
+leave only the player's own items. Player names appear only when a teammate has items to bring.
+Several `items` on one bring objective are alternatives and show as one choice. Bring-mode includes
+canonical `objective.item` for bring objectives without `items`.
 
 Apply local hidden task IDs after filters and categories. Hidden tasks leave visible marks and
 summaries and move into a collapsed list, without being dropped from the filtered task set.
