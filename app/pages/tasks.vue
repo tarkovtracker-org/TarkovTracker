@@ -361,7 +361,9 @@
   );
   const { getMapTimeLabel, mapTimeEntries } = useMapTime(getTaskMapView, tarkovTime);
   const mapClockEntries = computed<TaskMapClockEntry[]>(() =>
-    mapTimeEntries.value.map(({ icon, period, value }) => ({
+    mapTimeEntries.value.map(({ cultist, cultistScope, icon, period, value }) => ({
+      cultist,
+      cultistScope,
       icon,
       period,
       value,
@@ -488,9 +490,13 @@
     '[tabindex]:not([tabindex="-1"])',
   ].join(',');
   const getFullscreenFocusableElements = (container: HTMLElement): HTMLElement[] => {
+    // The raid clock is hidden on narrow screens, and a hidden element cannot take focus.
     return Array.from(
       container.querySelectorAll<HTMLElement>(FULLSCREEN_FOCUSABLE_SELECTOR)
-    ).filter((element) => element.getAttribute('aria-hidden') !== 'true');
+    ).filter(
+      (element) =>
+        element.getAttribute('aria-hidden') !== 'true' && (element.checkVisibility?.() ?? true)
+    );
   };
   let fullscreenOpenerElement: HTMLElement | null = null;
   let fullscreenMapId: string | null = null;

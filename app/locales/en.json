@@ -1905,6 +1905,9 @@
         "map_complete_tasks_toggle_hide": "Hide map-complete",
         "map_hidden_hint": "Map hidden — click to show",
         "raid_time_tooltip": "Current in-game raid time",
+        "cultist_hours": "Cultist hours: 22:00–07:00 raid time",
+        "cultist_hours_hint": "Cultists can spawn on this map during these hours, but it isn't guaranteed.",
+        "cultist_hours_hint_ground_zero": "Cultists can spawn during these hours only on Level 21+ Ground Zero, and it isn't guaranteed.",
         "raid_plan": {
           "title": "Quests on map",
           "summary_all": "Showing all {total}",

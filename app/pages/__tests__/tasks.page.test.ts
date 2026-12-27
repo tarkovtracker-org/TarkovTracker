@@ -1358,6 +1358,15 @@ describe('tasks page', () => {
       '[data-testid="map-fullscreen-overlay"] [data-testid="map-fullscreen-toggle"]'
     );
     expect(overlayMapToggle.exists()).toBe(true);
+    const raidClock = wrapper.get('[data-testid="map-fullscreen-raid-clock"] button');
+    raidClock.element.focus();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }));
+    expect(document.activeElement).toBe(overlayMapToggle.element);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    expect(document.activeElement).toBe(raidClock.element);
+    // Narrow screens hide the clock, so the loop starts at the exit button instead.
+    raidClock.element.checkVisibility = () => false;
+    exitButton.element.focus();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }));
     expect(document.activeElement).toBe(overlayMapToggle.element);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
