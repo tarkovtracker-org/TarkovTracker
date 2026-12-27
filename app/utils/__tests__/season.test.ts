@@ -38,13 +38,26 @@ const databaseValue = (name: string): string | undefined => {
   return migrations.flatMap((sql) => [...sql.matchAll(definition)]).at(-1)?.[1];
 };
 describe('active season metadata', () => {
-  it('tracks Season 2 from the 1.4.0.0 update with no announced end', () => {
+  it('tracks Season 2 from the 1.4.0.0 update to the end of its in-game countdown', () => {
     expect(ACTIVE_SEASON).toEqual({
       number: 2,
       startsAt: '2026-12-26T07:00:00.000Z',
-      endsAt: null,
+      endsAt: '2027-06-30T09:00:00.000Z',
     });
     expect(TRACKING_GAME_MODES).toContain('seasonal');
+  });
+  it('accepts Seasonal imports until the exact scheduled end, without affecting other modes', () => {
+    const end = Date.parse(ACTIVE_SEASON.endsAt!);
+    const logEvent = (occurredAt: number) =>
+      ({ occurredAt, timestamp: null }) as Parameters<typeof isCurrentSeasonLogEvent>[0];
+    expect(isActiveSeasonTime(end - 1)).toBe(true);
+    expect(isActiveSeasonTime(end)).toBe(false);
+    expect(isCurrentSeasonLogEvent(logEvent(end - 1))).toBe(true);
+    expect(isCurrentSeasonLogEvent(logEvent(end))).toBe(false);
+    expect(isImportableForMode('seasonal', end - 1)).toBe(true);
+    expect(isImportableForMode('seasonal', end)).toBe(false);
+    expect(isImportableForMode('pvp', end)).toBe(true);
+    expect(isImportableForMode('pve', end)).toBe(true);
   });
   it('matches the database season metadata and its open write gate', () => {
     const { number, startsAt, endsAt } = ACTIVE_SEASON;
