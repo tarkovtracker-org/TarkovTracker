@@ -825,8 +825,8 @@ local player come first and pinned tasks lead each list. Task names link to the 
 with a marker on the map open it, moving to the next objective on each click. Pinned tasks follow
 the Pinned toggle, other rows follow Self or Team, so hidden teammates and Solo recommendations
 leave only the player's own items. Player names appear only when a teammate has items to bring.
-Several `items` on one bring objective are alternatives and show as one choice. Bring-mode includes
-canonical `objective.item` for bring objectives without `items`.
+[Objective equipment](../../app/features/tasks/task-objective-equipment.ts)
+owns which items count as bring items and which are alternatives.
 
 Apply local hidden task IDs after filters and categories. Hidden tasks leave visible marks and
 summaries and move into a collapsed list, without being dropped from the filtered task set.

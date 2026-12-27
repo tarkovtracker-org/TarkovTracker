@@ -38,9 +38,12 @@ export interface RequirementGroup {
   tasks: TaskRequirement[];
 }
 type Need = Pick<RequiredItem, 'kind' | 'options' | 'count'>;
-const getObjectiveNeeds = (objective: TaskObjective, remaining: number): Need[] => {
+const getItemChoices = (objective: TaskObjective): TarkovItem[][] => {
   const { equipment, choice } = getObjectiveBringRequirement(objective);
-  const items = remaining > 0 ? [...equipment.map((item) => [item]), choice] : [];
+  return [...equipment.map((item) => [item]), choice].filter((options) => options.length > 0);
+};
+const getObjectiveNeeds = (objective: TaskObjective, remaining: number): Need[] => {
+  const items = remaining > 0 ? getItemChoices(objective) : [];
   const keys = (objective.requiredKeys ?? []).map(distinctObjectiveItems);
   return [
     ...items.map((options): Need => ({ kind: 'item', options, count: remaining })),
@@ -141,14 +144,15 @@ export function useMapRequiredItems({
     const markedIds = isDrawn(visibility) ? [objective.id] : [];
     for (const need of needs) addNeed(row.items, need, markedIds, visibility?.spotChoices);
   };
-  /** Players with different quantities left get separate rows. */
+  /** Players with different item quantities left get separate rows; keys alone never split them. */
   const addObjectiveByRemaining = (
     groups: Map<string, RequirementGroup>,
     task: Task,
     objective: TaskObjective
   ) => {
+    const usesItems = getItemChoices(objective).length > 0;
     const byRemaining = Map.groupBy(getPlayers(task, objective), (playerId) =>
-      getRemaining(playerId, objective)
+      usesItems ? getRemaining(playerId, objective) : 0
     );
     for (const [remaining, playerIds] of byRemaining) {
       addObjective(groups, task, objective, playerIds, remaining);

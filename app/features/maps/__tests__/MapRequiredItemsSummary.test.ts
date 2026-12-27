@@ -254,6 +254,15 @@ describe('MapRequiredItemsSummary', () => {
     await nextTick();
     expect(readChips(wrapper)).toEqual({ mate: ['cam x2'] });
   });
+  it('shares one key row when players have different counts on an objective without items', () => {
+    mateProgress.taskObjectives = { kills: { count: 1 } };
+    const task = makeTask(
+      'hunt',
+      plant('kills', [], { type: 'shoot', count: 2, requiredKeys: [[item('key')]] })
+    );
+    const wrapper = mountSummary([task], { kills: ['self', 'mate'] });
+    expect(readRows(wrapper)).toEqual({ 'self,mate': ['hunt key:key'] });
+  });
   it('keeps the keys of an unfinished objective when its item count is full', () => {
     useTarkovStore().setObjectiveCount('mark', 1);
     const task = makeTask(
