@@ -38,11 +38,11 @@ const databaseValue = (name: string): string | undefined => {
   return migrations.flatMap((sql) => [...sql.matchAll(definition)]).at(-1)?.[1];
 };
 describe('active season metadata', () => {
-  it('tracks Season 2 from the 1.4.0.0 update with no announced end', () => {
+  it('tracks Season 2 from the 1.4.0.0 update to the end of its in-game countdown', () => {
     expect(ACTIVE_SEASON).toEqual({
       number: 2,
       startsAt: '2026-12-26T07:00:00.000Z',
-      endsAt: null,
+      endsAt: '2027-06-30T09:00:00.000Z',
     });
     expect(TRACKING_GAME_MODES).toContain('seasonal');
   });
