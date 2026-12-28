@@ -130,7 +130,12 @@ for (const viewport of [
       await page.goto(`${origin}/settings#preferences`);
       await expect(page.locator('#preferences')).toBeVisible();
       await page.getByRole('button', { name: 'Toggle Menu Drawer', exact: true }).press('Enter');
+      const switcher = page.getByRole('button', { name: /Change game mode or faction$/ });
       const modes = page.getByRole('group', { name: 'Select game mode' });
+      // The trusted suite on main also runs against previews with the new profile menu.
+      await expect(modes.or(switcher)).toBeVisible();
+      const hasMenu = await switcher.isVisible();
+      if (hasMenu) await switcher.press('Enter');
       await expect(modes.getByRole('button', { name: 'PvP', exact: true })).toBeVisible();
       await expect(modes.getByRole('button', { name: 'PvE', exact: true })).toBeVisible();
       // Loading disables every mode, so wait for PvP before reading whether Seasonal is available.
@@ -139,7 +144,13 @@ for (const viewport of [
       const seasonalOffered = await modes
         .getByRole('button', { name: 'Seasonal', exact: true, disabled: false })
         .isVisible();
-      await page.getByRole('button', { name: 'Close menu', exact: true }).press('Escape');
+      if (hasMenu) {
+        await page.keyboard.press('Escape');
+        await expect(modes).toBeHidden();
+      }
+      const closeDrawer = page.getByRole('button', { name: 'Close menu', exact: true });
+      await closeDrawer.press('Escape');
+      await expect(closeDrawer).toBeHidden();
       await expect(modes).toBeHidden();
       await page.evaluate(() => {
         document
