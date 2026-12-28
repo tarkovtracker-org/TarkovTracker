@@ -2,8 +2,7 @@
   <svg
     aria-hidden="true"
     viewBox="0 0 68 48"
-    class="pointer-events-none absolute drop-shadow-md print:hidden"
-    :class="compact ? '-top-2.5 -right-2.5 w-7 rotate-12' : '-top-2 left-[34%] w-16 -rotate-12'"
+    class="pointer-events-none absolute -top-2 -right-2 w-7 rotate-12 drop-shadow-md print:hidden"
   >
     <path class="fill-red-600" d="M5 35C10 19 20 2 35 3Q52 1 60 26L54 30L43 19L45 37Z" />
     <path class="fill-red-800" d="M24 35Q38 29 41 12Q48 16 56 28L43 20L45 36Z" />
@@ -17,6 +16,3 @@
     <circle cx="58" cy="27" r="6.5" class="fill-white" />
   </svg>
 </template>
-<script setup lang="ts">
-  defineProps<{ compact: boolean }>();
-</script>

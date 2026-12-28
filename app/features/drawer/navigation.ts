@@ -38,5 +38,10 @@ export const isNavigationRouteActive = (
  */
 export const getDrawerIconClass = (isActive: boolean): string =>
   isActive
-    ? 'text-white transition-opacity light:text-surface-50'
-    : 'text-surface-300 opacity-75 transition-opacity group-hover:text-white group-hover:opacity-100 light:group-hover:text-surface-50';
+    ? 'transition-opacity'
+    : 'opacity-75 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100';
+/** Shared row states: a fill marks the current page, a fainter fill marks hover. */
+export const getDrawerRowClass = (isActive: boolean): string =>
+  isActive
+    ? 'bg-surface-800 text-highlighted'
+    : 'text-muted hover:bg-state-hover hover:text-highlighted';
