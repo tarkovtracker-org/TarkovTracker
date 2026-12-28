@@ -486,7 +486,8 @@ live building is limited to development and does not establish production
 precompute readiness.
 
 Production and preview namespaces are separate. A complete scheduled precompute
-mirrors the published production release into preview after production succeeds.
+mirrors the published production release into preview. The mirror also runs after a failed
+publish step, so a release that lacks only `market` still reaches preview.
 The trusted mirror checks all 52 immutable objects (less any omitted optional `market`
 scope) and three English imports,
 verifies the preview readbacks, and publishes the preview manifest last. The
