@@ -59,7 +59,7 @@
         v-model:category="category"
         v-model:order="order"
         v-model:only-selected="onlySelected"
-        :selected-count="archive ? archiveSelected.size || null : selected.size"
+        :selected-count="selectedCount"
       />
       <ModifierBudget
         v-if="!archive"
@@ -209,6 +209,9 @@
       )
   );
   const shownPicks = computed(() => (archive.value ? archiveSelected.value : selected.value));
+  const selectedCount = computed(() =>
+    archive.value ? archiveSelected.value.size || null : selected.value.size
+  );
   // Without Season 1 picks the archive hides this filter, so a shared link must not empty it.
   const selectedOnly = computed(
     () => onlySelected.value && (!archive.value || archiveSelected.value.size > 0)
