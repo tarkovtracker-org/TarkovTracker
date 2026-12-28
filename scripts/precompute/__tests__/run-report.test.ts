@@ -49,6 +49,7 @@ describe('precompute diagnostic artifact', () => {
   });
   afterEach(() => {
     process.argv = argv;
+    process.exitCode = undefined;
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
@@ -78,6 +79,13 @@ describe('precompute diagnostic artifact', () => {
     expect(publishImports).toHaveBeenCalledExactlyOnceWith(...release);
     expect(publishCatalog).toHaveBeenCalledExactlyOnceWith(...release);
     expect(process.exit).not.toHaveBeenCalled();
+  });
+  it('publishes no core release when an import snapshot fails', async () => {
+    fetchMock.mockImplementation(published);
+    publishImports.mockResolvedValue({ successes: [], failures: [{ key: 'import', error: 'x' }] });
+    await runPrecompute();
+    expect(publishCatalog).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
   });
   it('keeps a successful publication successful if the artifact write fails', async () => {
     fetchMock.mockImplementation(published);

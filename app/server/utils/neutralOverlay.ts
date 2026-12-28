@@ -1,6 +1,7 @@
 import { isPlainObject } from '@/server/utils/deepMerge';
 import { createLogger } from '@/server/utils/logger';
 import { overlayAuthHeaders } from '@/server/utils/overlayAuth';
+import { retryOverlay, TransientOverlayError } from '@/server/utils/overlayRetry';
 import { validateOverlayData, unknownOverlaySections } from '@/server/utils/overlayValidation';
 import { TARKOVTRACKER_USER_AGENT } from '@/server/utils/userAgent';
 import { overlayOverrideKey } from '@/utils/gameDataStrings';
@@ -17,11 +18,6 @@ const DEFAULT_URL =
   'https://raw.githubusercontent.com/tarkovtracker-org/tarkov-data-overlay/main/dist/overlay-neutral.json';
 const TTL = 60 * 60 * 1000;
 const logger = createLogger('NeutralOverlay');
-// One wait per retry, so five attempts spread over 30 seconds of backoff. Callers are the
-// scheduled precompute run, whose next attempt is 12 hours away, and local development.
-const RETRY_DELAYS_MS = [2000, 4000, 8000, 16000];
-/** An outage that can clear by itself. Rejected content is never retried. */
-class TransientOverlayError extends Error {}
 let cached: { snapshot: NeutralOverlaySnapshot; fetchedAt: number } | undefined;
 let pending: Promise<NeutralOverlaySnapshot> | undefined;
 const validIdentity = (value: unknown): value is Identity =>
@@ -151,27 +147,10 @@ async function downloadNeutralOverlay(): Promise<NeutralOverlaySnapshot> {
   }
   throw new Error('Neutral overlay redirect limit exceeded');
 }
-async function waitBeforeRetry(error: unknown, attempt: number): Promise<void> {
-  const delayMs = RETRY_DELAYS_MS[attempt];
-  if (!(error instanceof TransientOverlayError) || delayMs === undefined) throw error;
-  logger.warn(
-    `${error.message}; attempt ${attempt + 1} of ${RETRY_DELAYS_MS.length + 1}, retrying in ${delayMs}ms`
-  );
-  await new Promise((resolve) => setTimeout(resolve, delayMs));
-}
-async function loadNeutralOverlay(): Promise<NeutralOverlaySnapshot> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await downloadNeutralOverlay();
-    } catch (error) {
-      await waitBeforeRetry(error, attempt);
-    }
-  }
-}
 export async function fetchNeutralOverlay(bypassCache = false): Promise<NeutralOverlaySnapshot> {
   if (!bypassCache && cached && Date.now() - cached.fetchedAt < TTL) return cached.snapshot;
   if (pending) return pending;
-  pending = loadNeutralOverlay().then((snapshot) => {
+  pending = retryOverlay(downloadNeutralOverlay, logger).then((snapshot) => {
     cached = { snapshot, fetchedAt: Date.now() };
     return snapshot;
   });
