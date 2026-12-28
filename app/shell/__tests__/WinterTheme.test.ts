@@ -40,12 +40,19 @@ describe('winter decorations', () => {
     const toggle = drawer.get('button[role="switch"]');
     expect(toggle.text()).toContain('settings.appearance.winter');
     expect(toggle.text()).toContain('common.on');
-    expect(drawer.findComponent(WinterForest).exists()).toBe(true);
+    // The forest sits behind the logo row; in the drawer's flow it would add height and scroll.
+    const forest = drawer.getComponent(WinterForest);
+    expect(
+      forest.element.nextElementSibling?.contains(drawer.getComponent(WinterHat).element)
+    ).toBe(true);
+    expect(forest.classes()).toEqual(expect.arrayContaining(['absolute', 'top-0', '-z-10']));
+    expect(drawer.get('a > span:last-child').classes()).toContain('text-white');
     await toggle.trigger('click');
     expect(app.winterEnabled).toBe(false);
     expect(toggle.text()).toContain('common.off');
     expect(drawer.findComponent(WinterForest).exists()).toBe(false);
     expect(drawer.findComponent(WinterHat).exists()).toBe(false);
+    expect(drawer.get('a > span:last-child').classes()).toContain('text-highlighted');
     app.toggleDrawerRail();
     await nextTick();
     expect(toggle.attributes('aria-label')).toBe('settings.appearance.winter');

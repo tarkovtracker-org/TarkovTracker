@@ -22,6 +22,7 @@
     <div
       class="relative z-10 flex h-full scrollbar-thin flex-col overflow-x-hidden overflow-y-auto"
     >
+      <WinterForest v-if="showForest" />
       <NuxtLink
         to="/"
         :aria-label="t('common.dashboard')"
@@ -40,17 +41,18 @@
           />
           <WinterHat v-if="appStore.winterEnabled" />
         </span>
-        <span v-if="!isCollapsed" class="text-highlighted truncate text-base font-semibold">
+        <span
+          v-if="!isCollapsed"
+          class="truncate text-base font-semibold"
+          :class="showForest ? 'text-white' : 'text-highlighted'"
+        >
           {{ t('navigation_drawer.brand_name') }}
         </span>
       </NuxtLink>
       <DrawerProfile :is-collapsed="isCollapsed" class="mb-3 shrink-0" />
       <DrawerLinks :is-collapsed="isCollapsed" class="shrink-0" />
-      <div class="mt-auto shrink-0">
-        <div class="flex justify-center px-3 pb-2">
-          <WinterToggle v-model="appStore.winterEnabled" :compact="isCollapsed" />
-        </div>
-        <WinterForest v-if="appStore.winterEnabled && !isCollapsed" />
+      <div class="mt-auto flex shrink-0 justify-center px-3 pb-2">
+        <WinterToggle v-model="appStore.winterEnabled" :compact="isCollapsed" />
       </div>
     </div>
   </nav>
@@ -81,6 +83,8 @@
     }
     return appStore.drawerRail;
   });
+  /** The night sky stays dark in the light theme, so the name on top of it turns white. */
+  const showForest = computed(() => appStore.winterEnabled && !isCollapsed.value);
   const sidebarWidth = computed(() =>
     isCollapsed.value ? SHELL_DRAWER_COLLAPSED_WIDTH : SHELL_DRAWER_EXPANDED_WIDTH
   );

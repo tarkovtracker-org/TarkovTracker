@@ -1,8 +1,8 @@
 <template>
   <svg
     aria-hidden="true"
-    viewBox="0 36 224 110"
-    class="pointer-events-none block w-full mask-t-from-50% print:hidden"
+    viewBox="0 40 224 84"
+    class="pointer-events-none absolute inset-x-0 top-0 -z-10 w-full mask-b-from-45% print:hidden"
   >
     <defs>
       <linearGradient id="winter-sky" x2="0" y2="1">
@@ -46,16 +46,14 @@
     </defs>
     <rect width="224" height="146" fill="url(#winter-sky)" />
     <path class="fill-teal-200/15" d="M0 15Q65 87 121 39T224 14V0Q169-6 101 35T0 0Z" />
-    <path class="fill-sky-100" d="M188 10a10 10 0 1 0 12 14A12 12 0 0 1 188 10" />
     <path
       class="stroke-white/80"
       stroke-linecap="round"
       stroke-width="2"
-      d="M9 9h0m9 17h0m13-10h0m15 21h0m14-27h0m14 15h0m-13 29h0m90-42h0m16 20h0m-12 18h0m61-39h0m-6 23h0m-30 23h0m32 2h0M6 49h0m76-44h0"
+      d="M6 49h0m55 5h0m21-10h0m73 6h0m25 7h0m32 2h0"
     />
     <path class="fill-sky-900" d="M0 101L34 82L60 96L100 75L190 102L224 70V146H0Z" />
-    <use href="#winter-grove" />
-    <use href="#winter-grove" transform="translate(224 12) scale(-1 .92)" />
+    <use href="#winter-grove" transform="translate(236 34) scale(-.8 .8)" />
     <path class="fill-slate-950" d="M0 117Q53 124 102 140Q151 120 224 115V146H0Z" />
     <path
       class="fill-sky-100/70"

@@ -414,6 +414,7 @@ so the pre-paint boot script and the in-app `useTheme` composable read the same 
 
 Winter decorations are enabled by default, independently of the color scheme. The snowflake
 row at the bottom of the navigation drawer and Settings > Preferences both update `useAppStore.winterEnabled`.
+The forest is a backdrop behind the expanded drawer's logo row, so it never adds to the drawer's height.
 The device remembers the choice in `tt_winter` across reloads and sign-ins. Reduced motion keeps
 the static lights and logo artwork while hiding the snowfall. The task map view does the same,
 because snow repaints the viewport every frame. Flakes fade out inside the `winter-snow` keyframes;
