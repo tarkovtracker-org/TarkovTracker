@@ -13,6 +13,7 @@
 </template>
 <script setup lang="ts">
   import { useScrollRoot } from '@/composables/useScrollRoot';
+  import { preferredScrollBehavior } from '@/utils/motion';
   const { t } = useI18n({ useScope: 'global' });
   const { getScrollContainer, usesWindowScroll } = useScrollRoot();
   const visible = ref(false);
@@ -32,10 +33,10 @@
   };
   const scrollToTop = () => {
     if (usesWindowScroll.value || !scrollContainer) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: preferredScrollBehavior() });
       return;
     }
-    scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollContainer.scrollTo({ top: 0, behavior: preferredScrollBehavior() });
   };
   onMounted(() => {
     scrollContainer = getScrollContainer();

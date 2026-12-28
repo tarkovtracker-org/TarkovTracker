@@ -4,6 +4,7 @@ import { useRouteSearchQuery } from '@/composables/useRouteSearchQuery';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
+import { preferredScrollBehavior } from '@/utils/motion';
 import { getQueryString } from '@/utils/routeHelpers';
 import {
   classifyTaskLinkTraits,
@@ -150,7 +151,7 @@ export function useTaskDeepLink({
     });
     const element = await waitForObjectiveElement(objectiveId, 30);
     if (!element) return;
-    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    element.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
     element.classList.add('objective-highlight');
     objectiveHighlightTimeout.value = setTimeout(() => {
       element.classList.remove('objective-highlight');
@@ -191,7 +192,7 @@ export function useTaskDeepLink({
     pinnedTaskId.value = taskId;
     const focusedTaskElement = await waitForTaskElement(taskId);
     if (!focusedTaskElement || !isCurrent()) return false;
-    focusedTaskElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    focusedTaskElement.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
     highlightTask(focusedTaskElement);
     return true;
   };

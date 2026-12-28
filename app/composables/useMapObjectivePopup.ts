@@ -3,6 +3,7 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { logger } from '@/utils/logger';
 import { findObjectiveMapInfo, getObjectiveMapIds } from '@/utils/maps/mapLocations';
+import { preferredScrollBehavior } from '@/utils/motion';
 export type LeafletMapRef = {
   activateObjectivePopup: (id: string, options?: { zoom?: boolean }) => boolean;
   /** Changes with every marker draw on the finished map; 0 while the map is still loading. */
@@ -94,14 +95,14 @@ export function useMapObjectivePopup({
     const container = mapContainerRef.value;
     const map = container?.querySelector('.leaflet-container');
     if (map) {
-      map.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      map.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'nearest' });
       return;
     }
     if (container) {
-      container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      container.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });
       return;
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: preferredScrollBehavior() });
   };
   const isOnShownMap = (mapIds: string[]): boolean => {
     const shownIds = resolveSelectedMapIds(
