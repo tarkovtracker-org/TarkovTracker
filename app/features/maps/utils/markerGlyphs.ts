@@ -79,37 +79,44 @@ const PIN_BODY_CLASS = `map-pin-body absolute top-0 left-0 size-7.5 border-2 ${M
 const PIN_GLYPH_CLASS = `absolute top-1.5 left-1.5 size-4.5 ${MAP_PIN_GLYPH_SKIN_CLASS}`;
 const PIN_SIDE_CLASS = 'map-pin-side absolute -top-1.5 left-5.5 flex items-center';
 const PIN_LABEL_CLASS =
-  'map-pin-label absolute left-0 hidden -translate-x-1/2 rounded-full border-(--pin-color) bg-surface-900 leading-none font-semibold whitespace-nowrap text-surface-100 shadow-md group-hover/pin:block group-[.is-open]/pin:block';
+  'map-pin-label absolute left-0 invisible -translate-x-1/2 rounded-full border-(--pin-color) bg-surface-900 leading-none font-semibold whitespace-nowrap text-surface-100 shadow-md group-hover/pin:visible group-[.is-open]/pin:visible';
 const EXTRACT_KINDS = new Set<MapPinGlyphKind>(['pmc', 'scav', 'shared', 'coop', 'extract']);
 type ScreenPoint = { x: number; y: number };
-const overlapsTip = (dx: number, dy: number) => Math.abs(dx) <= 24 && Math.abs(dy) <= 18;
-/** Walk upwards from the tip so moving the 36px hit area never covers the next chip. */
-function clearPinHead(lift: number, tip: ScreenPoint, objectives: ScreenPoint[]): number {
-  const above = objectives
-    .filter((point) => Math.abs(point.x - tip.x) <= 24 && point.y < tip.y)
-    .map((point) => tip.y - point.y)
-    .sort((a, b) => a - b);
-  for (const distance of above) {
-    if (distance >= lift + 36 + 18) break;
-    lift = Math.max(lift, distance + 18);
-  }
-  return lift;
+// Reserve space for a 26px objective chip including hover growth and a small gap.
+const CHIP_CLEARANCE = 18;
+// The 30 × 36 hit area grows to 115% around its bottom center on hover.
+const HEAD = { halfWidth: 18, height: 42 };
+/** Hidden names keep their layout so a hover cannot reveal a label over another objective. */
+export function extractLabelSize(pin: HTMLElement) {
+  const label = pin.querySelector<HTMLElement>('.map-pin-label');
+  return { halfWidth: (label?.offsetWidth || 30) / 2, height: label?.offsetHeight || 17 };
 }
-/** Leave the shared game position free for a 26px objective chip, including its hover growth. */
+/** Walk out from the tip until the entire destination rectangle clears the next chip. */
+function clearObjectives(
+  tip: ScreenPoint,
+  objectives: ScreenPoint[],
+  box: typeof HEAD,
+  direction: -1 | 1,
+  gap: number
+): number {
+  const distances = objectives
+    .filter((point) => Math.abs(point.x - tip.x) < box.halfWidth + CHIP_CLEARANCE)
+    .map((point) => direction * (point.y - tip.y))
+    .sort((a, b) => a - b);
+  for (const distance of distances) {
+    if (distance >= gap + box.height + CHIP_CLEARANCE) break;
+    gap = Math.max(gap, distance + CHIP_CLEARANCE);
+  }
+  return gap;
+}
 export function spaceExtractPin(
   pin: HTMLElement,
   tip: ScreenPoint,
-  objectives: ScreenPoint[]
+  objectives: ScreenPoint[],
+  label = extractLabelSize(pin)
 ): number {
-  let lift = 0;
-  let drop = 6;
-  for (const point of objectives) {
-    const dy = point.y - tip.y;
-    if (!overlapsTip(point.x - tip.x, dy)) continue;
-    lift = Math.max(lift, 18 - dy);
-    drop = Math.max(drop, 18 + dy);
-  }
-  if (lift) lift = clearPinHead(lift, tip, objectives);
+  const lift = clearObjectives(tip, objectives, HEAD, -1, 0);
+  const drop = clearObjectives(tip, objectives, label, 1, 6);
   pin.style.setProperty('--extract-lift', `${lift}px`);
   pin.style.setProperty('--extract-drop', `${drop}px`);
   return lift;
@@ -119,7 +126,7 @@ function pinScale(kind: MapPinGlyphKind): string {
   return kind === 'lock' ? 'var(--map-lock-scale, 0.65)' : 'var(--map-pin-scale, 0.8)';
 }
 /** Shows the label while the map shows all names. */
-const ALL_NAMES_LABEL_CLASS = 'in-[.map-names-visible]:block';
+const ALL_NAMES_LABEL_CLASS = 'in-[.map-names-visible]:visible';
 /** Pins with repeated names, or too many to label at once: names only show on hover and tap. */
 const HOVER_ONLY_NAME_KINDS: ReadonlySet<MapPinGlyphKind> = new Set([
   'spawn',

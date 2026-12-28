@@ -339,6 +339,7 @@
     createMapPinElement,
     dimOffFloorPin,
     getExtractGlyphKind,
+    extractLabelSize,
     spaceExtractPin,
     MAP_MARKER_GLYPH_COLOR_KEYS,
     MAP_PIN_ICON_CLASS,
@@ -1903,9 +1904,11 @@
     popupAnchor: L.PointTuple;
   }> = [];
   function positionExtractPins(map: L.Map, objectives: L.Point[]): void {
-    for (const { pin, latLng, popupAnchor } of extractPins) {
+    // Read all label dimensions before changing any styles.
+    const sizes = extractPins.map(({ pin }) => extractLabelSize(pin));
+    for (const [index, { pin, latLng, popupAnchor }] of extractPins.entries()) {
       const tip = map.latLngToContainerPoint(latLng);
-      popupAnchor[1] = -spaceExtractPin(pin, tip, objectives);
+      popupAnchor[1] = -spaceExtractPin(pin, tip, objectives, sizes[index]);
     }
   }
   function createExtractMarkers(): void {
