@@ -18,11 +18,17 @@ JSON. The writer enforces size limits and reads stored bytes back before replaci
 completion timestamp, object keys, uncompressed lengths, and overlay headers.
 Up to four objects upload and read back at once (`upload-queue.ts`), because a
 readback can wait about a minute for KV caches to converge. The manifest is still
-written only after every object succeeds, and its entries keep the sequential scope
-order. After a build or upload failure, uploads already in flight finish, queued ones
-are skipped, and the build stops.
-Failed staging preserves the previous complete manifest. Seven-day retention
-bounds stored-object lifetime.
+written only after every queued object succeeds, and its entries keep the sequential
+scope order. A required build failure or any KV upload or readback failure, including
+one for the market, stops staging and preserves the previous manifest. In-flight
+uploads finish and queued ones are skipped. Seven-day retention bounds stored-object
+lifetime.
+
+A market scope that cannot be built before upload is optional. The producer omits
+that scope and publishes the other catalogs if staging succeeds. The run still
+fails, verification reports the missing scope and the preview mirror does not run.
+Requests for that market use a last-good cached copy when available and otherwise
+return 503.
 
 The same run refreshes three independent whole English import snapshots. Their
 scope, age, progress-critical task/objective structure, and overlay provenance
