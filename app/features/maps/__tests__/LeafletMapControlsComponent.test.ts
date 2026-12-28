@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import L from 'leaflet';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextTick, shallowRef } from 'vue';
+import { nextTick, ref, shallowRef } from 'vue';
 import maps from '@/data/maps.json';
 import { resetExtractRuleData } from '@/features/maps/composables/useExtractRuleData';
 import { storyMarks } from '@/features/maps/storyLayer';
@@ -1433,6 +1433,36 @@ describe('LeafletMap controls', () => {
     expect(mockMapInstance.setView).not.toHaveBeenCalled();
     expect(mockMapInstance.panTo).toHaveBeenCalledWith([3.5, 4.5], { animate: false });
     wrapper.unmount();
+  });
+  it('reports marker draws only once the map and its artwork are ready', async () => {
+    const isLoading = ref(true);
+    // The mocked composable wraps this in ref(), which returns the same ref.
+    mapState.isLoading = isLoading as unknown as boolean;
+    mapState.leaflet = L;
+    mapState.objectiveLayer = L.layerGroup();
+    mapState.extractLayer = L.layerGroup();
+    mapState.spawnLayer = L.layerGroup();
+    const map = { ...mapData, svg: maps.customs.svg as unknown as MapSvgConfig };
+    const wrapper = await mountMap({ map, marks: [] });
+    const draw = () => (wrapper.vm as unknown as { objectiveDraw: number }).objectiveDraw;
+    try {
+      expect(draw()).toBe(0);
+      isLoading.value = false;
+      await nextTick();
+      // The artwork has not arrived, so a redraw is still due and would close an open popup.
+      await wrapper.setProps({ marks: [] });
+      expect(draw()).toBe(0);
+      await vi.waitFor(() => expect(draw()).toBeGreaterThan(0), { timeout: 2000 });
+      const first = draw();
+      await wrapper.setProps({ marks: [] });
+      expect(draw()).toBeGreaterThan(first);
+      isLoading.value = true;
+      await wrapper.setProps({ marks: [] });
+      expect(draw()).toBe(0);
+    } finally {
+      mapState.isLoading = false;
+      wrapper.unmount();
+    }
   });
   it('keeps stacked hover popups stationary and pans and focuses when pinned', async () => {
     type FakeEvent = { containerPoint?: { x: number; y: number } };

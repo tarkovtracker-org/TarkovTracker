@@ -18,10 +18,8 @@ import type { TaskSecondaryView } from '@/types/taskFilter';
 export type UseTaskDeepLinkOptions = {
   filteredTasks: Ref<Task[]>;
   expandMapPanel?: () => void;
-  leafletMapRef: Ref<{
-    activateObjectivePopup: (id: string) => boolean;
-    closeActivePopup: () => void;
-  } | null>;
+  /** Opens the linked objective's popup once the shown map has drawn it. */
+  openObjectivePopup?: (objectiveId: string) => void;
 };
 type TaskLink = { taskId: string; objectiveId: string | undefined; task: Task };
 export interface UseTaskDeepLinkReturn {
@@ -37,7 +35,7 @@ export interface UseTaskDeepLinkReturn {
 export function useTaskDeepLink({
   filteredTasks,
   expandMapPanel,
-  leafletMapRef,
+  openObjectivePopup,
 }: UseTaskDeepLinkOptions): UseTaskDeepLinkReturn {
   const route = useRoute();
   const router = useRouter();
@@ -207,7 +205,7 @@ export function useTaskDeepLink({
     if (!objectiveId) return true;
     await highlightObjective(objectiveId);
     if (!isCurrent()) return false;
-    leafletMapRef.value?.activateObjectivePopup(objectiveId);
+    if (resolveTaskRouteView(route.path) === 'maps') openObjectivePopup?.(objectiveId);
     return true;
   };
   const prepareMapFocus = (taskId: string, focusOnMap: boolean) => {

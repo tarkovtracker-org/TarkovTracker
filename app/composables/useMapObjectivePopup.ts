@@ -5,6 +5,8 @@ import { logger } from '@/utils/logger';
 import { findObjectiveMapInfo, getObjectiveMapIds } from '@/utils/maps/mapLocations';
 export type LeafletMapRef = {
   activateObjectivePopup: (id: string, options?: { zoom?: boolean }) => boolean;
+  /** Changes with every marker draw on the finished map; 0 while the map is still loading. */
+  readonly objectiveDraw: number;
   closeActivePopup: () => void;
 };
 export type UseMapObjectivePopupOptions = {
@@ -13,24 +15,33 @@ export type UseMapObjectivePopupOptions = {
 };
 export interface UseMapObjectivePopupReturn {
   jumpToMapObjective: (objectiveId: string) => Promise<void>;
+  /** Open an objective's popup on the shown map without moving the page or the view. */
+  openObjectivePopup: (objectiveId: string) => void;
   scrollToMap: () => void;
   cleanup: () => void;
 }
 const SCROLL_TO_MAP_POPUP_DELAY = 150;
-const MAP_POPUP_POST_RERENDER_DELAY = 100;
 const NEAR_TOP_SCROLL_THRESHOLD = 100;
-const POPUP_ACTIVATE_RETRY_DELAY = 150;
-const POPUP_ACTIVATE_MAX_ATTEMPTS = 6;
+/** Covers loading the map code and artwork on a slow connection. */
+const PENDING_POPUP_TIMEOUT = 10_000;
+/** The one popup waiting for its map to draw the objective. */
+type PendingPopup = {
+  objectiveId: string;
+  /** Map the popup belongs to; choosing another one drops it. */
+  mapView: string;
+  zoom: boolean;
+  /** Set while the page still switches maps or scrolls. */
+  held: boolean;
+};
 export function useMapObjectivePopup({
   leafletMapRef,
   mapContainerRef,
 }: UseMapObjectivePopupOptions): UseMapObjectivePopupReturn {
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
-  const isMounted = ref(true);
-  let mapJumpRequestId = 0;
-  // A jump waits for scrolling or for one retry at a time.
-  let popupTimer: ReturnType<typeof setTimeout> | null = null;
+  let pending: PendingPopup | null = null;
+  let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+  let expiryTimer: ReturnType<typeof setTimeout> | undefined;
   const findObjectiveMapIds = (objectiveId: string): string[] | null => {
     const objective = metadataStore.objectives.find((o) => o.id === objectiveId);
     if (!objective?.taskId) return [];
@@ -44,23 +55,40 @@ export function useMapObjectivePopup({
     });
     return listed ? null : [];
   };
-  const activateObjectivePopupWithRetry = (objectiveId: string) => {
-    let attempts = 1;
-    const tryActivate = () => {
-      popupTimer = null;
-      const success = leafletMapRef.value?.activateObjectivePopup(objectiveId, { zoom: true });
-      if (success) return;
-      if (attempts >= POPUP_ACTIVATE_MAX_ATTEMPTS) {
-        logger.warn(
-          `[Tasks] Failed to activate popup for objective ${objectiveId} after ${attempts} attempts`
-        );
-        return;
-      }
-      attempts += 1;
-      popupTimer = setTimeout(tryActivate, POPUP_ACTIVATE_RETRY_DELAY);
-    };
-    tryActivate();
+  const clearPending = () => {
+    clearTimeout(scrollTimer);
+    clearTimeout(expiryTimer);
+    pending = null;
   };
+  const setPending = (popup: PendingPopup): PendingPopup => {
+    clearPending();
+    pending = popup;
+    expiryTimer = setTimeout(() => {
+      logger.warn(
+        `[Tasks] Failed to activate popup for objective ${popup.objectiveId}: the map did not draw it in time`
+      );
+      clearPending();
+    }, PENDING_POPUP_TIMEOUT);
+    return popup;
+  };
+  /** Open the pending popup if the map has drawn its marker; otherwise wait for the next draw. */
+  const openPending = () => {
+    const map = leafletMapRef.value;
+    if (!pending || pending.held || !map?.objectiveDraw) return;
+    const { objectiveId, zoom } = pending;
+    if (map.activateObjectivePopup(objectiveId, { zoom })) clearPending();
+  };
+  watch(() => leafletMapRef.value?.objectiveDraw, openPending, { flush: 'post' });
+  watch(leafletMapRef, (map, previousMap) => {
+    if (previousMap && !map) clearPending();
+  });
+  watch(
+    () => preferencesStore.getTaskMapView,
+    (mapView) => {
+      if (mapView !== pending?.mapView) clearPending();
+    },
+    { flush: 'sync' }
+  );
   /** Bring the whole map into view, moving the page only as far as that needs. */
   const scrollToMap = () => {
     const container = mapContainerRef.value;
@@ -75,63 +103,60 @@ export function useMapObjectivePopup({
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const isCurrentJump = (requestId: number): boolean =>
-    isMounted.value && requestId === mapJumpRequestId;
-  const cancelPendingPopup = () => {
-    if (popupTimer !== null) clearTimeout(popupTimer);
-    popupTimer = null;
-  };
-  /** The objective's first map, unless the map on screen already shows the objective. */
-  const findMapToShow = (mapIds: string[]): string | null => {
+  const isOnShownMap = (mapIds: string[]): boolean => {
     const shownIds = resolveSelectedMapIds(
       preferencesStore.getTaskMapView,
       metadataStore.mapsWithSvg
     );
-    return mapIds.some((mapId) => shownIds.includes(mapId)) ? null : (mapIds[0] ?? null);
+    return mapIds.some((mapId) => shownIds.includes(mapId));
   };
-  /** Show the map and give it time to render, unless a newer jump or unmount takes over. */
-  const showTaskMap = async (mapId: string, requestId: number): Promise<void> => {
-    preferencesStore.setTaskMapView(mapId);
-    await nextTick();
-    if (!isCurrentJump(requestId)) return;
-    await new Promise((resolve) => {
-      setTimeout(resolve, MAP_POPUP_POST_RERENDER_DELAY);
-    });
+  /** The map picker lists merged variants, such as Night Factory, only under their shared map. */
+  const findPickerMapId = (mapId: string): string =>
+    metadataStore.mapsWithSvg.find(
+      ({ id, mergedIds }) => id === mapId || mergedIds?.includes(mapId)
+    )?.id ?? mapId;
+  /** The map to show for the jump: the current one unless it lacks the objective. */
+  const findJumpMapView = (mapIds: string[]): string => {
+    const [firstMapId] = mapIds;
+    if (!firstMapId || isOnShownMap(mapIds)) return preferencesStore.getTaskMapView;
+    return findPickerMapId(firstMapId);
   };
-  /** Bring the map into view and open the popup, after a pause when the page is scrolled down. */
-  const openObjectivePopup = (objectiveId: string, requestId: number) => {
+  /** Bring the map into view and release the popup, after a pause when the page is scrolled down. */
+  const releaseJump = (jump: PendingPopup) => {
+    const release = () => {
+      jump.held = false;
+      openPending();
+    };
     scrollToMap();
-    if (window.scrollY < NEAR_TOP_SCROLL_THRESHOLD) {
-      activateObjectivePopupWithRetry(objectiveId);
-      return;
-    }
-    popupTimer = setTimeout(() => {
-      popupTimer = null;
-      if (isCurrentJump(requestId)) activateObjectivePopupWithRetry(objectiveId);
-    }, SCROLL_TO_MAP_POPUP_DELAY);
+    if (window.scrollY < NEAR_TOP_SCROLL_THRESHOLD) release();
+    else scrollTimer = setTimeout(release, SCROLL_TO_MAP_POPUP_DELAY);
   };
   const jumpToMapObjective = async (objectiveId: string) => {
-    const requestId = (mapJumpRequestId += 1);
-    cancelPendingPopup();
+    clearPending();
     const mapIds = findObjectiveMapIds(objectiveId);
     if (!mapIds) return;
-    const mapId = findMapToShow(mapIds);
-    if (mapId) {
-      await showTaskMap(mapId, requestId);
-      if (!isCurrentJump(requestId)) return;
+    const mapView = findJumpMapView(mapIds);
+    const jump = setPending({ objectiveId, mapView, zoom: true, held: true });
+    if (mapView !== preferencesStore.getTaskMapView) {
+      preferencesStore.setTaskMapView(mapView);
+      await nextTick();
+      // A newer jump, another map or unmount took over.
+      if (pending !== jump) return;
     }
-    openObjectivePopup(objectiveId, requestId);
+    releaseJump(jump);
   };
-  const cleanup = () => {
-    isMounted.value = false;
-    cancelPendingPopup();
+  const openObjectivePopup = (objectiveId: string) => {
+    clearPending();
+    if (!isOnShownMap(findObjectiveMapIds(objectiveId) ?? [])) return;
+    const mapView = preferencesStore.getTaskMapView;
+    setPending({ objectiveId, mapView, zoom: false, held: false });
+    openPending();
   };
-  onUnmounted(() => {
-    cleanup();
-  });
+  onUnmounted(clearPending);
   return {
     jumpToMapObjective,
+    openObjectivePopup,
     scrollToMap,
-    cleanup,
+    cleanup: clearPending,
   };
 }

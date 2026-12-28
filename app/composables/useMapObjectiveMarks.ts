@@ -8,6 +8,12 @@ import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import {
+  hasZoneArea,
+  isDrawablePlace,
+  isDrawableZone,
+  isGpsPoint,
+} from '@/utils/maps/mapLocations';
+import {
   assignTaskColors,
   getObjectiveTypeColors,
   MAP_OBJECTIVE_PALETTES,
@@ -156,12 +162,12 @@ const getZoneLocation = (
   zone: ObjectiveZone,
   selectedMapId: string
 ): { zone?: MapObjectiveZone; possibleLocation?: MapObjectiveLocation } | null => {
-  const outline = getObjectiveOutline(zone);
-  if (outline.length >= 3) {
+  if (!isDrawableZone(zone)) return null;
+  if (hasZoneArea(zone)) {
     return {
       zone: {
         map: { id: selectedMapId },
-        outline,
+        outline: getObjectiveOutline(zone),
         position: zone.position,
         top: zone.top,
         bottom: zone.bottom,
@@ -199,9 +205,8 @@ const getPossibleLocation = (
   location: ObjectivePossibleLocation,
   selectedMapId: string
 ): MapObjectiveLocation | null => {
-  const positions = getObjectivePositions(location);
-  if (positions.length === 0) return null;
-  return { map: { id: selectedMapId }, positions };
+  if (!isDrawablePlace(location)) return null;
+  return { map: { id: selectedMapId }, positions: getObjectivePositions(location) };
 };
 const getObjectivePositions = (
   location: ObjectivePossibleLocation
@@ -235,9 +240,7 @@ const getGpsLocation = (
   objectiveGps: ObjectiveGPSInfo[]
 ): MapObjectiveLocation[] => {
   const gpsInfo = objectiveGps.find((gps) => gps.objectiveID === objectiveId);
-  if (!gpsInfo) return [];
-  if (gpsInfo.x == null) return [];
-  if (gpsInfo.y == null) return [];
+  if (!isGpsPoint(gpsInfo)) return [];
   return [
     {
       map: { id: selectedMapId },

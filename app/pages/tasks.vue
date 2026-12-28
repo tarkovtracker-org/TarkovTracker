@@ -471,7 +471,11 @@
   const mapContainerRef = ref<HTMLElement | null>(null);
   const mapCard = useTemplateRef('mapCard');
   const leafletMapRef = computed(() => mapCard.value?.leafletMap ?? null);
-  const { jumpToMapObjective, cleanup: cleanupMapPopup } = useMapObjectivePopup({
+  const {
+    jumpToMapObjective,
+    openObjectivePopup,
+    cleanup: cleanupMapPopup,
+  } = useMapObjectivePopup({
     leafletMapRef,
     mapContainerRef,
   });
@@ -993,7 +997,7 @@
     expandMapPanel: () => {
       isMapPanelExpanded.value = true;
     },
-    leafletMapRef,
+    openObjectivePopup,
   });
   watch(
     () => pinnedTask.value?.id ?? null,
