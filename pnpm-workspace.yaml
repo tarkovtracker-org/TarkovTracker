@@ -39,6 +39,9 @@ overrides:
   is-core-module: 'npm:@socketregistry/is-core-module@^1'
   is-unicode-supported: 'npm:@socketregistry/is-unicode-supported@^1'
   isarray: 'npm:@socketregistry/isarray@^1'
+  # SNYK-JS-APIDEVTOOLSJSONSCHEMAREFPARSER-17937352 (Pointer.set prototype pollution): first fixed release.
+  '@apidevtools/json-schema-ref-parser@<15.3.6': '15.3.6'
+  'highlight.js@<11.13.0': '11.13.0'
   'js-yaml@<4.3.2': '4.3.2'
   launch-editor: '^2.14.2'
   lodash-es: '^4.18.1'
