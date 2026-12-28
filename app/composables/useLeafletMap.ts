@@ -49,6 +49,8 @@ export interface UseLeafletMapOptions {
    */
   prefersSatellite?: Ref<boolean>;
   inputPreferences?: Ref<MapInputPreferences>;
+  /** Space covered by panels, kept clear when the whole map is fitted. */
+  fitPadding?: () => L.FitBoundsOptions;
 }
 export interface UseLeafletMapReturn {
   /** Leaflet map instance */
@@ -95,6 +97,8 @@ export interface UseLeafletMapReturn {
   getFitZoom: () => number | null;
   /** Refresh the map view */
   refreshView: () => void;
+  /** Fit the whole map again after its free space changed, unless the user moved the view */
+  refitUntouchedView: () => void;
   /** Clear all markers */
   clearMarkers: () => void;
   /** Destroy the map instance */
@@ -202,14 +206,34 @@ function isRestorableMapView(view: MapViewState | null | undefined): view is Map
 function setInitialMapView(
   instance: L.Map,
   view: MapViewState | null | undefined,
-  bounds: L.LatLngBoundsExpression
+  bounds: L.LatLngBoundsExpression,
+  padding: L.FitBoundsOptions
 ): boolean {
   if (isRestorableMapView(view)) {
     withoutZoomSnap(instance, () => instance.setView(view.center, view.zoom, { animate: false }));
     return false;
   }
-  instance.fitBounds(bounds);
+  instance.fitBounds(bounds, fitBesidePanels(instance, bounds, padding));
   return true;
+}
+/**
+ * Padding that keeps the fitted map clear of open panels. A map too wide for the remaining space
+ * even at its lowest zoom is centered on the full width instead, so neither side is cut off.
+ */
+function fitBesidePanels(
+  instance: L.Map,
+  bounds: L.LatLngBoundsExpression,
+  padding: L.FitBoundsOptions
+): L.FitBoundsOptions {
+  const [left = 0] = (padding.paddingTopLeft ?? []) as number[];
+  const [right = 0] = (padding.paddingBottomRight ?? []) as number[];
+  if (left + right === 0) return {};
+  const [[south, west], [north, east]] = bounds as [L.LatLngTuple, L.LatLngTuple];
+  const zoom = instance.getMinZoom();
+  const start = instance.project([south, west], zoom);
+  const end = instance.project([north, east], zoom);
+  const freeWidth = instance.getSize().x - left - right;
+  return Math.abs(end.x - start.x) <= freeWidth ? padding : {};
 }
 type FittedView = { center: L.LatLng; zoom: number };
 /** Snapshot the view right after a fit; mocks without view getters never count as fitted. */
@@ -243,6 +267,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     idleTimeout = 60000, // 1 minute
     prefersSatellite = ref(false),
     inputPreferences = ref(DEFAULT_MAP_INPUT),
+    fitPadding = () => ({}),
   } = options;
   // State
   const mapInstance = shallowRef<L.Map | null>(null);
@@ -789,7 +814,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
   }
   /** Restore a saved view or fit the bounds, remembering only fitted views for resize refits. */
   function applyInitialView(instance: L.Map, bounds: L.LatLngBoundsExpression): void {
-    const didFit = setInitialMapView(instance, consumeInitialView(), bounds);
+    const didFit = setInitialMapView(instance, consumeInitialView(), bounds, fitPadding());
     fittedView = didFit ? readFittedView(instance) : null;
   }
   /** Zoom at which the whole map fits the container; null before the map exists. */
@@ -804,8 +829,16 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     instance.once?.('moveend', () => {
       fittedView = readFittedView(instance);
     });
-    instance.fitBounds(getLeafletBounds(getRenderConfig()), options);
+    const bounds = getLeafletBounds(getRenderConfig());
+    const padding = fitBesidePanels(instance, bounds, fitPadding());
+    instance.fitBounds(bounds, { ...padding, ...options });
     fittedView = readFittedView(instance);
+  }
+  /** Fit the whole map again after its free space changed, unless the user moved the view. */
+  function refitUntouchedView(): void {
+    const instance = mapInstance.value;
+    if (!instance || !isStillFitted(instance, fittedView)) return;
+    fitMapToBounds(instance, { animate: false });
   }
   function refreshView(options?: L.FitBoundsOptions): void {
     if (mapInstance.value) {
@@ -962,6 +995,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     tacticalLayer,
     setFloor,
     refreshView,
+    refitUntouchedView,
     getFitZoom,
     clearMarkers,
     destroy,

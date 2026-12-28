@@ -160,7 +160,8 @@ const mountUseLeafletMap = async (
   initialFloor?: string,
   initialView?: { center: [number, number]; zoom: number } | null,
   prefersSatellite?: Ref<boolean>,
-  inputPreferences?: Ref<MapInputPreferences>
+  inputPreferences?: Ref<MapInputPreferences>,
+  fitPadding?: Parameters<UseLeafletMapFn>[0]['fitPadding']
 ): Promise<{
   result: ReturnType<UseLeafletMapFn>;
   wrapper: ReturnType<typeof mount>;
@@ -180,6 +181,7 @@ const mountUseLeafletMap = async (
           enableIdleDetection: false,
           prefersSatellite,
           inputPreferences,
+          ...(fitPadding && { fitPadding }),
         });
         return () => null;
       },
@@ -1397,7 +1399,10 @@ describe('useLeafletMap', () => {
         ],
       },
     } as TarkovMap;
-    const mountWithResizeObserver = async (center: { lat: number; lng: number }) => {
+    const mountWithResizeObserver = async (
+      center: { lat: number; lng: number },
+      fitPadding?: Parameters<UseLeafletMapFn>[0]['fitPadding']
+    ) => {
       let onResize: (() => void) | null = null;
       vi.stubGlobal(
         'ResizeObserver',
@@ -1419,7 +1424,14 @@ describe('useLeafletMap', () => {
         },
       });
       Object.assign(mockMapInstance, { getCenter: vi.fn(readCenter), once: vi.fn() });
-      const mounted = await mountUseLeafletMap(resizeMap);
+      const mounted = await mountUseLeafletMap(
+        resizeMap,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        fitPadding
+      );
       expect(onResize).not.toBeNull();
       return { ...mounted, view, resize: () => onResize!() };
     };
@@ -1446,6 +1458,56 @@ describe('useLeafletMap', () => {
       expect(mockMapInstance.invalidateSize).toHaveBeenCalledWith({ animate: false });
       expect(mockMapInstance.fitBounds).not.toHaveBeenCalled();
       wrapper.unmount();
+    });
+    describe('beside open panels', () => {
+      const padding = {
+        paddingTopLeft: [300, 0] as [number, number],
+        paddingBottomRight: [0, 0] as [number, number],
+      };
+      // The 100-unit wide map spans `mapWidth` pixels at the lowest zoom of an 800 px container.
+      const measureMap = (mapWidth: number) =>
+        Object.assign(mockMapInstance, {
+          getSize: vi.fn(() => ({ x: 800, y: 600 })),
+          project: vi.fn(([, lng]: [number, number]) => ({ x: (lng / 100) * mapWidth, y: 0 })),
+        });
+      afterEach(() => {
+        const instance = mockMapInstance as Partial<Record<'getSize' | 'project', unknown>>;
+        delete instance.getSize;
+        delete instance.project;
+      });
+      it('fits the map into the free space, and again when that space changes', async () => {
+        measureMap(400);
+        const { result, wrapper } = await mountWithResizeObserver(
+          { lat: 50, lng: 50 },
+          () => padding
+        );
+        expect(mockMapInstance.fitBounds).toHaveBeenLastCalledWith(expect.anything(), padding);
+        mockMapInstance.fitBounds.mockClear();
+        result.refitUntouchedView();
+        expect(mockMapInstance.fitBounds).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+          ...padding,
+          animate: false,
+        });
+        wrapper.unmount();
+      });
+      it('uses the full width for a map too wide for the free space', async () => {
+        measureMap(501);
+        const { wrapper } = await mountWithResizeObserver({ lat: 50, lng: 50 }, () => padding);
+        expect(mockMapInstance.fitBounds).toHaveBeenLastCalledWith(expect.anything(), {});
+        wrapper.unmount();
+      });
+      it('leaves a view the user moved alone', async () => {
+        measureMap(400);
+        const { result, view, wrapper } = await mountWithResizeObserver(
+          { lat: 50, lng: 50 },
+          () => padding
+        );
+        mockMapInstance.fitBounds.mockClear();
+        view.lat = 10;
+        result.refitUntouchedView();
+        expect(mockMapInstance.fitBounds).not.toHaveBeenCalled();
+        wrapper.unmount();
+      });
     });
     it('refits on window resize without Leaflet moving the center before the observer', async () => {
       const actualCoordinates =
