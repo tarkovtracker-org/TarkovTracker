@@ -95,11 +95,14 @@ describe('useRouteSearchQuery', () => {
     const earlierWriteLanded = new Promise<void>((resolve) => (landEarlierWrite = resolve));
     const earlierWrite = queueQueryWrite(() => earlierWriteLanded);
     const search = useRouteSearchQuery().setSearchQuery('mole');
-    routeState.path = '/hideout';
+    routeState.path = '/needed-items';
+    routeState.query = { q: 'bolts' };
+    const visibleQuery = useRouteSearchQuery().searchQuery.value;
     landEarlierWrite();
     await Promise.all([earlierWrite, search]);
     expect(replace).not.toHaveBeenCalled();
-    expect(routeState.query).toEqual({});
+    expect(visibleQuery).toBe('bolts');
+    expect(routeState.query).toEqual({ q: 'bolts' });
   });
   it('logs a failed write instead of rejecting', async () => {
     const error = new Error('guard failed');
