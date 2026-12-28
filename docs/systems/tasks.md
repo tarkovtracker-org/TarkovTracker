@@ -755,7 +755,8 @@ Task-card jump buttons, markers and jump targets share the drawable-location rul
 [mapLocations.ts](../../app/utils/maps/mapLocations.ts), so a button appears only when the map can
 draw the objective.
 An objective with several places is framed with all of them in view and highlighted, clear of the
-popup and an open options panel (small maps close the panel). When a plant or
+popup and an open options panel (small maps close the panel). Opening any place's
+popup also closes panels that would leave too little room to read it. When a plant or
 mark objective needs one item and has several places, `objectiveSpots.ts` counts the choices, and the
 summary and popup say that any one works. Copies of one place count once.
 

@@ -75,7 +75,12 @@
     window.dispatchEvent(new CustomEvent(SEEN_EVENT));
   };
   let openedByUser = false;
-  /** Return focus to the button after the user closes the popover they opened. */
+  /** Whether focus is still in the popover, or was lost when its content went away. */
+  const isFocusInHelp = () => {
+    const focused = document.activeElement;
+    return !focused || focused === document.body || !!focused.closest('[data-testid="map-help"]');
+  };
+  /** Return focus to the button after closing, unless the user has already moved on. */
   const onOpenChange = (isOpen: boolean) => {
     if (isOpen) {
       openedByUser = true;
@@ -83,7 +88,7 @@
     }
     if (!openedByUser) return;
     openedByUser = false;
-    nextTick(() => trigger.value?.focus());
+    if (isFocusInHelp()) nextTick(() => trigger.value?.focus());
   };
   const onContentClose = () => {
     open.value = false;

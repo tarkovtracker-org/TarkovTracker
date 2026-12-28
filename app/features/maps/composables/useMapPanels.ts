@@ -26,6 +26,15 @@ export function useMapPanels(surfaceWidth: Readonly<Ref<number>>, hasQuests: () 
   const savedView = useStorage<SavedRailView>('map_side_view', legacyRailView());
   const temporaryView = ref<MapRailView | null>(null);
   const isOptionsOpen = ref(false);
+  /** Uncover a small map, e.g. to show a place the user asked for. */
+  const closeCoveringPanels = () => {
+    if (isRoomy.value) return;
+    temporaryView.value = null;
+    isOptionsOpen.value = false;
+  };
+  // A map that becomes small starts uncovered too, instead of keeping both panels open over it.
+  // A hidden map has no width, which says nothing about its size.
+  watch(() => surfaceWidth.value > 0 && !isRoomy.value, closeCoveringPanels, { flush: 'sync' });
   const roomyView = (): MapRailView | null => {
     if (savedView.value === 'closed') return null;
     return savedView.value === 'quests' && hasQuests() ? 'quests' : 'layers';
@@ -43,12 +52,6 @@ export function useMapPanels(surfaceWidth: Readonly<Ref<number>>, hasQuests: () 
   const setOptionsOpen = (open: boolean) => {
     isOptionsOpen.value = open;
     if (open && !isRoomy.value) temporaryView.value = null;
-  };
-  /** Uncover a small map, e.g. to show a place the user asked for. */
-  const closeCoveringPanels = () => {
-    if (isRoomy.value) return;
-    temporaryView.value = null;
-    isOptionsOpen.value = false;
   };
   return {
     railView,

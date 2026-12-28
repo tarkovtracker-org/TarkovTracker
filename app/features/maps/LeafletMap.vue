@@ -1418,6 +1418,7 @@
       popup.options.autoPan = pinned;
       if (pinned) {
         setLayerSelected(true);
+        makeRoomForPopup();
       }
       cleanupMountedComponent();
       currentMountedComponent = mountLayerPopup(pinned, entries);
@@ -1956,13 +1957,18 @@
   }
   /** Height the popup's frame, tip and chip offset add around its content. */
   const POPUP_FRAME_HEIGHT = 60;
+  /** Width the frame and the gap to open panels add beside it. */
+  const POPUP_FRAME_WIDTH = 60;
   /** Room above the topmost place while a jump opens its popup; null for any other popup. */
   let jumpPopupSpace: number | null = null;
   /** Objective popups are 320 px wide, narrowing (and scrolling) inside small maps. */
   function fitObjectivePopup(popup: L.Popup): void {
     const size = mapInstance.value?.getSize();
     if (!size) return;
-    const maxWidth = Math.max(120, Math.min(OBJECTIVE_POPUP_WIDTH, size.x - 24));
+    const maxWidth = Math.max(
+      120,
+      Math.min(OBJECTIVE_POPUP_WIDTH, size.x - 24, uncoveredWidth(size.x))
+    );
     Object.assign(popup.options, {
       maxWidth,
       minWidth: Math.min(256, maxWidth),
@@ -1970,6 +1976,17 @@
       ...popupPanPadding(),
     });
     if (mapInstance.value?.hasLayer(popup)) popup.update();
+  }
+  /** Popups narrow to the room open panels leave, down to a width that still reads well. */
+  function uncoveredWidth(mapWidth: number): number {
+    const { left, right } = coveredSpace.value;
+    return Math.max(200, mapWidth - left - right - POPUP_FRAME_WIDTH);
+  }
+  /** Opening a place closes the panels that would leave too little room to read its popup. */
+  function makeRoomForPopup(): void {
+    closeCoveringPanels();
+    const { left, right } = coveredSpace.value;
+    if (mapSurfaceWidth.value - left - right < MIN_FIT_WIDTH) setOptionsOpen(false);
   }
   /** Panning a popup into view also moves it out from under an open side panel. */
   function popupPanPadding() {
@@ -1983,7 +2000,7 @@
   function fitLocationPopup(popup: L.Popup): void {
     const size = mapInstance.value?.getSize();
     if (!size) return;
-    const maxWidth = Math.max(80, Math.min(280, size.x - 60));
+    const maxWidth = Math.max(80, Math.min(280, size.x - 60, uncoveredWidth(size.x)));
     Object.assign(popup.options, {
       maxWidth,
       minWidth: Math.min(200, maxWidth),
@@ -2043,7 +2060,10 @@
       // Open above the pin head so the pin and its name stay visible.
       offset: [0, -28],
     });
-    marker.on('popupopen', (event: L.PopupEvent) => fitLocationPopup(event.popup));
+    marker.on('popupopen', (event: L.PopupEvent) => {
+      makeRoomForPopup();
+      fitLocationPopup(event.popup);
+    });
   }
   const visibleTransits = computed(() =>
     showTransits.value && hasRenderConfig.value ? mapTransits.value : []
@@ -2061,6 +2081,7 @@
       const content = h(MapBossSpawnDetails, { bosses });
       content.appContext = appContext;
       render(content, container);
+      makeRoomForPopup();
       fitLocationPopup(event.popup);
     });
     marker.on('popupclose', () => render(null, container));
