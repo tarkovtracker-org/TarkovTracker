@@ -20,6 +20,7 @@ import { catalogReleaseReport } from './catalog-release';
 import { runImportPrecompute } from './import-snapshots';
 import { createKvRestWriter } from './kv';
 import { validatePrecomputeFilter } from './precompute';
+import { pinReleaseSources } from './release-source';
 function fail(message: string): never {
   console.error(`[precompute] ${message}`);
   process.exit(1);
@@ -65,7 +66,7 @@ try {
   const full = !filter.lang && !filter.gameMode;
   const neutral =
     full && !imports.failures.length
-      ? await catalogReleaseReport(kv, catalogBuilders, sha)
+      ? await catalogReleaseReport(kv, pinReleaseSources(catalogBuilders), sha)
       : undefined;
   await writeReport({ imports, ...neutral });
   console.log(
