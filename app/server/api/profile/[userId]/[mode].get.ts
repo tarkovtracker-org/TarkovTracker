@@ -675,8 +675,10 @@ export async function loadSharedProfile(event: H3Event, includeNavigation = fals
       loadSharedProfileAppearance(restFetch, userId),
       loadSharedSeasonPicks(restFetch, userId, mode),
     ]);
-    const appearance = projectSharedProfileAppearance(appearanceRow, mode);
-    return { ...appearance, ...projectSharedSeasonPicks(picks, appearance) };
+    return {
+      ...projectSharedProfileAppearance(appearanceRow, mode),
+      ...projectSharedSeasonPicks(picks, appearanceRow),
+    };
   };
   const isHandle = Boolean(handle);
   // Progress is cached per visibility, never per viewer, so shared links fan out to one read.

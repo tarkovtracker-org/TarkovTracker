@@ -1,6 +1,7 @@
 import { GAME_MODES, type GameMode } from '@/utils/constants';
+import { sanitizeProfileCustomization } from '@/utils/profileAppearance';
 import { picksBySeason } from '@/utils/seasonPicks';
-import type { projectSharedProfileAppearance } from '@/server/utils/sharedProfileAppearance';
+import type { loadSharedProfileAppearance } from '@/server/utils/sharedProfileAppearance';
 type RestFetch = (path: string, timeoutMs?: number) => Promise<Response>;
 const PICKS_TIMEOUT_MS = 600;
 /** Imported in-game modifiers by season. A failed read leaves them out of the profile. */
@@ -20,11 +21,12 @@ export const loadSharedSeasonPicks = async (
     return {};
   }
 };
-/** Omits picks when there are none or the player's published profile hides them. */
+/** Omits picks when there are none, the player hides them, or that setting could not be read. */
 export const projectSharedSeasonPicks = (
   picks: Awaited<ReturnType<typeof loadSharedSeasonPicks>>,
-  profile: ReturnType<typeof projectSharedProfileAppearance>
+  row: Awaited<ReturnType<typeof loadSharedProfileAppearance>>
 ) => {
-  const hidden = profile.appearance?.hiddenModules.includes('modifiers') === true;
-  return hidden || Object.keys(picks).length === 0 ? {} : { seasonPicks: picks };
+  if (row === undefined || Object.keys(picks).length === 0) return {};
+  const { hiddenModules } = sanitizeProfileCustomization(row?.appearance);
+  return hiddenModules.includes('modifiers') ? {} : { seasonPicks: picks };
 };

@@ -80,6 +80,7 @@ const VIEWER_IDS: Record<string, string> = {
 };
 type CachedProfileState = {
   appearance?: Record<string, unknown>;
+  appearanceFails?: boolean;
   defaultMode: string;
   handleLookups: number;
   handleUserId: string;
@@ -130,6 +131,7 @@ const createCachedProfileFetch =
       return { ok: true, json: async () => state.seasonPicks ?? [] };
     }
     if (url.includes('/rest/v1/user_profile_appearance?')) {
+      if (state.appearanceFails) return { ok: false, status: 503 };
       return { ok: true, json: async () => (state.appearance ? [state.appearance] : []) };
     }
     if (url.includes('/shared_profile_supporter_badges?')) {
@@ -298,6 +300,9 @@ describe('Shared Profile API', () => {
       expect(await handler(event)).toHaveProperty('seasonPicks', { 1: [id] });
       state.appearance = { appearance: { hiddenModules: ['modifiers'] }, tarkov_uid: null };
       expect(await handler(event)).not.toHaveProperty('seasonPicks');
+      state.appearanceFails = true;
+      expect(await handler(event)).not.toHaveProperty('seasonPicks');
+      state.appearanceFails = false;
       state.appearance = undefined;
       state.streamerMode = true;
       expect(await handler(event)).not.toHaveProperty('seasonPicks');

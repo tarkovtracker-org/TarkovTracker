@@ -401,6 +401,7 @@ reveals the player's EFT profile only when explicitly included.
 Public profile responses pass through the existing per-mode visibility check and suppress the
 appearance while Streamer Mode is on or when preferences cannot be verified. Published appearance
 is never included in the progress cache. The Seasonal profile also returns imported modifiers
-(`seasonPicks`) under the same checks, unless the published appearance hides that module.
+(`seasonPicks`) under the same checks, unless the published appearance hides that module or could
+not be read.
 **Remove public appearance** clears the snapshot without changing private drafts or progress
 sharing. **View public profile** opens the actual visitor view.
