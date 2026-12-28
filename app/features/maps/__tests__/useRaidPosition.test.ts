@@ -885,7 +885,7 @@ describe('read-only raid position session', () => {
       session.readWhileHidden();
       hide(true);
       await vi.advanceTimersByTimeAsync(0);
-      const gate = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<null>();
       values.mockImplementationOnce(async function* () {
         await gate.promise;
         yield* [] as typeof entries;
@@ -894,7 +894,7 @@ describe('read-only raid position session', () => {
       await vi.advanceTimersByTimeAsync(0);
       entries.push(fakeFile(firstName));
       observers[0]!.notify();
-      gate.resolve();
+      gate.resolve(null);
       await vi.advanceTimersByTimeAsync(0);
       await vi.advanceTimersByTimeAsync(0);
       expect(session.position.value?.x).toBe(-31.94);
