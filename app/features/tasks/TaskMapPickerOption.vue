@@ -27,7 +27,7 @@
       <span
         v-if="option.chips.length"
         data-testid="map-member-counts"
-        class="border-line text-surface-300 flex items-center gap-1.5 border-l pl-1.5 text-[11px] tabular-nums"
+        class="border-line text-surface-300 flex items-center gap-1.5 border-l pl-1.5 text-xs tabular-nums"
       >
         <span v-for="chip in option.chips" :key="chip.id" :class="{ 'opacity-50': !chip.count }">
           {{ chip.initial }}

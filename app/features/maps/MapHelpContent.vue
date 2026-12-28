@@ -21,7 +21,7 @@
       class="border-line-subtle mt-2 border-t pt-2"
       :aria-label="group.label"
     >
-      <h4 class="text-surface-300 pb-1.5 text-[11px] font-semibold">{{ group.label }}</h4>
+      <h4 class="text-surface-300 pb-1.5 text-xs font-semibold">{{ group.label }}</h4>
       <dl class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5">
         <template v-for="row in group.rows" :key="row.key">
           <dt class="text-surface-200">{{ row.label }}</dt>
@@ -41,7 +41,7 @@
       </dl>
     </section>
     <ul
-      class="border-line-subtle text-surface-300 mt-2 list-disc space-y-1 border-t pt-2 pl-4 text-[11px] leading-snug"
+      class="border-line-subtle text-surface-300 mt-2 list-disc space-y-1 border-t pt-2 pl-4 text-xs leading-snug"
     >
       <li v-for="tip in tips" :key="tip">{{ tip }}</li>
     </ul>

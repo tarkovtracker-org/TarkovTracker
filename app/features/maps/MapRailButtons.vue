@@ -26,7 +26,7 @@
       <span
         v-if="entry.badge"
         :data-testid="entry.badgeTestId"
-        class="bg-surface-700 text-surface-200 rounded-full px-1.5 text-[10px] leading-4 font-medium tabular-nums"
+        class="bg-surface-700 text-surface-200 rounded-full px-1.5 text-xs leading-4 font-medium tabular-nums"
         :class="entry.badgeClass"
         :title="entry.badgeLabel"
       >

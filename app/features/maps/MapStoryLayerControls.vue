@@ -7,7 +7,7 @@
     <label class="flex min-h-9 cursor-pointer items-center justify-between gap-2 font-semibold">
       <span>{{ t('maps.story.title') }}</span>
       <span class="flex items-center gap-2">
-        <span class="text-surface-400 text-[11px] font-normal tabular-nums">
+        <span class="text-surface-400 text-xs font-normal tabular-nums">
           {{ t('maps.story.steps_here', storyLayer.marks.value.length) }}
         </span>
         <input

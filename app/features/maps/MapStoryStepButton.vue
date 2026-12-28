@@ -11,7 +11,7 @@
     </b>
     <span class="min-w-0">
       <span class="text-surface-100 block font-medium">{{ step.description }}</span>
-      <span class="text-surface-400 block text-[11px]">
+      <span class="text-surface-400 block text-xs">
         {{ step.chapter }} · {{ t(`page.tasks.storyline.${step.status}`) }}
       </span>
     </span>

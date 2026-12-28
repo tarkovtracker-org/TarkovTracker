@@ -32,7 +32,7 @@
       role="status"
       data-testid="map-basemap-notice"
       :class="
-        notice ? 'text-surface-300 w-0 min-w-full px-1.5 py-1 text-[11px] leading-snug' : 'sr-only'
+        notice ? 'text-surface-300 w-0 min-w-full px-1.5 py-1 text-xs leading-snug' : 'sr-only'
       "
     >
       {{ notice }}

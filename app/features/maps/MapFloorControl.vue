@@ -23,7 +23,7 @@
       </button>
       <span
         v-else
-        class="text-surface-300 px-1 text-[11px] font-semibold tracking-wide uppercase @max-[30rem]:sr-only"
+        class="text-surface-300 px-1 text-xs font-semibold tracking-wide uppercase @max-[30rem]:sr-only"
       >
         {{ t('maps.floors') }}
       </span>

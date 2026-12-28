@@ -21,7 +21,7 @@
       :disabled="!canZoomOut"
       @click="emit('zoom-out')"
     />
-    <div class="mx-1 h-px bg-white/10" />
+    <div class="border-line-subtle mx-1 border-t" />
     <MapNavButton
       data-testid="map-reset-view"
       :label="t('maps.tooltips.reset_view')"
@@ -30,7 +30,7 @@
       @click="emit('reset')"
     />
     <template v-if="showFullscreen">
-      <div class="mx-1 h-px bg-white/10" />
+      <div class="border-line-subtle mx-1 border-t" />
       <MapNavButton
         data-testid="map-fullscreen-toggle"
         :label="fullscreenLabel"
@@ -38,7 +38,7 @@
         @click="emit('toggle-fullscreen')"
       />
     </template>
-    <div class="mx-1 h-px bg-white/10" />
+    <div class="border-line-subtle mx-1 border-t" />
     <slot />
   </div>
 </template>

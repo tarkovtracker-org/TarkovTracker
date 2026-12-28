@@ -32,7 +32,7 @@
         >
           {{ group.label }}
         </span>
-        <span class="text-surface-400 shrink-0 text-[11px] tabular-nums">
+        <span class="text-surface-400 shrink-0 text-xs tabular-nums">
           <span aria-hidden="true">{{ shown }}/{{ total }}</span>
           <span class="sr-only">{{ t('maps.panel.shown_count', { shown, total }) }}</span>
         </span>

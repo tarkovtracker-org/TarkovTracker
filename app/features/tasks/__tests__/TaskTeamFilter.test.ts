@@ -153,13 +153,16 @@ describe('TaskTeamFilter', () => {
     expect(preferencesStore.taskTeammatesPresent).toBe(true);
   });
   it('turns a two-person team into a personal view when either person is hidden', async () => {
-    const { wrapper, preferencesStore } = await setup({ teammates: ['friend'], userView: 'all' });
-    await row(wrapper, 'friend').trigger('click');
-    expect(preferencesStore.setTaskUserView).toHaveBeenLastCalledWith('self');
-    await row(wrapper, 'self').trigger('click');
-    expect(preferencesStore.setTaskUserView).toHaveBeenLastCalledWith('friend');
-    // One person left is a personal view; nobody is hidden from the rest of the site.
-    expect(preferencesStore.teamHide).toEqual({});
+    for (const [hidden, left] of [
+      ['friend', 'self'],
+      ['self', 'friend'],
+    ] as const) {
+      const { wrapper, preferencesStore } = await setup({ teammates: ['friend'], userView: 'all' });
+      await row(wrapper, hidden).trigger('click');
+      expect(preferencesStore.setTaskUserView).toHaveBeenLastCalledWith(left);
+      // One person left is a personal view; nobody is hidden from the rest of the site.
+      expect(preferencesStore.teamHide).toEqual({});
+    }
   });
   it('hides anyone, including yourself, from a larger team', async () => {
     const { wrapper, preferencesStore } = await setup({ teammates: ['a', 'b'], userView: 'all' });
