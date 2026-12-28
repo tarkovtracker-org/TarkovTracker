@@ -197,6 +197,7 @@ export function useMapResize(options: UseMapResizeOptions = {}): UseMapResizeRet
     handle?.addEventListener?.('lostpointercapture', stopResize);
   };
   const shrink = () => {
+    if (isCollapsed.value) return;
     if (expanded && mapHeight.value <= minHeight) return setExpanded(false);
     mapHeight.value = mapHeight.value - step;
   };

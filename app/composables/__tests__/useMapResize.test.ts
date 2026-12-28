@@ -165,6 +165,16 @@ describe('useMapResize', () => {
       expect(mapHeight.value).toBe(240);
       scope.stop();
     });
+    it('keeps the last height when shrinking an already hidden panel', () => {
+      const { scope, expanded, mapHeight, onResizeKeydown } = setupHideable();
+      mapHeight.value = 600;
+      onResizeKeydown(press('Home'));
+      onResizeKeydown(press('ArrowUp'));
+      onResizeKeydown(press('ArrowDown'));
+      expect(expanded.value).toBe(true);
+      expect(mapHeight.value).toBe(600);
+      scope.stop();
+    });
     it('stays hidden when the browser cancels the press', () => {
       const { scope, expanded, grab } = setupHideable();
       expanded.value = false;
