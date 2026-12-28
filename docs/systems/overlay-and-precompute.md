@@ -430,11 +430,11 @@ catalog cache and does not read these Pages catalog objects.
 A change to the scope set, such as adding the optional `market`, has a gap between the
 automatic Pages deployment and the next complete run. Existing catalogs keep serving the
 active release throughout. The market route answers 404 because the release does not
-contain it yet. `verify:overlay` and the preview mirror refuse that release because they
-expect the new set. Dispatch a full run after the merge, then deploy the Edge Functions:
-`admin-cache-purge` keeps its own copy of the dataset list, which decides the last-good
-copies a purge can remove. Release a page that reads the market only after the run is
-verified. On a revert, older readers ignore the extra manifest entries and keep serving,
+contain it yet. `verify:overlay` reports it incomplete, while the preview mirror accepts a
+release that lacks only the optional scope. The Supabase integration deploys
+`admin-cache-purge` on merge; it keeps its own copy of the dataset list, which decides the
+last-good copies a purge can remove. Dispatch a full run after the merge, and release a page
+that reads the market only after that run is verified. On a revert, older readers ignore the extra manifest entries and keep serving,
 but the older verifier and mirror refuse the release until a full run completes on the
 reverted code. The extra objects expire with their seven-day retention.
 
@@ -487,7 +487,8 @@ precompute readiness.
 
 Production and preview namespaces are separate. A complete scheduled precompute
 mirrors the published production release into preview after production succeeds.
-The trusted mirror checks all 52 immutable objects and three English imports,
+The trusted mirror checks all 52 immutable objects (less any omitted optional `market`
+scope) and three English imports,
 verifies the preview readbacks, and publishes the preview manifest last. The
 production writer and the mirror both upload up to four objects at once. The mirror
 writes the in-place import keys only after every catalog object is staged. The

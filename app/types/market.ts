@@ -26,6 +26,8 @@ export interface MarketItem {
   slots?: number;
   /** Assembled preset of a base weapon or armor. Traders often sell only this. */
   defaultPreset?: string;
+  /** Set on a preset: the base weapon or armor it assembles. */
+  baseItem?: string;
   buyFromTrader: MarketTraderOffer[];
   sellToTrader: Pick<MarketTraderOffer, 'trader' | 'priceRUB' | 'price' | 'currency'>[];
 }

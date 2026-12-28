@@ -100,6 +100,16 @@ const upstream = (map: Record<string, unknown>) => {
   return { fetcher, options };
 };
 describe('market catalog', () => {
+  it('keeps the base item a preset assembles, so its offers can be found', () => {
+    const { items } = adaptMarketSnapshot({
+      items: [{ id: 'variant', properties: { baseItem: 'gun' } }],
+      settings: {},
+      fleaMarket: {},
+      barters: [],
+      hideoutStations: [],
+    });
+    expect(items[0]).toMatchObject({ id: 'variant', baseItem: 'gun' });
+  });
   it('keeps a partial type list unknown unless it explicitly bans the item', () => {
     const { items } = adaptMarketSnapshot({
       items: [['ammo', null], ['noFlea', null], ['ammo']].map((types, index) => ({

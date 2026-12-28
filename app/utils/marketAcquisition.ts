@@ -139,34 +139,43 @@ const craftOption = (craft: MarketCraft, context: AcquisitionContext, preset?: s
     editionCheck(craft.gameEditions, context),
     questCheck(craft.questInputs),
   ]);
-/** The item's own trader offers, then those for its default preset, which contains it. */
+/** The default preset first, then every other preset that names the item as its base. */
+function presetsOf(snapshot: MarketSnapshot, itemId: string, item: MarketItem | undefined) {
+  const named = snapshot.items.filter((entry) => entry.baseItem === itemId).map(({ id }) => id);
+  return new Set(item?.defaultPreset ? [item.defaultPreset, ...named] : named);
+}
+/** The item's own trader offers, then those for its presets, which contain it. */
 function traderOptions(
   snapshot: MarketSnapshot,
   item: MarketItem | undefined,
+  presets: Set<string>,
   context: AcquisitionContext
 ): AcquisitionOption[] {
-  if (!item) return [];
-  const own = item.buyFromTrader.map((offer) => traderOption(offer, context));
-  const preset = snapshot.items.find((entry) => entry.id === item.defaultPreset);
-  if (!preset) return own;
-  const viaPreset = preset.buyFromTrader.map((offer) => traderOption(offer, context, preset.id));
-  return [...own, ...viaPreset];
+  const own = item?.buyFromTrader.map((offer) => traderOption(offer, context)) ?? [];
+  const viaPresets = snapshot.items
+    .filter((entry) => presets.has(entry.id))
+    .flatMap((preset) =>
+      preset.buyFromTrader.map((offer) => traderOption(offer, context, preset.id))
+    );
+  return [...own, ...viaPresets];
 }
-/**
- * Judges the recipes that yield the item or its default preset, which contains it. Upstream names no
- * base item on a preset reward, so the preset link is the only one.
- */
+/** Judges the recipes that yield the item or one of its presets, which contain it. */
 function recipeOptions<T extends { outputs: MarketIngredient[] }>(
   recipes: T[],
-  item: { id: string; preset?: string },
+  wanted: { id: string; presets: Set<string> },
   judge: (recipe: T, preset?: string) => AcquisitionOption
 ): AcquisitionOption[] {
-  const yields = (recipe: T, id: string) => recipe.outputs.some((output) => output.item === id);
   return recipes.flatMap((recipe) => {
-    if (yields(recipe, item.id)) return [judge(recipe)];
-    return item.preset && yields(recipe, item.preset) ? [judge(recipe, item.preset)] : [];
+    if (recipe.outputs.some((output) => output.item === wanted.id)) return [judge(recipe)];
+    const preset = recipe.outputs.find((output) => wanted.presets.has(output.item));
+    return preset ? [judge(recipe, preset.item)] : [];
   });
 }
+/** Maximum loyalty raises every unlocked trader. A trader reported locked stays locked. */
+const atMaximumLoyalty = (context: AcquisitionContext): AcquisitionContext => ({
+  ...context,
+  traderLevel: (trader) => (context.traderLevel?.(trader) === 0 ? 0 : Number.POSITIVE_INFINITY),
+});
 /** Every known source for one item, including the unusable ones so they can be explained. */
 export function listAcquisitionOptions(
   snapshot: MarketSnapshot,
@@ -174,13 +183,11 @@ export function listAcquisitionOptions(
   context: AcquisitionContext
 ): AcquisitionOption[] {
   const item = snapshot.items.find((entry) => entry.id === itemId);
-  const wanted = { id: itemId, preset: item?.defaultPreset };
-  const traderContext = snapshot.globalMaxTraders
-    ? { ...context, traderLevel: () => Number.POSITIVE_INFINITY }
-    : context;
+  const wanted = { id: itemId, presets: presetsOf(snapshot, itemId, item) };
+  const traderContext = snapshot.globalMaxTraders ? atMaximumLoyalty(context) : context;
   return [
     fleaOption(snapshot, item, context),
-    ...traderOptions(snapshot, item, traderContext),
+    ...traderOptions(snapshot, item, wanted.presets, traderContext),
     ...recipeOptions(snapshot.barters, wanted, (barter, preset) =>
       barterOption(barter, traderContext, preset)
     ),

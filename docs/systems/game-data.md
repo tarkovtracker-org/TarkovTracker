@@ -75,9 +75,11 @@ where a view asks.
   Raid ([wiki](https://escapefromtarkov.fandom.com/wiki/Found_in_raid)).
 - A `noFlea` item has no flea offer even when upstream reports a price. The flea level is the higher
   of the global and per-item levels. The snapshot omits flea prices for banned items.
-- Traders often sell, barter or craft a weapon or armor only as its default preset. Those sources
-  are listed for the base item and name the `preset`. Upstream gives a preset reward no base item, so
-  the item's `defaultPreset` is the only link.
+- Traders often sell, barter or craft a weapon or armor only as a preset. Sources for the default
+  preset and every preset whose `baseItem` is the item are listed for the base item and name the
+  `preset`.
+- When a mode sets `globalMaxTraders`, unlocked traders count as maximum loyalty. A trader the caller
+  reports as locked (level 0) stays locked.
 - Missing data gives `unknown`, which is neither an offer nor a confirmed restriction. A craft with
   no declared task unlock is `unknown`, matching the catalog's `unlockState`.
 - A recipe with an unreadable or zero-count ingredient is left out of the snapshot. An unreadable

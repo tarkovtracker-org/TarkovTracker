@@ -111,6 +111,22 @@ describe('listAcquisitionOptions', () => {
       { source: 'craft', preset: 'wanted-preset', status: 'eligible' },
     ]);
   });
+  it('keeps a locked trader locked when every trader is at maximum loyalty', () => {
+    const data = snapshot({ globalMaxTraders: true });
+    const locked = { traderLevel: () => 0 };
+    expect(verdictOf('trader', data, locked)).toEqual(['ineligible', ['trader_level']]);
+    expect(verdictOf('barter', data, locked)).toEqual(['ineligible', ['trader_level']]);
+  });
+  it('lists offers and recipes for every preset of a base item, not only the default one', () => {
+    const variant = item({ id: 'variant', baseItem: 'wanted' });
+    const data = snapshot({ items: [item({ buyFromTrader: [] }), variant] });
+    data.barters[0]!.outputs = [{ item: 'variant', count: 1 }];
+    expect(options(data).filter((entry) => entry.source !== 'flea')).toMatchObject([
+      { source: 'trader', preset: 'variant' },
+      { source: 'barter', preset: 'variant' },
+      { source: 'craft' },
+    ]);
+  });
   it('gates barters on loyalty level and task unlock', () => {
     expect(verdictOf('barter', snapshot(), { traderLevel: () => 0 })).toEqual([
       'ineligible',

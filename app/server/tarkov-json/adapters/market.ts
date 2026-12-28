@@ -56,8 +56,13 @@ const fleaPrices = (raw: JsonRecord, banned: boolean | undefined): FleaPrices =>
         lastLowPrice: priceOrUndefined(raw.lastLowPrice),
         scannedAt: textOrUndefined(raw.lastScan),
       };
-const defaultPreset = (properties: unknown): string | undefined =>
-  isJsonRecord(properties) ? stringId(properties.defaultPreset) : undefined;
+const presetLinks = (properties: unknown): Pick<MarketItem, 'defaultPreset' | 'baseItem'> =>
+  isJsonRecord(properties)
+    ? {
+        defaultPreset: stringId(properties.defaultPreset),
+        baseItem: stringId(properties.baseItem),
+      }
+    : {};
 function adaptMarketItem(raw: JsonRecord): MarketItem {
   const banned = fleaBanned(raw.types);
   return compactObject({
@@ -66,7 +71,7 @@ function adaptMarketItem(raw: JsonRecord): MarketItem {
     fleaMinLevel: numberOrUndefined(raw.minLevelForFlea),
     ...fleaPrices(raw, banned),
     slots: itemSlots(raw),
-    defaultPreset: defaultPreset(raw.properties),
+    ...presetLinks(raw.properties),
     buyFromTrader: adaptOffers(raw.buyFromTrader),
     sellToTrader: adaptOffers(raw.sellToTrader).map(({ trader, priceRUB, price, currency }) =>
       compactObject({ trader, priceRUB, price, currency })

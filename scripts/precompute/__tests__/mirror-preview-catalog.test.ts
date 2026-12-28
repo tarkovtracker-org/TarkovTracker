@@ -130,6 +130,24 @@ describe('preview catalog refresh', () => {
     await expect(mirrorPreviewCatalog(source, preview)).rejects.toThrow(/import snapshot.*pve/);
     expect(preview.put).not.toHaveBeenCalled();
   });
+  it('mirrors a release published without an optional market catalog', async () => {
+    const { source, preview, manifest } = fixture();
+    delete manifest.entries['market/pve'];
+    source.rows.set(CATALOG_MANIFEST_KEY, json(manifest));
+    await expect(mirrorPreviewCatalog(source, preview)).resolves.toMatchObject({
+      catalogObjects: 51,
+    });
+    expect(preview.rows.get(CATALOG_MANIFEST_KEY)).toEqual(source.rows.get(CATALOG_MANIFEST_KEY));
+  });
+  it('refuses a release without a required catalog', async () => {
+    const { source, preview, manifest } = fixture();
+    delete manifest.entries['hideout/pve'];
+    source.rows.set(CATALOG_MANIFEST_KEY, json(manifest));
+    await expect(mirrorPreviewCatalog(source, preview)).rejects.toThrow(
+      /exact complete catalog scope/
+    );
+    expect(preview.put).not.toHaveBeenCalled();
+  });
   it('leaves the previous pointer active when a staged readback fails', async () => {
     const { source, preview } = fixture();
     const read = preview.read.getMockImplementation()!;

@@ -26,7 +26,8 @@ lifetime.
 
 A market scope that cannot be built before upload is optional. The producer omits
 that scope and publishes the other catalogs if staging succeeds. The run still
-fails, verification reports the missing scope and the preview mirror does not run.
+fails and verification reports the missing scope. The preview mirror still copies the
+published release without it, so preview data does not age out.
 Requests for that market use a last-good cached copy when available and otherwise
 return 404.
 
