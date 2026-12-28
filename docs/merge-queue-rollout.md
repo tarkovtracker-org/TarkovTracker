@@ -55,6 +55,11 @@ For every PR, unresolved review threads, changes requested, drafts and unmerged 
 admission. A bot finding without a thread does not itself hold an ordinary PR. For sensitive PRs it cannot count as clean provider review; independent human review or an admin attestation remains an alternative. Crowdin retains the stricter substantive-finding hold.
 Delayed events for a confirmed completed merge leave statuses untouched. A lingering queue
 ref must match the live PR's merge commit exactly. Incomplete evidence still blocks admission.
+GitHub links no PR to review events on fork PRs, so the
+[fork review resolver](../scripts/ci/review-admission-fork-review.mjs) selects the open PR to
+recheck. An unresolved signal fails the run and leaves statuses untouched. The scheduled recovery
+sweep does not retry it: the sweep covers only admission jobs that never reached a runner. Recheck
+by dispatching `review-admission.yml` with the PR number.
 A green provider check alone is insufficient. The authenticated CodeRabbit summary may report a
 clean result inline or in its dedicated status section. In both formats, the source and covered
 commit IDs must match the current head and the result must report no actionable findings.
