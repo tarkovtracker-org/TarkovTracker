@@ -369,7 +369,8 @@ or strings/language scope, and streams the referenced object. Responses use
 timestamp. A compressed per-colo Cache API copy can
 be reused after the active manifest confirms its immutable key and release. KV
 failure may serve that last-good copy with `X-Cache-Status: STALE`. Without an
-eligible copy, a missing entry or body returns 503. A stale fallback keeps the UI
+eligible copy, a missing entry or body returns 503. The optional `market` instead
+returns 404 when a healthy release does not contain it. A stale fallback keeps the UI
 available and cannot pass release verification.
 
 Direct Pages GET requests for strings, item summaries, full items, task objectives,
@@ -417,6 +418,17 @@ catalog cache and does not read these Pages catalog objects.
 7. Retire the legacy localized producer after consumer promotion and verification.
    Retain the English import snapshot producer and the legacy overlay artifact it
    consumes. Close the issue with the exact release, precompute, and browser evidence.
+
+A change to the scope set, such as adding the optional `market`, has a gap between the
+automatic Pages deployment and the next complete run. Existing catalogs keep serving the
+active release throughout. The market route answers 404 because the release does not
+contain it yet. `verify:overlay` and the preview mirror refuse that release because they
+expect the new set. Dispatch a full run after the merge, then deploy the Edge Functions:
+`admin-cache-purge` keeps its own copy of the dataset list, which decides the last-good
+copies a purge can remove. Release a page that reads the market only after the run is
+verified. On a revert, older readers ignore the extra manifest entries and keep serving,
+but the older verifier and mirror refuse the release until a full run completes on the
+reverted code. The extra objects expire with their seven-day retention.
 
 New incompatible snapshot contracts follow the same producer-before-consumer
 order. Production Pages deploys `main` automatically. Hold a consumer PR in draft

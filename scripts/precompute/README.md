@@ -28,7 +28,7 @@ A market scope that cannot be built before upload is optional. The producer omit
 that scope and publishes the other catalogs if staging succeeds. The run still
 fails, verification reports the missing scope and the preview mirror does not run.
 Requests for that market use a last-good cached copy when available and otherwise
-return 503.
+return 404.
 
 The same run refreshes three independent whole English import snapshots. Their
 scope, age, progress-critical task/objective structure, and overlay provenance

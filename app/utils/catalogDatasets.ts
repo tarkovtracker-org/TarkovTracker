@@ -21,6 +21,11 @@ export function isUpstreamOnlyCatalog(
 ): dataset is (typeof UPSTREAM_ONLY_CATALOGS)[number] {
   return (UPSTREAM_ONLY_CATALOGS as readonly string[]).includes(dataset);
 }
+/** No page depends on these yet, so a release may be published without them. */
+const OPTIONAL_CATALOGS: readonly string[] = ['market'] satisfies CatalogDataset[];
+export function isOptionalCatalog(dataset: string): boolean {
+  return OPTIONAL_CATALOGS.includes(dataset);
+}
 // Uncompressed limits leave growth room above the verified 1.183 production release.
 const KIB = 1024;
 const MIB = KIB * KIB;

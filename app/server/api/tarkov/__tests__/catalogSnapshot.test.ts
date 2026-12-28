@@ -297,10 +297,15 @@ describe('catalog snapshot routes', () => {
     });
     const upstream = vi.fn();
     vi.stubGlobal('fetch', upstream);
-    const { request, get } = serve('market', 'market/pve');
+    const { request, get, manifest } = serve('market', 'market/pve');
     const url = 'https://example.test/?gameMode=pve';
     expect(await (await request(new Request(url))).text()).toBe(body);
     await Promise.all(writes);
+    // A later release without this market keeps serving the last-good copy.
+    manifest.entries = {};
+    const omitted = await request(new Request(url));
+    expect(omitted.headers.get('X-Cache-Status')).toBe('STALE');
+    expect(await omitted.text()).toBe(body);
     get.mockRejectedValue(new Error('KV unavailable'));
     const stale = await request(new Request(url));
     expect(stale.headers.get('X-Cache-Status')).toBe('STALE');
@@ -309,6 +314,29 @@ describe('catalog snapshot routes', () => {
     expect(otherMode.status).toBe(503);
     expect(upstream).not.toHaveBeenCalled();
   });
+  it('answers 404 for a market the healthy active release does not contain yet', async () => {
+    const { request, manifest } = serve('market', 'hideout/regular');
+    const pending = await request(new Request('https://example.test/'));
+    expect(pending.status).toBe(404);
+    expect(pending.headers.get('Cache-Control')).toBe('no-store');
+    // An unusable manifest is still an outage, not an unpublished catalog.
+    manifest.completedAt = Number.NaN;
+    expect((await request(new Request('https://example.test/'))).status).toBe(503);
+  });
+  it('keeps 503 when the active release lacks a required catalog', async () => {
+    const { request } = serve('items', 'hideout/regular');
+    expect((await request(new Request('https://example.test/'))).status).toBe(503);
+  });
+  it.each(CATALOG_DATASETS.filter((dataset) => dataset !== 'market'))(
+    'serves %s from a release published before the market existed',
+    async (dataset) => {
+      const { request, manifest } = serve(dataset, `${dataset}/regular`);
+      expect(Object.keys(manifest.entries)).not.toContain('market/regular');
+      const response = await request(new Request('https://example.test/'));
+      expect(response.status).toBe(200);
+      expect(response.headers.get('X-Cache-Status')).toBe('PRECOMPUTE');
+    }
+  );
   it.each(CATALOG_DATASETS)('reads the same %s snapshot in every language', async (dataset) => {
     const { get, request, key } = serve(dataset, dataset + '/pve');
     for (const lang of CATALOG_LANGUAGES) {

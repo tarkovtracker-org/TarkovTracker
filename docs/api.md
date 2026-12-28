@@ -382,8 +382,9 @@ Fetches map spawn point data.
 ### GET /api/tarkov/market
 
 Accepts `gameMode`. Returns flea and trader prices, flea restrictions, barters and crafts from the
-neutral release, with no strings references. It returns `503` until a release containing the
-`market` scope has been published. See [market snapshot](systems/game-data.md#market-snapshot).
+neutral release, with no strings references. It returns `404` when the active release does not
+contain that mode's market and no last-good copy exists, as after the first deployment. Storage or
+manifest failures return `503`. See [market snapshot](systems/game-data.md#market-snapshot).
 
 ### GET /api/tarkov/achievements
 

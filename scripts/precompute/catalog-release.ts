@@ -12,6 +12,7 @@ import {
   CATALOG_DATASETS,
   CATALOG_LANGUAGES,
   CATALOG_MANIFEST_KEY,
+  isOptionalCatalog,
   isUpstreamOnlyCatalog,
 } from '@/utils/catalogDatasets';
 import { collectGameDataStrings } from '@/utils/gameDataStrings';
@@ -26,10 +27,12 @@ import type { CatalogDataset, CatalogRelease } from '@/utils/catalogDatasets';
 type Payload = { data: unknown; dataOverlay?: unknown };
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
-/** No page depends on these yet, so their sources must not hold back the other catalogs. */
-const OPTIONAL_DATASETS = new Set<CatalogDataset>(['market']);
 type Builders = {
-  buildNeutralCatalog: (dataset: CatalogDataset, mode: ValidGameMode) => Promise<Payload>;
+  buildNeutralCatalog: (
+    dataset: CatalogDataset,
+    mode: ValidGameMode,
+    build?: { hideout?: Payload }
+  ) => Promise<Payload>;
   buildCatalogStrings: (lang: string, referenced: Set<string>) => Promise<Payload>;
 };
 type Entry = CatalogRelease['entries'][string];
@@ -65,9 +68,10 @@ async function buildCatalog(
   builders: Builders,
   dataset: CatalogDataset,
   mode: ValidGameMode,
-  overlaySha: string
+  overlaySha: string,
+  hideout?: Payload
 ) {
-  const payload = await builders.buildNeutralCatalog(dataset, mode);
+  const payload = await builders.buildNeutralCatalog(dataset, mode, { hideout });
   checkCatalog(dataset, payload, overlaySha);
   return payload;
 }
@@ -79,12 +83,15 @@ async function stageOptionalCatalog(
   dataset: CatalogDataset,
   mode: ValidGameMode,
   overlaySha: string,
-  failures: string[]
+  failures: string[],
+  hideout?: Payload
 ) {
   const scope = `${dataset}/${mode}`;
   try {
-    stage(queue, kv, scope, await buildCatalog(builders, dataset, mode, overlaySha));
+    stage(queue, kv, scope, await buildCatalog(builders, dataset, mode, overlaySha, hideout));
   } catch (error) {
+    // A stopped queue means a required upload failed, which rejects the whole release.
+    if (error instanceof UploadQueueStopped) throw error;
     failures.push(`${scope}: ${errorMessage(error)}`);
   }
 }
@@ -98,13 +105,16 @@ async function stageModeCatalogs(
   failures: string[]
 ) {
   let aliases: ReturnType<typeof readTaskAliasLedgerFromCatalog>;
+  // The market takes its crafts from this copy, so both scopes publish the same recipes.
+  let hideout: Payload | undefined;
   for (const dataset of CATALOG_DATASETS) {
     // Optional catalogs hold no strings or task aliases, so they skip the checks below.
-    if (OPTIONAL_DATASETS.has(dataset)) {
-      await stageOptionalCatalog(queue, kv, builders, dataset, mode, overlaySha, failures);
+    if (isOptionalCatalog(dataset)) {
+      await stageOptionalCatalog(queue, kv, builders, dataset, mode, overlaySha, failures, hideout);
       continue;
     }
     const payload = await buildCatalog(builders, dataset, mode, overlaySha);
+    if (dataset === 'hideout') hideout = payload;
     if (dataset === 'tasks-core') aliases = readTaskAliasLedgerFromCatalog(payload.data);
     assertCatalogTaskAliases(dataset, payload.data, mode, aliases);
     collectGameDataStrings(payload.data, references);

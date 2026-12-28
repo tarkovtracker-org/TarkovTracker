@@ -58,7 +58,7 @@ describe('neutral catalog publication', () => {
     expect(Object.keys(manifest.entries)).toHaveLength(
       3 * (CATALOG_DATASETS.length + 1) + CATALOG_LANGUAGES.length
     );
-    expect(build.buildNeutralCatalog.mock.calls).toEqual(
+    expect(build.buildNeutralCatalog.mock.calls.map(([dataset, mode]) => [dataset, mode])).toEqual(
       ['regular', 'pve', 'pvp-season'].flatMap((mode) =>
         CATALOG_DATASETS.map((dataset) => [dataset, mode])
       )
@@ -190,6 +190,49 @@ describe('neutral catalog publication', () => {
       );
     }
   );
+  it('builds each market from the hideout catalog published for the same mode', async () => {
+    const build = builders();
+    const healthy = build.buildNeutralCatalog.getMockImplementation()!;
+    const hideouts = new Map<string, unknown>();
+    const received = new Map<string, unknown>();
+    await publishCatalogRelease(
+      memoryStore(),
+      {
+        ...build,
+        buildNeutralCatalog: async (dataset, mode, options) => {
+          const payload = { ...(await healthy(dataset, mode)) };
+          if (dataset === 'hideout') hideouts.set(mode, payload);
+          if (dataset === 'market') received.set(mode, options?.hideout);
+          return payload;
+        },
+      },
+      'sha'
+    );
+    expect([...received.keys()]).toEqual(['regular', 'pve', 'pvp-season']);
+    for (const [mode, hideout] of received) expect(hideout).toBe(hideouts.get(mode));
+  });
+  it('stops building when a required upload failed before the market was staged', async () => {
+    const kv = memoryStore();
+    const build = builders();
+    const healthy = build.buildNeutralCatalog.getMockImplementation()!;
+    const write = kv.put.getMockImplementation()!;
+    let failed = false;
+    kv.put.mockImplementation(async (key, body) => {
+      if (!key.includes('/achievements/')) return write(key, body);
+      failed = true;
+      throw new Error('KV write refused');
+    });
+    build.buildNeutralCatalog.mockImplementation(async (dataset, mode) => {
+      if (dataset === 'market') {
+        await vi.waitFor(() => expect(failed).toBe(true));
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      return healthy(dataset, mode);
+    });
+    const report = await catalogReleaseReport(kv, build, 'sha');
+    expect(report).toEqual({ catalogRelease: undefined, catalogReleaseError: 'KV write refused' });
+    expect(build.buildNeutralCatalog.mock.calls.map(([, mode]) => mode)).not.toContain('pve');
+  });
   it('rejects oversized uncompressed catalog data before any KV write', async () => {
     const kv = memoryStore();
     const build = builders();

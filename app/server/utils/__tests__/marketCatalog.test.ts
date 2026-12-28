@@ -178,6 +178,25 @@ describe('market catalog', () => {
       outputs: [{ item: 'wanted', count: 2 }],
     });
   });
+  it('takes crafts from a hideout catalog the caller already built', async () => {
+    const { fetcher, options } = upstream(responses('regular'));
+    const hideout = await buildNeutralCatalog('hideout', 'regular', {
+      snapshot,
+      upstream: options,
+    });
+    const direct = await buildNeutralCatalog('market', 'regular', { snapshot, upstream: options });
+    fetcher.mockClear();
+    const reused = await buildNeutralCatalog('market', 'regular', {
+      snapshot,
+      upstream: options,
+      hideout,
+    });
+    expect(fetcher.mock.calls.map(([url]) => url.split('/').at(-1)).sort()).toEqual([
+      'barters',
+      'items',
+    ]);
+    expect(reused).toEqual(direct);
+  });
   it('applies overlay item corrections and additions', async () => {
     const { options } = upstream(responses('regular'));
     const payload = await buildNeutralCatalog('market', 'regular', {

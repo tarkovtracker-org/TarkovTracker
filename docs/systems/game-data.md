@@ -51,7 +51,7 @@ Search and filters show matches from collapsed groups.
 `/api/tarkov/market` holds flea and trader prices, flea restrictions, barters and crafts for one
 mode. Trader offers keep their native `price` and `currency` beside `priceRUB`. It contains no
 translatable text, so it needs no strings bundle. Crafts are derived from the
-corrected hideout catalog. It is produced with the other catalogs, so prices are as old as the last
+corrected hideout catalog, and the producer reuses the copy it publishes for that mode. It is produced with the other catalogs, so prices are as old as the last
 successful precompute run (normally up to 12 hours). If its sources fail or are empty, the release is
 published without that mode's market entry and the run fails, so the other catalogs stay current.
 `scannedAt` records when upstream last saw

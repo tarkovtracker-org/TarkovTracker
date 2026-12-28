@@ -49,7 +49,12 @@ export type NeutralCatalogPayload = {
   data: Record<string, unknown>;
   dataOverlay?: OverlayMeta;
 };
-type BuildOptions = { snapshot?: NeutralOverlaySnapshot; upstream?: TarkovJsonOptions };
+type BuildOptions = {
+  snapshot?: NeutralOverlaySnapshot;
+  upstream?: TarkovJsonOptions;
+  /** The mode's hideout catalog, when the caller already built it from the same overlay. */
+  hideout?: { data: unknown };
+};
 const DATASET_ROWS: Record<CatalogDataset, string[]> = {
   bootstrap: ['playerLevels'],
   'tasks-core': ['tasks', 'maps', 'traders'],
@@ -116,12 +121,14 @@ async function editionsCatalog(
 async function marketCatalog(
   snapshot: NeutralOverlaySnapshot,
   gameMode: ValidGameMode,
-  options: TarkovJsonOptions
+  options: TarkovJsonOptions,
+  builtHideout?: BuildOptions['hideout']
 ): Promise<NeutralCatalogPayload> {
   const [sources, hideout] = await Promise.all([
     createTarkovJsonMarketFetcher(options)(),
-    buildNeutralCatalog('hideout', gameMode, { snapshot, upstream: options }),
+    builtHideout ?? buildNeutralCatalog('hideout', gameMode, { snapshot, upstream: options }),
   ]);
+  const { hideoutStations } = hideout.data as { hideoutStations?: unknown };
   const items = await applyOverlay(
     // Upstream keys items by ID, and the overlay only applies to an array.
     { data: { items: toRecordArray(sources.items) as unknown as TarkovItem[] } },
@@ -132,7 +139,7 @@ async function marketCatalog(
       ...adaptMarketSnapshot({
         ...sources,
         items: items.data.items,
-        hideoutStations: hideout.data.hideoutStations,
+        hideoutStations,
       }),
     },
     dataOverlay: snapshot.meta,
@@ -169,7 +176,7 @@ export async function buildNeutralCatalog(
     return bindOverlayLocaleTargets(response, snapshot, gameMode, true);
   }
   if (dataset === 'market') {
-    const response = await marketCatalog(snapshot, gameMode, options);
+    const response = await marketCatalog(snapshot, gameMode, options, build.hideout);
     assertCatalogRows(dataset, response);
     return response;
   }
