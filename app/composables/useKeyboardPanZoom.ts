@@ -67,8 +67,13 @@ const PAN_ZOOM_CODES: ReadonlyMap<string, PanZoomKey> = new Map([
   ['KeyQ', 'zoom-out'],
 ]);
 const printedKey = (event: KeyIdentity) => event.key.toLowerCase();
-const heldKeyId = (event: KeyIdentity) =>
-  event.code && event.code !== 'Unidentified' ? event.code : printedKey(event);
+const keyIdentity = (event: KeyIdentity): KeyIdentity => ({
+  code: event.code === 'Unidentified' ? '' : event.code,
+  key: printedKey(event),
+});
+// Some keyboards report a physical code on only one side of a press.
+const sameKey = (a: KeyIdentity, b: KeyIdentity) =>
+  a.code && b.code ? a.code === b.code : a.key === b.key;
 type PanZoomKeyReader = (event: KeyIdentity) => PanZoomKey | undefined;
 type ShortcutMatcher = (event: KeyIdentity, letter: string) => boolean;
 const PAN_ZOOM_KEY_READERS: Record<PanZoomKeyMatch, PanZoomKeyReader> = {
@@ -134,7 +139,14 @@ const hasCommandModifier = (event: KeyboardEvent): boolean =>
  */
 export function useKeyboardPanZoom(options: KeyboardPanZoomOptions) {
   // W and ArrowUp can be held independently even though both mean up.
-  const heldKeys = new Map<string, PanZoomKey>();
+  const heldKeys = new Map<KeyIdentity, PanZoomKey>();
+  const findHeldKey = (event: KeyboardEvent) => {
+    const identity = keyIdentity(event);
+    for (const held of heldKeys.keys()) {
+      if (sameKey(held, identity)) return held;
+    }
+    return identity;
+  };
   let directions: PanZoomDirections = { x: 0, y: 0, zoom: 0 };
   const updateDirections = () => {
     directions = resolvePanZoomDirections(new Set(heldKeys.values()));
@@ -178,7 +190,7 @@ export function useKeyboardPanZoom(options: KeyboardPanZoomOptions) {
     if (!acceptsKeydown(event)) return;
     event.preventDefault();
     options.onHold?.();
-    const id = heldKeyId(event);
+    const id = findHeldKey(event);
     if (heldKeys.get(id) !== key) {
       heldKeys.set(id, key);
       updateDirections();
@@ -194,7 +206,7 @@ export function useKeyboardPanZoom(options: KeyboardPanZoomOptions) {
     if (key) hold(key, event);
   };
   const onKeyup = (event: KeyboardEvent) => {
-    if (!heldKeys.delete(heldKeyId(event))) return;
+    if (!heldKeys.delete(findHeldKey(event))) return;
     if (!heldKeys.size) stop();
     else updateDirections();
   };
