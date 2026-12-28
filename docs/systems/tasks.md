@@ -738,9 +738,9 @@ finished map reports a marker draw through `objectiveDraw`, which stays 0 while 
 artwork loads. A new jump replaces the pending one. Choosing another map, closing the map or leaving
 the page drops it, but the jump's own map switch does not. After 10 seconds it is dropped with a
 warning. A jump to a merged variant, such as Night Factory, selects the map that the picker lists.
-Task-card jump buttons, markers and jump targets share the rules in `mapLocations.ts`: a zone needs
-a map and either three outline points or a position, and a possible location needs a map and
-positions. GPS fallbacks require both coordinates. Zero is valid on either axis.
+Task-card jump buttons, markers and jump targets share the drawable-location rules in
+[mapLocations.ts](../../app/utils/maps/mapLocations.ts), so a button appears only when the map can
+draw the objective.
 An objective with several places is framed with all of them in view and highlighted, clear of the
 popup and an open options panel (small maps close the panel). When a plant or
 mark objective needs one item and has several places, `objectiveSpots.ts` counts the choices, and the
