@@ -120,11 +120,18 @@ describe('shell raid map navigation', () => {
     expect(router.currentRoute.value.query.map).toBe('woods');
     expect(session.consumeMapTrigger).not.toHaveBeenCalled();
   });
-  it('cancels navigation when the tab becomes hidden during the handoff', async () => {
+  it('waits when the tab becomes hidden during the handoff and resumes once seen', async () => {
     await router.push('/');
     const clearHandoff = vi.fn();
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const setHidden = (isHidden: boolean) => {
+      hidden.mockReturnValue(isHidden);
+      state.mockReturnValue(isHidden ? 'hidden' : 'visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
     const prepareMapEntry = vi.fn(async () => {
-      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      if (prepareMapEntry.mock.calls.length === 1) setHidden(true);
       return clearHandoff;
     });
     const { session } = begin('screenshot', prepareMapEntry);
@@ -132,6 +139,11 @@ describe('shell raid map navigation', () => {
     await settleNavigation();
     expect(router.currentRoute.value.path).toBe('/');
     expect(clearHandoff).toHaveBeenCalledOnce();
+    // Other tabs saw the first claim, so a second one would be refused.
+    session.consumeMapTrigger.mockReturnValue(false);
+    setHidden(false);
+    await settleNavigation();
+    expect(router.currentRoute.value.fullPath).toBe('/tasks/maps?map=factory');
   });
   it.each([
     ['screenshot', '/storyline'],
