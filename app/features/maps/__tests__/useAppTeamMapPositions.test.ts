@@ -7,7 +7,6 @@ import {
   provideAppTeamMapPositions,
   type TeamMapPositionsSession,
 } from '@/features/maps/composables/useAppTeamMapPositions';
-import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
 interface FakeTeam {
   members: string[];
   memberProfiles: Record<string, { displayName: string | null }>;
@@ -85,7 +84,7 @@ function createServer() {
 }
 const TEAM = 'team-1';
 type Server = ReturnType<typeof createServer>;
-type OwnPosition = Pick<RaidPositionSession, 'position' | 'confirmedMapId' | 'scopedMapId'>;
+type OwnPosition = Parameters<typeof provideAppTeamMapPositions>[0];
 const wrappers: { unmount: () => void }[] = [];
 function startPlayer(server: Server, id: string, roster: string[]) {
   const position: OwnPosition['position'] = shallowRef(null);
@@ -100,11 +99,18 @@ function startPlayer(server: Server, id: string, roster: string[]) {
     team,
   };
   starting.player = context;
+  const hiddenReaders = ref(0);
+  const readWhileHidden = () => {
+    hiddenReaders.value += 1;
+    return () => {
+      hiddenReaders.value -= 1;
+    };
+  };
   let session!: TeamMapPositionsSession;
   const wrapper = mount(
     defineComponent({
       setup() {
-        session = provideAppTeamMapPositions({ position, scopedMapId });
+        session = provideAppTeamMapPositions({ position, readWhileHidden, scopedMapId });
         return () => null;
       },
     })
@@ -117,7 +123,17 @@ function startPlayer(server: Server, id: string, roster: string[]) {
     Object.fromEntries(
       session.members.value.flatMap(({ id: member, point }) => (point ? [[member, point.x]] : []))
     );
-  return { capture, position, scopedMapId, sees, session, system: context.system, team, wrapper };
+  return {
+    capture,
+    hiddenReaders,
+    position,
+    scopedMapId,
+    sees,
+    session,
+    system: context.system,
+    team,
+    wrapper,
+  };
 }
 function startTeam(ids: string[], supporters: string[]) {
   const server = createServer();
@@ -152,6 +168,19 @@ describe('team map positions', () => {
     // Ana looks the same to everyone, including in her own panel.
     const ana = players[3]!.session.members.value.find(({ id }) => id === 'ana');
     expect(ana!.color).toEqual(players[0]!.session.ownColor.value);
+  });
+  it('reads screenshots behind the game only while sharing', async () => {
+    const { players } = startTeam(['ana', 'ben'], ['ana']);
+    const ana = players[0]!;
+    ana.session.watchFromMap();
+    await settle();
+    expect(ana.hiddenReaders.value).toBe(0);
+    ana.session.setSharing(true);
+    await settle();
+    expect(ana.hiddenReaders.value).toBe(1);
+    ana.session.setSharing(false);
+    await settle();
+    expect(ana.hiddenReaders.value).toBe(0);
   });
   it('does nothing for a team without a supporter until one starts', async () => {
     const { players, server } = startTeam(['ana', 'ben'], []);

@@ -36,7 +36,9 @@ export interface TeamMapMember {
   ageMs: number;
   stale: boolean;
 }
-type OwnPosition = Pick<RaidPositionSession, 'position' | 'confirmedMapId' | 'scopedMapId'>;
+type OwnPosition = Pick<RaidPositionSession, 'position' | 'confirmedMapId' | 'scopedMapId'> & {
+  readWhileHidden: () => () => void;
+};
 /** Which account and team this tab is acting for, and who is in it. */
 function useTeamScope() {
   const supabase = useNuxtApp().$supabase;
@@ -193,12 +195,14 @@ export function provideAppTeamMapPositions(raid: OwnPosition) {
     { immediate: true }
   );
   watch(scope.scope, received.reset);
-  // The game usually covers this tab. Without the hold, teammates who open the map a minute
-  // later would find nobody left to answer them.
+  // The game usually covers this tab. Without these, new screenshots would wait until the player
+  // comes back, and teammates who open the map a minute later would find nobody to answer them.
   watch(
     sharing,
     (enabled, _previous, onCleanup) => {
-      if (enabled) onCleanup(holdRealtimeInBackground());
+      if (!enabled) return;
+      const releases = [holdRealtimeInBackground(), raid.readWhileHidden()];
+      onCleanup(() => releases.forEach((release) => release()));
     },
     { immediate: true }
   );

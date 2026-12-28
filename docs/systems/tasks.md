@@ -191,9 +191,13 @@ position belongs to and on that map's merged variants. Without a confirmed raid 
 the sharer has open, so a sharer on the wrong map appears on the wrong map. Browsers without folder
 access can follow teammates but not share.
 
-Reading a new screenshot still needs a visible tab. A sharing tab that is covered by the game keeps its
-Realtime socket for up to 60 minutes instead of 60 seconds so that it can answer teammates, and
-Realtime heartbeats run in a Web Worker because browsers slow timers down in hidden tabs.
+The game usually covers the tab, so a sharing tab keeps working while it is hidden. It reads new
+screenshots when the browser reports a change in the folder (`FileSystemObserver`), with a slower
+poll where that is missing. Browsers can slow that poll to about once a minute. Without sharing, a
+hidden tab still pauses scanning. Auto-switch map waits until the tab is visible again, and
+Screenshot cleanup keeps files captured while it was hidden. The Realtime socket stays up for 60
+minutes hidden instead of 60 seconds, and its heartbeats run in a Web Worker because browsers slow
+timers down in hidden tabs.
 
 ## Filters and page settings
 

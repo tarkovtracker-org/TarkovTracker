@@ -114,6 +114,27 @@ describe('shell raid map navigation', () => {
     expect(router.currentRoute.value.query.map).toBe('woods');
     expect(session.consumeMapTrigger).not.toHaveBeenCalled();
   });
+  it('opens the raid map once visible after a screenshot was read behind the game', async () => {
+    await router.push('/tasks/maps?map=woods');
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const { session } = begin();
+    session.position.value = point;
+    await settleNavigation();
+    expect(router.currentRoute.value.query.map).toBe('woods');
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    await settleNavigation();
+    expect(router.currentRoute.value.query.map).toBe('factory');
+  });
+  it('does not retry the raid-start switch when the tab becomes visible', async () => {
+    await router.push('/settings');
+    const { session } = begin('raid_start');
+    await router.push('/');
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    await settleNavigation();
+    expect(router.currentRoute.value.path).toBe('/');
+    expect(session.consumeMapTrigger).not.toHaveBeenCalled();
+  });
   it('cancels navigation when the tab becomes hidden during the handoff', async () => {
     await router.push('/');
     const clearHandoff = vi.fn();

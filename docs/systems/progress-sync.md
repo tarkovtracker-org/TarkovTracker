@@ -217,7 +217,8 @@ its restore through Settings, and verifies the restored level in Supabase and a 
   30–45 seconds using a single-flight read and 15-second snapshot deadline. Join/rejoin
   requests a fresh snapshot, even when an older read is pending. Clear the warning only
   after the catch-up succeeds. Pause when hidden/offline, refresh on return and cancel on teardown.
-- After 60 seconds hidden, the shared transport disconnects without removing its channels.
+- After 60 seconds hidden, the shared transport disconnects without removing its channels. A tab
+  sharing [team positions](./tasks.md#team-positions) stays connected for up to 60 minutes.
   Wait for the pending disconnect and access token when visible. Gate new subscriptions on
   that token. Retry a thrown session read/connect once. The SDK owns socket retry; auth,
   connectivity or a later connect attempt can also resume it. REST and saves can proceed

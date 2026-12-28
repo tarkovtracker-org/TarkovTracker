@@ -1,4 +1,4 @@
-import { useStorage } from '@vueuse/core';
+import { useEventListener, useStorage } from '@vueuse/core';
 import { raidMapTrigger, type RaidMapFollowMode } from '@/features/maps/utils/raidMapFollow';
 import { logger } from '@/utils/logger';
 import { getQueryString, queueQueryWrite } from '@/utils/routeHelpers';
@@ -83,12 +83,16 @@ export function useRaidMapNavigation(
       enqueueNavigation(path, event, id);
     }
   }
-  watch(
-    [trigger, mapId],
-    ([event, id]) => {
-      if (!event || !id) return;
-      navigateIfAllowed(event, id);
-    },
-    { flush: 'post' }
+  function followRaid() {
+    if (trigger.value && mapId.value) navigateIfAllowed(trigger.value, mapId.value);
+  }
+  watch([trigger, mapId], followRaid, { flush: 'post' });
+  // A sharing tab reads screenshots behind the game, so the switch waits until it is visible.
+  useEventListener(
+    () => globalThis.document,
+    'visibilitychange',
+    () => {
+      if (session.autoSwitchMode.value === 'screenshot') followRaid();
+    }
   );
 }
