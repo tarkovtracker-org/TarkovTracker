@@ -1,7 +1,7 @@
-import catalog from './factory.json' with { type: 'json' };
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
+import catalog from './factory.json' with { type: 'json' };
 import { APP_ORIGIN, SUPABASE_ORIGIN, assertLocalSupabase } from './targets.mjs';
 assertLocalSupabase();
 test.skip(process.env.SIGNED_IN_TEAMS !== '1', 'Requires disposable team Edge Functions.');
