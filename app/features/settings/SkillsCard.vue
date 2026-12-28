@@ -140,6 +140,7 @@
     type SkillCategory,
     type SkillSortMode,
   } from '@/utils/constants';
+  import { preferredScrollBehavior } from '@/utils/motion';
   import { getQueryString } from '@/utils/routeHelpers';
   import { classifySkillLevelKeystroke, formatSkillName } from '@/utils/skillHelpers';
   type GameSkill = ReturnType<typeof useSkillCalculation>['allGameSkills']['value'][number];
@@ -411,7 +412,7 @@
   const highlightSkillCard = (skillKey: string, element: HTMLElement) => {
     clearSkillHighlight();
     highlightedSkillKey.value = skillKey;
-    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    element.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
     skillHighlightTimeout.value = setTimeout(() => {
       highlightedSkillKey.value = null;
       skillHighlightTimeout.value = null;

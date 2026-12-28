@@ -400,6 +400,37 @@ describe('TaskFilterBar', () => {
     await availableButton!.trigger('click');
     expect(wrapper.emitted('pin-status')).toEqual([['available']]);
   });
+  it('keeps the selected map focusable so keyboard focus is not lost on select', async () => {
+    const { TaskFilterBar, preferencesStore } = await setup({
+      preferencesStore: { getTaskPrimaryView: 'maps', getTaskMapView: 'customs' },
+      maps: [
+        { id: 'customs', name: 'Customs' },
+        { id: 'woods', name: 'Woods' },
+      ],
+    });
+    const wrapper = mountTaskFilterBar(TaskFilterBar);
+    const selected = wrapper.findAll('button').find((button) => button.text().includes('Customs'));
+    expect(selected!.attributes('aria-pressed')).toBe('true');
+    expect(selected!.attributes('disabled')).toBeUndefined();
+    await selected!.trigger('click');
+    expect(preferencesStore.setTaskMapView).not.toHaveBeenCalled();
+  });
+  it('keeps the selected trader focusable so keyboard focus is not lost on select', async () => {
+    const { TaskFilterBar, preferencesStore } = await setup({
+      preferencesStore: { getTaskPrimaryView: 'graph', getTaskTraderView: 'trader-1' },
+      sortedTraders: [
+        { id: 'trader-1', name: 'Trader One' },
+        { id: 'trader-2', name: 'Trader Two' },
+      ],
+      traderCounts: { 'trader-1': 2, 'trader-2': 1 },
+    });
+    const wrapper = mountTaskFilterBar(TaskFilterBar);
+    const selected = findTraderButton(wrapper, 'Trader One');
+    expect(selected!.attributes('aria-pressed')).toBe('true');
+    expect(selected!.attributes('disabled')).toBeUndefined();
+    await selected!.trigger('click');
+    expect(preferencesStore.setTaskTraderView).not.toHaveBeenCalled();
+  });
   it('counts traders for the status the graph is showing', async () => {
     const { TaskFilterBar, calculateTraderCounts } = await setup({
       preferencesStore: { getTaskPrimaryView: 'graph' },

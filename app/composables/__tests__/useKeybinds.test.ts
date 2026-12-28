@@ -5,7 +5,7 @@ const createPreferencesStore = (omnibar: string, undo: string) => ({
   getKeybindOmnibar: omnibar,
   getKeybindUndo: undo,
 });
-const setup = async (omnibar: string, undo: string) => {
+const setup = async (omnibar: string, undo: string, idle = Promise.resolve()) => {
   const preferencesStore = createPreferencesStore(omnibar, undo);
   const undoLastAction = vi.fn();
   vi.resetModules();
@@ -16,10 +16,7 @@ const setup = async (omnibar: string, undo: string) => {
     useActionHistoryStore: () => ({ undoLastAction }),
   }));
   vi.doMock('@/utils/idleScheduler', () => ({
-    queueIdleTask: (task: () => void) => {
-      task();
-      return Promise.resolve();
-    },
+    queueIdleTask: (task: () => void) => idle.then(task),
   }));
   const { useKeybinds } = await import('@/composables/useKeybinds');
   const Component = defineComponent({
@@ -174,5 +171,22 @@ describe('useKeybinds', () => {
     press({ key: '/' });
     expect(undoLastAction).not.toHaveBeenCalled();
     expect(toggleSpy).not.toHaveBeenCalled();
+  });
+  it('ignores delayed shortcut registration after unmount and remount', async () => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    const previous = await setup('ctrl+k', 'ctrl+z', promise);
+    previous.wrapper.unmount();
+    const current = await setup('ctrl+k', 'ctrl+z');
+    try {
+      resolve(undefined);
+      await flushPromises();
+      press({ key: 'z', ctrlKey: true });
+      press({ key: '/' });
+      expect(previous.undoLastAction).not.toHaveBeenCalled();
+      expect(current.undoLastAction).toHaveBeenCalledOnce();
+      expect(toggleSpy).toHaveBeenCalledOnce();
+    } finally {
+      current.wrapper.unmount();
+    }
   });
 });

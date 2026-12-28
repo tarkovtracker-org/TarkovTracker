@@ -162,6 +162,49 @@ describe('AppSearch', () => {
     await vi.advanceTimersByTimeAsync(250);
     expect(push).toHaveBeenCalledWith({ path: '/tasks', query: { task: 't1' } });
   });
+  it('cancels a queued jump when the query changes before results arrive', async () => {
+    await mountSearch();
+    input().element.focus();
+    await input().setValue('gunsmith');
+    await press('Enter');
+    await input().setValue('workbench');
+    await vi.advanceTimersByTimeAsync(250);
+    expect(push).not.toHaveBeenCalled();
+    await press('Enter');
+    expect(push).toHaveBeenCalledWith({ path: '/hideout', query: { station: 'h1' } });
+  });
+  it('cancels a queued jump even when reverting to the last settled query', async () => {
+    await mountSearch();
+    await typeQuery('workbench');
+    await input().setValue('gunsmith');
+    await press('Enter');
+    await input().setValue('workbench');
+    await vi.advanceTimersByTimeAsync(250);
+    expect(push).not.toHaveBeenCalled();
+    expect(listboxShown()).toBe(true);
+  });
+  it('does not let arrow keys select a previous query while results are pending', async () => {
+    await mountSearch();
+    await typeQuery('workbench');
+    await input().setValue('gunsmith');
+    await press('ArrowDown');
+    await press('Enter');
+    expect(push).not.toHaveBeenCalled();
+    expect(listboxShown()).toBe(false);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(push).toHaveBeenCalledExactlyOnceWith({ path: '/tasks', query: { task: 't1' } });
+  });
+  it('applies the new page filter immediately even when previous matches existed', async () => {
+    setRoute('tasks', '/tasks');
+    await mountSearch();
+    await typeQuery('workbench');
+    await input().setValue('gunsmith');
+    await press('ArrowDown');
+    await press('Enter');
+    expect(replace).toHaveBeenLastCalledWith({ query: { q: 'gunsmith' } });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(push).not.toHaveBeenCalled();
+  });
   it('commits a pending page query when focus leaves the box', async () => {
     setRoute('tasks', '/tasks');
     await mountSearch();

@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-[1100px] w-full space-y-6">
-    <div class="space-y-3">
+    <div class="space-y-3" aria-hidden="true">
       <div
         class="bg-surface-900 border-surface-700/50 space-y-3 rounded-lg border px-3 py-3 shadow-sm sm:px-4"
       >
@@ -25,7 +25,10 @@
         <USkeleton v-for="i in 6" :key="`status-${i}`" class="h-8 w-24" />
       </div>
     </div>
-    <div class="bg-surface-900 border-surface-700/50 rounded-lg border p-4 shadow-sm">
+    <div
+      class="bg-surface-900 border-surface-700/50 rounded-lg border p-4 shadow-sm"
+      aria-hidden="true"
+    >
       <div class="flex items-start justify-between gap-3">
         <div class="space-y-2">
           <USkeleton class="h-5 w-40 rounded" />
@@ -34,7 +37,7 @@
         <USkeleton class="h-8 w-8" />
       </div>
     </div>
-    <div class="space-y-4">
+    <div class="space-y-4" aria-hidden="true">
       <div
         v-for="i in 4"
         :key="i"
@@ -67,7 +70,7 @@
         </div>
       </div>
     </div>
-    <div class="flex items-center justify-center py-2">
+    <div role="status" class="flex items-center justify-center py-2">
       <UIcon name="i-mdi-loading" class="text-surface-400 mr-2 h-5 w-5 animate-spin" />
       <span class="text-surface-400 text-sm">{{ t('page.tasks.loading') }}</span>
     </div>

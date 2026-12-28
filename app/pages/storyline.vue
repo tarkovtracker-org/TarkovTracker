@@ -58,6 +58,7 @@
   import StorylineChapterNav from '@/features/storyline/components/StorylineChapterNav.vue';
   import { useStorylineRouteFocus } from '@/features/storyline/useStorylineRouteFocus';
   import { useTarkovStore } from '@/stores/useTarkov';
+  import { preferredScrollBehavior } from '@/utils/motion';
   import { getQueryString } from '@/utils/routeHelpers';
   import { createStoryProgressToggles } from '@/utils/storyline/objectives';
   const { t } = useI18n({ useScope: 'global' });
@@ -89,7 +90,8 @@
   const selectChapter = (chapterId: string) => {
     selectedChapterId.value = chapterId;
     const top = detailRef.value?.getBoundingClientRect().top ?? 0;
-    if (top < 0) detailRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (top < 0)
+      detailRef.value?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });
   };
   // Registered before the focus watcher so a deep-linked chapter renders before it is focused.
   watch(

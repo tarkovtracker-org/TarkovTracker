@@ -150,6 +150,8 @@
     })),
   }));
   const groups = computed<AppSearchGroup[]>(() => {
+    // Until the debounce settles, the results belong to the previous query.
+    if (isPending.value) return [];
     let nextIndex = 0;
     const toOption = (target: AppSearchTarget): AppSearchOption => {
       const index = nextIndex++;
@@ -209,6 +211,7 @@
   };
   // Only typing writes the route; route-driven draft updates happen while the input is blurred.
   watch(draft, () => {
+    isEnterQueued.value = false;
     activeIndex.value = -1;
     if (!isFocused.value) return;
     isOpen.value = true;
@@ -268,9 +271,8 @@
     close();
   };
   // A jump search waits for the typed query's results instead of jumping to a stale one.
-  const shouldWaitForResults = () => isPending.value && !isPageSearch.value && !activeOption.value;
   const onEnterKey = () => {
-    if (shouldWaitForResults()) isEnterQueued.value = true;
+    if (isPending.value && !isPageSearch.value) isEnterQueued.value = true;
     else onEnter();
   };
   watch(isPending, (pending) => {
