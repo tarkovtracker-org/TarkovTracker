@@ -72,20 +72,24 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
     deps.onState('connected');
     deps.onJoined();
   };
-  /** The SDK keeps rejoining the same topic, which stays refused once the roster changed. */
-  const handleLost = (status: string, error: Error | undefined) => {
+  /**
+   * The SDK keeps rejoining the same topic, which stays refused once the roster changed.
+   *
+   * Only the status is logged: the server's own text can name the topic, and with it the team.
+   */
+  const handleLost = (status: string) => {
     joined = false;
-    logChannelSubscribeFailure(LABEL, status, error, {});
+    logChannelSubscribeFailure(LABEL, status, undefined, {});
     if (status === 'CLOSED') return fail();
     refused = true;
     deps.onState('error');
     retryLater();
   };
-  const handleStatus = (source: OwnedTeamMapChannel, status: string, error?: Error) => {
+  const handleStatus = (source: OwnedTeamMapChannel, status: string) => {
     if (owned !== source) return;
     if (status === 'SUBSCRIBED') return handleJoined();
     if (isRealtimeSuspended(source.client.realtime)) joined = false;
-    else handleLost(status, error);
+    else handleLost(status);
   };
   const join = (topic: string) => {
     const client = deps.getClient();
@@ -98,9 +102,7 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
     }
     owned = next;
     refused = false;
-    subscribeRealtimeChannel(client.realtime, channel, (status, error) =>
-      handleStatus(next, status, error)
-    );
+    subscribeRealtimeChannel(client.realtime, channel, (status) => handleStatus(next, status));
   };
   const switchTo = async (topic: string, request: number) => {
     leave();
@@ -110,27 +112,38 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
     if (free) join(topic);
     else leaveAgain(topic);
   };
-  const applyTopic = async (topic: string | null, request: number) => {
+  /** @returns `true` when the channel already carried this topic and stays on it. */
+  const applyTopic = async (topic: string | null, request: number): Promise<boolean> => {
     if (!topic) {
       leave();
       deps.onState('locked');
-      return;
+      return false;
     }
-    if (owned?.topic !== topic || refused) await switchTo(topic, request);
+    if (owned?.topic === topic && !refused) return true;
+    await switchTo(topic, request);
+    return false;
   };
-  async function refresh(): Promise<void> {
+  const keepAfterFailedRead = (error: unknown) => {
+    logger.warn(`[${LABEL}] Could not read the team topic`, error);
+    if (joined) retryLater();
+    else fail();
+  };
+  /** @returns `true` when the server just confirmed the topic this channel is already on. */
+  async function refresh(): Promise<boolean> {
     clearRetry();
     const request = ++version;
     try {
       const topic = await deps.readTopic();
-      if (request === version) await applyTopic(topic, request);
+      return request === version && (await applyTopic(topic, request));
     } catch (error) {
-      if (request !== version) return;
-      logger.warn(`[${LABEL}] Could not read the team topic`, error);
-      if (joined) retryLater();
-      else fail();
+      if (request === version) keepAfterFailedRead(error);
+      return false;
     }
   }
+  /** Dropped while disconnected: joining sends the current position again anyway. */
+  const send = (event: TeamMapEvent, payload: Record<string, unknown>) => {
+    if (owned && joined) void owned.channel.send({ type: 'broadcast', event, payload });
+  };
   return {
     refresh,
     /** For a changed roster: nothing may reach the previous topic while the new one is read. */
@@ -139,14 +152,20 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
       deps.onState('connecting');
       return refresh();
     },
+    /**
+     * Sends only after the server confirmed the topic, because Realtime keeps letting a removed
+     * teammate read the previous one. A moved channel sends on joining instead.
+     */
+    sendConfirmed: async (event: TeamMapEvent, read: () => Record<string, unknown> | null) => {
+      const confirmed = joined && (await refresh());
+      const payload = confirmed ? read() : null;
+      if (payload) send(event, payload);
+    },
     stop: () => {
       version += 1;
       leave();
       deps.onState('idle');
     },
-    /** Dropped while disconnected: joining sends the current position again anyway. */
-    send: (event: TeamMapEvent, payload: Record<string, unknown>) => {
-      if (owned && joined) void owned.channel.send({ type: 'broadcast', event, payload });
-    },
+    send,
   };
 }

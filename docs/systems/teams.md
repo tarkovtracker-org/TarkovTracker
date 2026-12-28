@@ -110,10 +110,15 @@ path.
   one-time contribution or a season pass. The `realtime.messages` policies repeat that check, so a
   client that skips the RPC is refused as well. One supporter unlocks it for the whole team, and the
   RPC never says who that is. The migration's policies are the gate; the client only explains it.
-- Realtime caches a join until the token refreshes (about an hour). Any join, leave or kick changes the
-  roster hash. A client that sees its roster change leaves the old topic before it asks for the new
-  one, so nothing more reaches a removed member. When the last supporter's access lapses without a
-  roster change, members lose the topic on their next join or token refresh.
+- Realtime caches a join until the token refreshes (about an hour), so a removed member who stays
+  connected can still read the old topic. Any join, leave or kick changes the roster hash. A client
+  that sees its roster change leaves the old topic before it asks for the new one, and a sharer calls
+  `get_team_map_topic` before every position it sends, so a position goes out only on the topic the
+  server just named, even when the membership event is late or lost. When that check fails, the
+  position is not sent. A viewer who missed the event stays on the old topic until its next check.
+- Sharing covers the teammates a player had when they turned it on. A new member pauses it until the
+  player turns it on again; someone who leaves and returns does not. The choice is saved in this
+  browser as an owner envelope with the team and member IDs, so another browser has its own.
 - Positions are client-authored and unverified. A receiver accepts one only when the sender ID is
   a current teammate and every field is in range, so a modified client can at most impersonate a
   teammate inside its own team. They are never written to a table, and names come from the team

@@ -1,4 +1,4 @@
-import { useIntervalFn, useStorage } from '@vueuse/core';
+import { StorageSerializers, useIntervalFn, useStorage } from '@vueuse/core';
 import {
   createTeamMapChannel,
   type TeamMapChannelState,
@@ -56,6 +56,45 @@ function useTeamScope() {
   return { nameFor, roster, scope, supabase, teamId, teammates, userId };
 }
 type TeamScope = ReturnType<typeof useTeamScope>;
+/** Owner envelope, so removing this account's data from the device removes the choice as well. */
+interface SavedSharing {
+  _userId: string;
+  data: { teamId: string; members: string[]; since: number };
+}
+/**
+ * The player's choice to share, which covers one team and the teammates it had at that moment.
+ *
+ * Someone who joins later pauses sharing until the player turns it on again. The choice also
+ * starts with the next screenshot, so a capture from before it is never sent.
+ */
+function useSharingChoice(scope: TeamScope) {
+  const saved = useStorage<SavedSharing | null>(STORAGE_KEYS.teamPositionSharing, null, undefined, {
+    serializer: StorageSerializers.object,
+  });
+  const accepted = computed(() => {
+    const choice = saved.value;
+    if (!scope.scope.value || choice?._userId !== scope.userId.value) return null;
+    return choice?.data?.teamId === scope.teamId.value ? choice.data : null;
+  });
+  const coversEveryone = computed(() =>
+    scope.teammates.value.every((id) => accepted.value?.members.includes(id))
+  );
+  const setSharing = (enabled: boolean) => {
+    const [userId, teamId] = [scope.userId.value, scope.teamId.value];
+    const members = [...scope.teammates.value];
+    saved.value =
+      enabled && userId && teamId
+        ? { _userId: userId, data: { teamId, members, since: Date.now() } }
+        : null;
+  };
+  return {
+    covers: (point: TeamMapPoint) =>
+      accepted.value !== null && point.capturedAt >= accepted.value.since,
+    paused: computed(() => accepted.value !== null && !coversEveryone.value),
+    setSharing,
+    sharing: computed(() => accepted.value !== null && coversEveryone.value),
+  };
+}
 /** The player's own latest screenshot position, once it is known which map it belongs to. */
 function useOwnPoint(raid: OwnPosition) {
   const mapId = computed(() => raid.confirmedMapId?.value ?? raid.scopedMapId?.value ?? null);
@@ -94,7 +133,15 @@ function useReceivedPositions(scope: TeamScope) {
     })
   );
   return {
-    clock,
+    resume: () => {
+      tick();
+      clock.resume();
+    },
+    /** Nothing arrives while the channel is closed, not even a withdrawal, so nothing is kept. */
+    pause: () => {
+      clock.pause();
+      received.value = {};
+    },
     members,
     accept: (payload: unknown) => {
       tick();
@@ -122,13 +169,14 @@ export function provideAppTeamMapPositions(raid: OwnPosition) {
   const received = useReceivedPositions(scope);
   const state = ref<TeamMapChannelState>('idle');
   const viewers = ref(0);
-  const savedScope = useStorage<string | null>(STORAGE_KEYS.teamPositionSharing, null);
-  const sharing = computed(
-    () => scope.scope.value !== null && savedScope.value === scope.scope.value
-  );
+  const { covers, paused, setSharing, sharing } = useSharingChoice(scope);
   const active = computed(() => scope.scope.value !== null && (sharing.value || viewers.value > 0));
-  const outgoing = computed(() => (sharing.value ? ownPoint.value : null));
-  let sent = false;
+  const outgoing = computed(() => {
+    const point = sharing.value ? ownPoint.value : null;
+    return point && covers(point) ? point : null;
+  });
+  /** Whose position the team has now. Kept apart from the session, which sign-out ends first. */
+  let sentAs: string | null = null;
   let replyTimer: ReturnType<typeof setTimeout> | undefined;
   const channel = createTeamMapChannel({
     getClient: () => scope.supabase.client,
@@ -144,7 +192,8 @@ export function provideAppTeamMapPositions(raid: OwnPosition) {
       if (next === 'locked') received.reset();
     },
     onJoined: () => {
-      sendPosition();
+      const message = positionMessage();
+      if (message) channel.send('position', message);
       channel.send('sync', {});
     },
     onEvent: (event, payload) => handlers[event](payload),
@@ -159,46 +208,51 @@ export function provideAppTeamMapPositions(raid: OwnPosition) {
       }, SYNC_REPLY_DELAY_MS);
     },
   };
-  function sendPosition() {
+  function positionMessage() {
     const point = outgoing.value;
     const sender = scope.userId.value;
-    if (!point || !sender || isTeamPositionExpired(point, Date.now())) return;
-    channel.send('position', createTeamPositionMessage(sender, point, Date.now()));
-    sent = true;
+    if (!point || !sender || isTeamPositionExpired(point, Date.now())) return null;
+    sentAs = sender;
+    return createTeamPositionMessage(sender, point, Date.now());
+  }
+  function sendPosition() {
+    if (outgoing.value) void channel.sendConfirmed('position', positionMessage);
   }
   function withdrawPosition() {
-    const sender = scope.userId.value;
-    if (sent && sender) channel.send('clear', createTeamClearMessage(sender));
-    sent = false;
+    if (sentAs) channel.send('clear', createTeamClearMessage(sentAs));
+    sentAs = null;
   }
   const channelKey = computed(() =>
     active.value ? [scope.scope.value, ...[...scope.roster.value].sort()].join() : null
   );
   let openKey: string | null = null;
-  // Runs before the channel moves, so a changed roster waits for the new topic and its join.
-  watch(outgoing, (point) => {
-    if (!point) withdrawPosition();
-    else if (openKey === channelKey.value) sendPosition();
-  });
+  function moveChannel(next: string | null) {
+    openKey = next;
+    if (next) {
+      received.resume();
+      void channel.restart();
+      return;
+    }
+    received.pause();
+    channel.stop();
+  }
+  // One watcher, because both can change at once: the position is withdrawn while the channel is
+  // still joined, and a changed roster waits for the new topic, whose join sends the position.
   watch(
-    channelKey,
-    (next) => {
-      openKey = next;
-      if (next) {
-        received.clock.resume();
-        void channel.restart();
-        return;
-      }
-      received.clock.pause();
-      channel.stop();
+    [outgoing, channelKey],
+    ([point, next], [previous]) => {
+      if (!point) withdrawPosition();
+      if (next !== openKey) moveChannel(next);
+      else if (point !== previous) sendPosition();
     },
     { immediate: true }
   );
   watch(scope.scope, received.reset);
   // The game usually covers this tab. Without these, new screenshots would wait until the player
   // comes back, and teammates who open the map a minute later would find nobody to answer them.
+  // A locked team has nobody to send to, so its tab reads nothing behind the game.
   watch(
-    sharing,
+    () => sharing.value && state.value !== 'locked',
     (enabled, _previous, onCleanup) => {
       if (!enabled) return;
       const releases = [holdRealtimeInBackground(), raid.readWhileHidden()];
@@ -215,9 +269,9 @@ export function provideAppTeamMapPositions(raid: OwnPosition) {
     members: received.members,
     ownColor: computed(() => teamPositionColor(scope.roster.value, scope.userId.value ?? '')),
     sharing,
-    setSharing: (enabled: boolean) => {
-      savedScope.value = enabled ? scope.scope.value : null;
-    },
+    /** On before someone new joined the team, and off until the player turns it on again. */
+    paused,
+    setSharing,
     /** Support can start at any time, so a locked team is checked again when someone looks. */
     recheck: () => {
       if (active.value && state.value !== 'connected') void channel.refresh();

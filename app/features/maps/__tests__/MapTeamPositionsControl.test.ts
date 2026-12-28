@@ -45,6 +45,7 @@ const member = (id: string, changes: Partial<TeamMapMember> = {}): TeamMapMember
 function setup(initial: TeamMapMember[] = [member('ben'), member('cy')]) {
   const state = ref<TeamMapChannelState>('connected');
   const sharing = ref(false);
+  const paused = ref(false);
   const supported = ref(true);
   const status = ref<'idle' | 'connecting' | 'watching' | 'error'>('watching');
   const members = shallowRef(initial);
@@ -53,6 +54,7 @@ function setup(initial: TeamMapMember[] = [member('ben'), member('cy')]) {
     state,
     members,
     ownColor: computed(() => teamPositionColor(['ana', 'ben', 'cy'], 'ana')),
+    paused,
     sharing,
     setSharing: (enabled: boolean) => {
       sharing.value = enabled;
@@ -66,7 +68,7 @@ function setup(initial: TeamMapMember[] = [member('ben'), member('cy')]) {
   });
   const has = (id: string) => wrapper.find(`[data-testid="${id}"]`).exists();
   const click = (id: string) => wrapper.get(`[data-testid="${id}"]`).trigger('click');
-  return { click, has, members, recheck, sharing, state, status, supported, wrapper };
+  return { click, has, members, paused, recheck, sharing, state, status, supported, wrapper };
 }
 describe('team positions control', () => {
   it('stays out of the toolbar for a player without teammates', () => {
@@ -116,6 +118,12 @@ describe('team positions control', () => {
     state.value = 'error';
     await nextTick();
     expect(wrapper.get('[role="status"]').text()).toBe('connection_error');
+  });
+  it('says that a new teammate paused sharing', async () => {
+    const { paused, wrapper } = setup();
+    paused.value = true;
+    await nextTick();
+    expect(wrapper.get('[role="status"]').text()).toBe('paused');
   });
   it('lists where each teammate was last seen', () => {
     const point = { mapId: 'customs', x: 1, y: 2, z: 3, heading: 0, capturedAt: 1 };

@@ -7,6 +7,7 @@ import {
   provideAppTeamMapPositions,
   type TeamMapPositionsSession,
 } from '@/features/maps/composables/useAppTeamMapPositions';
+import { parseUserScopedStorage } from '@/utils/userScopedStorage';
 interface FakeTeam {
   members: string[];
   memberProfiles: Record<string, { displayName: string | null }>;
@@ -18,6 +19,7 @@ interface PlayerContext {
 }
 // Every simulated player runs the whole composable; this is whose stores it reads while it starts.
 const starting = vi.hoisted(() => ({ player: undefined as unknown }));
+const storageOptions = vi.hoisted((): unknown[][] => []);
 const player = () => starting.player as PlayerContext;
 mockNuxtImport('useNuxtApp', () => () => ({ $supabase: player().supabase }));
 vi.mock('@/utils/logger', () => ({ logger: { warn: vi.fn(), debug: vi.fn() } }));
@@ -30,7 +32,10 @@ vi.mock('@/stores/useTeamStore', () => ({ useTeamStore: () => player().team }));
 // Each player has their own browser, so their saved choice must not leak into the others.
 vi.mock('@vueuse/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@vueuse/core')>()),
-  useStorage: () => ref(null),
+  useStorage: (...options: unknown[]) => {
+    storageOptions.push(options);
+    return ref(null);
+  },
 }));
 type Handler = (message: { payload: unknown }) => void;
 interface Member {
@@ -93,8 +98,9 @@ function startPlayer(server: Server, id: string, roster: string[]) {
     members: roster,
     memberProfiles: Object.fromEntries(roster.map((member) => [member, { displayName: member }])),
   });
+  const user = reactive<{ id: string | null }>({ id });
   const context: PlayerContext = {
-    supabase: { client: server.clientFor(id), user: { id } },
+    supabase: { client: server.clientFor(id), user },
     system: { $state: reactive({ teamId: TEAM }) },
     team,
   };
@@ -132,6 +138,7 @@ function startPlayer(server: Server, id: string, roster: string[]) {
     session,
     system: context.system,
     team,
+    user,
     wrapper,
   };
 }
@@ -192,6 +199,7 @@ describe('team map positions', () => {
     await settle();
     expect(ben.session.state.value).toBe('locked');
     expect(ben.sees()).toEqual({});
+    expect(ana.hiddenReaders.value).toBe(0);
     expect(server.countMessages()).toBe(0);
     server.supporters.add('ben');
     ana.session.recheck();
@@ -273,6 +281,114 @@ describe('team map positions', () => {
     ana.session.setSharing(false);
     await settle();
     expect(ben.sees()).toEqual({});
+  });
+  it('sends nothing to a removed teammate even before the sharer hears about it', async () => {
+    const { players, server } = startTeam(['ana', 'ben', 'cy'], ['ana']);
+    const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
+    ben.session.watchFromMap();
+    ana.session.setSharing(true);
+    await settle();
+    ana.capture(1);
+    await settle();
+    expect(ben.sees()).toEqual({ ana: 1 });
+    // Only the server knows: the membership event is late, or was lost.
+    server.rosters.set(TEAM, ['ana', 'cy']);
+    ana.capture(2);
+    await settle(1_000);
+    expect(ben.sees()).toEqual({ ana: 1 });
+  });
+  it('pauses for someone new until the player turns sharing on again', async () => {
+    const { players, server } = startTeam(['ana', 'ben'], ['ana']);
+    const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
+    ana.session.setSharing(true);
+    ben.session.watchFromMap();
+    await settle();
+    ana.capture(1);
+    await settle();
+    expect(ben.sees()).toEqual({ ana: 1 });
+    const grown = ['ana', 'ben', 'cy'];
+    server.rosters.set(TEAM, grown);
+    const cy = startPlayer(server, 'cy', grown);
+    cy.session.watchFromMap();
+    for (const { team } of [ana, ben]) team.members = [...grown];
+    await settle(1_000);
+    expect(ana.session.sharing.value).toBe(false);
+    expect(ana.session.paused.value).toBe(true);
+    ana.capture(2);
+    await settle(1_000);
+    expect(cy.sees()).toEqual({});
+    expect(ben.sees()).toEqual({});
+    ana.session.setSharing(true);
+    await settle(1_000);
+    expect(cy.sees()).toEqual({});
+    ana.capture(3);
+    await settle(1_000);
+    expect(cy.sees()).toEqual({ ana: 3 });
+    expect(ana.session.paused.value).toBe(false);
+  });
+  it('keeps sharing when someone leaves', async () => {
+    const { players, server } = startTeam(['ana', 'ben', 'cy'], ['ana']);
+    const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
+    ana.session.setSharing(true);
+    ben.session.watchFromMap();
+    await settle();
+    server.rosters.set(TEAM, ['ana', 'ben']);
+    for (const { team } of [ana, ben]) team.members = ['ana', 'ben'];
+    ana.capture(1);
+    await settle(1_000);
+    expect(ben.sees()).toEqual({ ana: 1 });
+  });
+  it('sends nothing captured before the player turned sharing on', async () => {
+    const { players } = startTeam(['ana', 'ben'], ['ana']);
+    const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
+    ben.session.watchFromMap();
+    ana.capture(1);
+    await settle(60_000);
+    ana.session.setSharing(true);
+    await settle(1_000);
+    expect(ben.sees()).toEqual({});
+    ana.capture(2);
+    await settle();
+    expect(ben.sees()).toEqual({ ana: 2 });
+  });
+  it('withdraws the marker when the player signs out', async () => {
+    const { players } = startTeam(['ana', 'ben'], ['ana']);
+    const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
+    ana.session.setSharing(true);
+    ben.session.watchFromMap();
+    await settle();
+    ana.capture(1);
+    await settle();
+    expect(ben.sees()).toEqual({ ana: 1 });
+    ana.user.id = null;
+    await settle();
+    expect(ben.sees()).toEqual({});
+  });
+  it('keeps no position for a viewer who closed the map', async () => {
+    const { players } = startTeam(['ana', 'ben'], ['ana']);
+    const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
+    ana.session.setSharing(true);
+    const closeMap = ben.session.watchFromMap();
+    await settle();
+    ana.capture(1);
+    await settle();
+    closeMap();
+    await settle();
+    ana.session.setSharing(false);
+    await settle(3 * 60 * 60_000);
+    ben.session.watchFromMap();
+    await settle();
+    expect(ben.sees()).toEqual({});
+  });
+  it('saves the choice in a form the account’s device clean-up recognizes', async () => {
+    startTeam(['ana', 'ben'], ['ana']);
+    const { serializer } = storageOptions.at(-1)![3] as {
+      serializer: { read: (raw: string) => unknown; write: (value: unknown) => string };
+    };
+    const choice = { _userId: 'ana', data: { teamId: TEAM, members: ['ben'], since: 1 } };
+    const raw = serializer.write(choice);
+    expect(serializer.read(raw)).toEqual(choice);
+    expect(parseUserScopedStorage(raw)?._userId).toBe('ana');
   });
   it('waits for a map before sending a position', async () => {
     const { players } = startTeam(['ana', 'ben'], ['ana']);

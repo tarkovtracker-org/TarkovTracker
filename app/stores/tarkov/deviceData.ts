@@ -59,6 +59,7 @@ const OWNER_SCOPED_KEYS = [
   LEGACY_STORAGE_KEYS.activityLogManual,
   STORAGE_KEYS.activityLogLastRead,
   LEGACY_STORAGE_KEYS.activityLogLastRead,
+  STORAGE_KEYS.teamPositionSharing,
 ];
 const OWNED_BACKUP_PREFIXES = [
   STORAGE_KEYS.progressBackupPrefix,

@@ -91,6 +91,7 @@ export const clearUserScopedAppStorage = async (
   storage.removeItem(LEGACY_STORAGE_KEYS.activityLogManual);
   storage.removeItem(STORAGE_KEYS.activityLogLastRead);
   storage.removeItem(LEGACY_STORAGE_KEYS.activityLogLastRead);
+  storage.removeItem(STORAGE_KEYS.teamPositionSharing);
   if (!includeAuthSessions) {
     return;
   }

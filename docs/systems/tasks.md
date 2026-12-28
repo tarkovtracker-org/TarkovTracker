@@ -178,9 +178,9 @@ share the same session.
 ### Team positions
 
 Teammates can see each other's last screenshot position on the map. Sharing is off by default and
-is turned on per account and team in this browser. While it is on, each new screenshot position sends
-the map ID, coordinates, heading and capture age to the team over a private Realtime topic. Nothing
-is stored: a teammate who opens a map later asks the sharers to send their position again. Access,
+is turned on per account and team in this browser. A new team member pauses it until the player
+turns it on again. While it is on, each screenshot taken since then sends the map ID, coordinates,
+heading and capture age to the team over a private Realtime topic. Nothing is stored: a teammate who opens a map later asks the sharers to send their position again. Access,
 supporter rules and the topic are owned by [teams](./teams.md).
 
 Each teammate gets their own ring color, arrow and name label. The color comes from the sorted team
@@ -189,12 +189,14 @@ removed after 10, when the player stops sharing, when their capture is cleared (
 game-mode change or stopped watching) or when they leave the team. It shows only on the map the
 position belongs to and on that map's merged variants. Without a confirmed raid map, that is the map
 the sharer has open, so a sharer on the wrong map appears on the wrong map. Browsers without folder
-access can follow teammates but not share.
+access can follow teammates but not share. Turning sharing off, or signing out, withdraws the marker
+from teammates who are connected. A player who is offline at that moment can't withdraw it, so it stays
+until the 10 minutes end. A viewer keeps no positions once its own connection closes.
 
 The game usually covers the tab, so a sharing tab keeps working while it is hidden. It reads new
 screenshots when the browser reports a change in the folder (`FileSystemObserver`), with a slower
-poll where that is missing. Browsers can slow that poll to about once a minute. Without sharing, a
-hidden tab still pauses scanning. Auto-switch map waits until the tab is visible again, and
+poll where that is missing. Browsers can slow that poll to about once a minute. Without sharing, or
+in a team without a supporter, a hidden tab still pauses scanning. Auto-switch map waits until the tab is visible again, and
 Screenshot cleanup keeps files captured while it was hidden. The Realtime socket stays up for 60
 minutes hidden instead of 60 seconds, and its heartbeats run in a Web Worker because browsers slow
 timers down in hidden tabs.

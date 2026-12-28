@@ -76,6 +76,7 @@
     if (locked.value) return null;
     if (session.state.value === 'error') return t('maps.team_positions.connection_error');
     if (!supported.value) return t('maps.team_positions.view_only');
+    if (session.paused.value) return t('maps.team_positions.paused');
     return needsFolder.value ? t('maps.team_positions.connect_folder') : null;
   });
   const whereLabel = ({ point, ageMs }: TeamMapMember) => {

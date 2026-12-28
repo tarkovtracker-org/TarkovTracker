@@ -4,6 +4,7 @@ import {
   type TeamMapChannelState,
   type TeamMapEvent,
 } from '@/features/maps/utils/teamMapChannel';
+import { logger } from '@/utils/logger';
 vi.mock('@/utils/logger', () => ({ logger: { warn: vi.fn(), debug: vi.fn() } }));
 type Status = 'SUBSCRIBED' | 'CHANNEL_ERROR' | 'CLOSED';
 interface FakeChannel {
@@ -166,6 +167,31 @@ describe('team map channel', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     expect(readTopic).toHaveBeenCalledTimes(3);
     expect(channels).toHaveLength(1);
+  });
+  it('sends a position only once the server confirmed the topic', async () => {
+    const { channel, channels } = setup(['a', 'a', 'b']);
+    await channel.refresh();
+    channels[0]!.report('SUBSCRIBED');
+    const read = vi.fn(() => ({ x: 1 }));
+    await channel.sendConfirmed('position', read);
+    expect(channels[0]!.send).toHaveBeenCalledTimes(1);
+    await channel.sendConfirmed('position', read);
+    expect(channels[0]!.send).toHaveBeenCalledTimes(1);
+    expect(channels[1]!.topic).toBe('b');
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+  it('sends nothing when the check fails', async () => {
+    const { channel, channels } = setup(['a', new Error('offline')]);
+    await channel.refresh();
+    channels[0]!.report('SUBSCRIBED');
+    await channel.sendConfirmed('position', () => ({ x: 1 }));
+    expect(channels[0]!.send).not.toHaveBeenCalled();
+  });
+  it('keeps the topic a refusal names out of the log', async () => {
+    const { channel, channels } = setup(['team-map:secret:hash']);
+    await channel.refresh();
+    channels[0]!.report('CHANNEL_ERROR', new Error('refused: team-map:secret:hash'));
+    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain('secret');
   });
   it('does not join after it was stopped during the check', async () => {
     const { channel, channels, states } = setup(['team-map:one']);

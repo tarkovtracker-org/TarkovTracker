@@ -41,7 +41,7 @@ export const STORAGE_KEYS = {
   changelogLastSeen: `${STORAGE_PREFIX}changelog_last_seen`,
   raidPositionFollow: `${STORAGE_PREFIX}raid_position_follow`,
   raidPositionWatchEnabled: `${STORAGE_PREFIX}raid_position_watch_enabled`,
-  /** `${userId}:${teamId}` of the one team this browser shares screenshot positions with. */
+  /** Owner envelope: the one team, and its members at that time, this browser shares positions with. */
   teamPositionSharing: `${STORAGE_PREFIX}team_position_sharing`,
   profileCustomization: `${STORAGE_PREFIX}profile_customization`,
   guestSeasonPicks: `${STORAGE_PREFIX}season_picks:guest`,
