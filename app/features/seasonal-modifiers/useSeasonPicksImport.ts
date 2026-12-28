@@ -22,11 +22,18 @@ export type SeasonPicksOutcome =
   | { status: 'failed' };
 interface PlannerBuild {
   read: () => Promise<readonly string[] | null>;
+  fillEmpty: (ids: string[]) => Promise<readonly string[] | null>;
   /** False when the build was not saved. */
   write: (ids: string[]) => Promise<boolean>;
 }
 const guestBuild: PlannerBuild = {
   read: async () => readLocalModifierPlan(),
+  async fillEmpty(ids) {
+    const current = readLocalModifierPlan();
+    if (current.length) return current;
+    writeGuestModifierPlan(ids);
+    return ids;
+  },
   write: async (ids) => {
     writeGuestModifierPlan(ids);
     return true;
@@ -41,6 +48,7 @@ function accountBuild(plan: ReturnType<typeof useAccountModifierPlanStore>): Pla
   }
   return {
     read: async () => ((await loadPlan()) ? plan.modifierIds : null),
+    fillEmpty: (ids) => plan.fillEmpty(ids),
     async write(ids) {
       // The store drops a save until its build has loaded.
       if (plan.status !== 'ready' && !(await loadPlan())) return false;
@@ -65,14 +73,25 @@ export function useSeasonPicksImport() {
       return 'failed';
     }
   }
+  async function fillBuild(planner: PlannerBuild, ids: string[]): Promise<PlannerBuildOutcome> {
+    try {
+      const stored = await planner.fillEmpty(ids);
+      if (!stored?.length) return 'failed';
+      return samePicks(stored, ids) ? 'filled' : 'kept';
+    } catch (error) {
+      logger.warn('[SeasonPicks] Could not initialize the planner build', error);
+      return 'failed';
+    }
+  }
   async function updateBuild(
     { season, ids }: SeasonPicks,
     isCurrent: () => boolean
   ): Promise<PlannerBuildOutcome> {
     if (season !== PLANNER_SEASON) return null;
-    const build = await plannerBuild().read();
+    const planner = plannerBuild();
+    const build = await planner.read();
     if (build === null || !isCurrent()) return 'failed';
-    if (build.length === 0) return writeBuild(ids);
+    if (build.length === 0) return fillBuild(planner, ids);
     return samePicks(build, ids) ? 'same' : 'kept';
   }
   function fail(error: unknown) {

@@ -17,6 +17,7 @@ const plan = reactive({
   saveFailed: false,
   load: vi.fn<() => Promise<void>>(),
   save: vi.fn<(ids: string[]) => void>(),
+  fillEmpty: vi.fn<(ids: string[]) => Promise<string[] | null>>(),
 });
 mockNuxtImport('useNuxtApp', () => () => ({ $supabase: { user } }));
 vi.mock('@/features/seasonal-modifiers/seasonPicksStore', () => ({
@@ -35,6 +36,7 @@ beforeEach(() => {
   plan.load.mockReset().mockImplementation(async () => {
     plan.status = 'ready';
   });
+  plan.fillEmpty.mockReset().mockImplementation(async (ids) => ids);
   plan.save.mockReset().mockImplementation((ids) => {
     plan.modifierIds = ids;
   });
@@ -44,8 +46,21 @@ describe('importing picks into the planner', () => {
   it('fills an empty saved build', async () => {
     const { importPicks, outcome } = useSeasonPicksImport();
     await importPicks(seasonTwo, current);
-    expect(plan.save).toHaveBeenCalledWith([pick]);
+    expect(plan.fillEmpty).toHaveBeenCalledWith([pick]);
     expect(outcome.value).toEqual({ status: 'saved', picks: seasonTwo, build: 'filled' });
+  });
+  it('keeps a build another tab saved after the read and never writes unconditionally', async () => {
+    plan.fillEmpty.mockResolvedValueOnce([other]);
+    const { importPicks, outcome } = useSeasonPicksImport();
+    await importPicks(seasonTwo, current);
+    expect(plan.save).not.toHaveBeenCalled();
+    expect(outcome.value).toMatchObject({ status: 'saved', build: 'kept' });
+  });
+  it('reports a rejected conditional write separately from the successful picks import', async () => {
+    plan.fillEmpty.mockRejectedValueOnce(new Error('offline'));
+    const { importPicks, outcome } = useSeasonPicksImport();
+    await importPicks(seasonTwo, current);
+    expect(outcome.value).toMatchObject({ status: 'saved', build: 'failed' });
   });
   it('keeps a different build until the player replaces it', async () => {
     plan.modifierIds = [other];

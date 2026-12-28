@@ -411,7 +411,9 @@ the snapshot's `updated` time must fall inside the active season, or nothing is 
   with `allowStale`. It never touches progress, and it is how Season 1 picks are imported.
 - Importing a season again replaces that season's imported picks.
 - Season 2 picks also fill the planner's saved build when that build is empty. A different saved
-  build is kept until the player chooses **Replace my build**. Season 1 picks never enter it.
+  build is kept until the player chooses **Replace my build**. For accounts, inserts ignore
+  conflicts and updates require an empty plan at write time, so another tab's saved build
+  survives the import. Season 1 picks never enter the planner.
 
 ## EFT log import
 
