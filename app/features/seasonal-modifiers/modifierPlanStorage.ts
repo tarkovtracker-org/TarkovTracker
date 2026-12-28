@@ -45,6 +45,19 @@ export function createModifierPlanRepository(getClient: () => SupabaseClient) {
     if (error) throw error;
     return read(owner);
   }
+  /** Insert without replacing a competing plan. Only a still-empty row may be updated. */
+  async function fillEmpty(owner: string, ids: string[]) {
+    const existing = await initialize(owner, ids);
+    if (existing?.length) return existing;
+    const { error } = await getClient()
+      .from(table)
+      .update({ modifier_ids: ids })
+      .eq('user_id', owner)
+      .eq('modifier_ids', '{}')
+      .abortSignal(AbortSignal.timeout(requestTimeout));
+    if (error) throw error;
+    return read(owner);
+  }
   async function save(owner: string, ids: string[]) {
     const { error } = await getClient()
       .from(table)
@@ -52,5 +65,5 @@ export function createModifierPlanRepository(getClient: () => SupabaseClient) {
       .abortSignal(AbortSignal.timeout(requestTimeout));
     if (error) throw error;
   }
-  return { read, initialize, save };
+  return { read, initialize, fillEmpty, save };
 }

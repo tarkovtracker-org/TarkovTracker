@@ -51,6 +51,7 @@
       @reload="reloadPlan"
       @retry="retrySave"
     >
+      <ModifierArchivePicks v-if="archive" :ids="archiveIds" :shared="isSharedArchive" />
       <ModifierGlobalRules v-if="rules.length" :rules="rules" :open="wide" />
       <ModifierPickAlerts v-if="!archive" :conflicts="conflicts" :blocked="blocked" />
       <ModifierFilters
@@ -58,7 +59,7 @@
         v-model:category="category"
         v-model:order="order"
         v-model:only-selected="onlySelected"
-        :selected-count="archive ? null : selected.size"
+        :selected-count="selectedCount"
       />
       <ModifierBudget
         v-if="!archive"
@@ -74,7 +75,7 @@
       <ModifierBoards
         :key="String(archive)"
         :visible="visible"
-        :selected="selected"
+        :selected="shownPicks"
         :order="order"
         :blocked="blockedIds"
         :show-all="filtering"
@@ -97,6 +98,7 @@
 <script setup lang="ts">
   import { useMediaQuery } from '@vueuse/core';
   import { useAccountModifierPlanStore } from '@/features/seasonal-modifiers/accountModifierPlan';
+  import ModifierArchivePicks from '@/features/seasonal-modifiers/ModifierArchivePicks.vue';
   import ModifierBoards from '@/features/seasonal-modifiers/ModifierBoards.vue';
   import ModifierBudget from '@/features/seasonal-modifiers/ModifierBudget.vue';
   import ModifierFilters from '@/features/seasonal-modifiers/ModifierFilters.vue';
@@ -107,6 +109,7 @@
   import ModifierSeasonHeader from '@/features/seasonal-modifiers/ModifierSeasonHeader.vue';
   import { matchesSearch, type ModifierOrder } from '@/features/seasonal-modifiers/planner';
   import { archiveItems, withSeasonOne } from '@/features/seasonal-modifiers/seasonOne';
+  import { useArchivePicks } from '@/features/seasonal-modifiers/useArchivePicks';
   import { useModifierPlanner } from '@/features/seasonal-modifiers/useModifierPlanner';
   import { useSeasonTwoCatalog } from '@/features/seasonal-modifiers/useSeasonTwoCatalog';
   import { CATEGORY_LABEL_FALLBACKS } from '@/utils/resources/resourceData';
@@ -116,7 +119,9 @@
   const accountPlan = useAccountModifierPlanStore();
   definePageMeta({ layout: 'default', usesWindowScroll: true });
   const wide = useMediaQuery('(min-width: 768px)');
-  const archive = ref(false);
+  const { ids: archiveIds, isShared: isSharedArchive } = useArchivePicks();
+  // A shared Season 1 link opens the archive.
+  const archive = ref(isSharedArchive.value);
   const {
     data: historyRows,
     status: historyStatus,
@@ -126,13 +131,13 @@
   const query = ref('');
   const category = ref('all');
   const order = ref<ModifierOrder>('category');
-  const onlySelected = ref(false);
+  const onlySelected = ref(isSharedArchive.value);
   const { modifiers, rules: currentRules, status } = useSeasonTwoCatalog();
   const items = computed(() => withSeasonOne(modifiers.value, historyRows.value ?? []));
   watch(archive, (past) => {
     query.value = '';
     category.value = 'all';
-    onlySelected.value = false;
+    onlySelected.value = past && isSharedArchive.value;
     if (past && historyStatus.value === 'error') void loadHistory();
   });
   const rules = computed(() =>
@@ -186,21 +191,37 @@
         const valid = slugs.filter((slug) => /^[a-z0-9_]+$/.test(slug));
         sharedIds.value = [...new Set(valid.map(liveModifierId))];
       }
-      onlySelected.value = !!sharedIds.value?.length;
+      onlySelected.value = archive.value ? isSharedArchive.value : !!sharedIds.value?.length;
       query.value = '';
       category.value = 'all';
     },
     { immediate: true }
   );
+  watch(isSharedArchive, (shared) => {
+    if (shared) archive.value = true;
+    onlySelected.value = shared;
+  });
   const showsSharedBuild = computed(() => !archive.value && sharedIds.value !== null);
-  // The archive has no picks and hides this filter, so a shared link must not empty it.
-  const selectedOnly = computed(() => !archive.value && onlySelected.value);
+  const archiveSelected = computed(
+    () =>
+      new Set(
+        historyItems.value.map((item) => item.id).filter((id) => archiveIds.value.includes(id))
+      )
+  );
+  const shownPicks = computed(() => (archive.value ? archiveSelected.value : selected.value));
+  const selectedCount = computed(() =>
+    archive.value ? archiveSelected.value.size || null : selected.value.size
+  );
+  // Without Season 1 picks the archive hides this filter, so a shared link must not empty it.
+  const selectedOnly = computed(
+    () => onlySelected.value && (!archive.value || archiveSelected.value.size > 0)
+  );
   const filtering = computed(
     () => selectedOnly.value || category.value !== 'all' || !!query.value.trim()
   );
   const matches = computed(() =>
     (archive.value ? historyItems.value : items.value)
-      .filter((item) => !selectedOnly.value || selected.value.has(item.id))
+      .filter((item) => !selectedOnly.value || shownPicks.value.has(item.id))
       .filter((item) => category.value === 'all' || item.category === category.value)
       .filter((item) =>
         matchesSearch(

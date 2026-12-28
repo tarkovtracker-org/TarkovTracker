@@ -29,7 +29,13 @@ export const PROFILE_PLAYSTYLE_TAGS = [
   'labs_main',
 ] as const;
 export type ProfilePlaystyleTag = (typeof PROFILE_PLAYSTYLE_TAGS)[number];
-export const PROFILE_MODULE_KEYS = ['endgame', 'trophies', 'traders', 'activity'] as const;
+export const PROFILE_MODULE_KEYS = [
+  'endgame',
+  'trophies',
+  'traders',
+  'modifiers',
+  'activity',
+] as const;
 export type ProfileModuleKey = (typeof PROFILE_MODULE_KEYS)[number];
 export const PROFILE_AVATAR_MODES = ['mode', 'achievement'] as const;
 export type ProfileAvatarMode = (typeof PROFILE_AVATAR_MODES)[number];

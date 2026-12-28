@@ -53,6 +53,7 @@
           :is-aging="row.ready.isAging"
           :skills="row.ready.skills"
           :achievement-count="row.ready.achievementCount"
+          :modifier-count="row.ready.modifierCount"
           :profile-url="row.profileUrl"
           :refreshing="refreshingMode === row.mode"
           :refresh-disabled="refreshDisabled || actionsLocked"
@@ -124,6 +125,7 @@
     type GameMode,
     type PMCFaction,
   } from '@/utils/constants';
+  import { resolveSeasonPicks } from '@/utils/seasonPicks';
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileSource';
   import type {
     TarkovDevModeFetchStatus,
@@ -147,6 +149,7 @@
     isAging: boolean;
     skills: Array<{ id: string; value: number }>;
     achievementCount?: number;
+    modifierCount?: number;
   };
   type NonReadyRowData = {
     status: 'stale' | 'not_found' | 'cooldown' | 'fetchable' | 'error';
@@ -349,6 +352,7 @@
         isAging,
         skills,
         achievementCount: entry.data.achievementIds?.length,
+        modifierCount: resolveSeasonPicks(entry.data.seasonalModifierIds, updatedAt)?.ids.length,
       },
       nonReady: null,
     };

@@ -45,6 +45,7 @@ import {
   loadSharedProfileSupporterBadge,
   withSharedProfileSupporterBadge,
 } from '@/server/utils/sharedProfileSupporterBadge';
+import { loadSharedSeasonPicks, projectSharedSeasonPicks } from '@/server/utils/sharedSeasonPicks';
 import { logSharedStoreFailure } from '@/server/utils/sharedStoreFailureLogger';
 import { lookupSupabaseAuthUser, normalizeAuthSupabaseUrl } from '@/server/utils/supabaseAuthUser';
 import { fetchTarkovJsonEndpoint, type JsonTasksPayload } from '@/server/utils/tarkov-json';
@@ -668,12 +669,16 @@ export async function loadSharedProfile(event: H3Event, includeNavigation = fals
           userId === profileChristmasFounderUserId
         )
       : null;
-  const loadAppearance = async ({ available, row }: CachedPreferencesState) => {
+  const loadPublicDetails = async ({ available, row }: CachedPreferencesState) => {
     if (visibility !== 'public' || !available || row?.streamer_mode !== false) return {};
-    return projectSharedProfileAppearance(
-      await loadSharedProfileAppearance(restFetch, userId),
-      mode
-    );
+    const [appearanceRow, picks] = await Promise.all([
+      loadSharedProfileAppearance(restFetch, userId),
+      loadSharedSeasonPicks(restFetch, userId, mode),
+    ]);
+    return {
+      ...projectSharedProfileAppearance(appearanceRow, mode),
+      ...projectSharedSeasonPicks(picks, appearanceRow),
+    };
   };
   const isHandle = Boolean(handle);
   // Progress is cached per visibility, never per viewer, so shared links fan out to one read.
@@ -698,7 +703,7 @@ export async function loadSharedProfile(event: H3Event, includeNavigation = fals
       {
         ...toProfileResponse(verified.payload, isHandle),
         ...modeOptions,
-        ...(await loadAppearance(verified.preferences)),
+        ...(await loadPublicDetails(verified.preferences)),
       },
       badge
     );
@@ -719,13 +724,13 @@ export async function loadSharedProfile(event: H3Event, includeNavigation = fals
     isOwner,
     isHandle,
   });
-  const [data, badge, modeOptions, appearance] = await Promise.all([
+  const [data, badge, modeOptions, publicDetails] = await Promise.all([
     projectSharedProfile(recordedProgress, mode).then((progress) =>
       enrichProgressTaskFailures(progress, mode)
     ),
     loadSupporterBadge(),
     loadPublicModes(),
-    loadAppearance({ available: preferencesAvailable, row: preferencesRow }),
+    loadPublicDetails({ available: preferencesAvailable, row: preferencesRow }),
   ]);
   const payload: SharedProfilePayload = {
     data,
@@ -744,7 +749,7 @@ export async function loadSharedProfile(event: H3Event, includeNavigation = fals
     );
   }
   return withSharedProfileSupporterBadge(
-    { ...toProfileResponse(payload, isHandle), ...modeOptions, ...appearance },
+    { ...toProfileResponse(payload, isHandle), ...modeOptions, ...publicDetails },
     badge
   );
 }
