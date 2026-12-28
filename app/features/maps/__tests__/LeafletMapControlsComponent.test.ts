@@ -1116,6 +1116,8 @@ describe('LeafletMap controls', () => {
     const only = wrapper.get(
       '[data-testid="map-view-settings"] [data-testid="map-current-floor-only"]'
     );
+    const indicator = '[data-testid="map-floor-filter"]';
+    expect(wrapper.find(indicator).exists()).toBe(false);
     expect(only.text()).toBe('Hide off-floor pins and zones');
     expect(only.attributes('aria-checked')).toBe('false');
     await only.trigger('click');
@@ -1124,7 +1126,12 @@ describe('LeafletMap controls', () => {
     vm.setFloor('Garage');
     await nextTick();
     expect(pins()).toHaveLength(0);
-    await only.trigger('click');
+    expect(wrapper.find(indicator).exists()).toBe(true);
+    expect(wrapper.get(indicator).text()).toContain('This floor only');
+    await wrapper.get(indicator).trigger('click');
+    expect(wrapper.find(indicator).exists()).toBe(false);
+    expect(only.attributes('aria-checked')).toBe('false');
+    expect(localStorage.getItem('map_current_floor_only')).toBe('false');
     expect(pins()).toHaveLength(2);
     wrapper.unmount();
   });
