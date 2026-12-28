@@ -103,16 +103,18 @@ describe('MapTaskVisibilityPanel', () => {
       ['task-a', '#e69f00'],
       ['task-b', '#0072b2'],
     ]);
-    it('shows no legend or color pickers outside the quest color mode', () => {
+    it('shows no highlight buttons or color pickers outside the quest color mode', () => {
       const wrapper = mountPanel([]);
-      expect(wrapper.find('[data-testid="map-quest-legend"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="map-quest-highlight"]').exists()).toBe(false);
       expect(wrapper.find('[data-testid="map-raid-plan-row-color"]').exists()).toBe(false);
     });
-    it('lists shown quests in their colors and drops hidden ones from the legend', () => {
+    it('shows each quest color, and offers highlighting only for quests on the map', () => {
       const wrapper = mountPanel(['task-b'], { taskColors });
-      const items = wrapper.findAll('[data-testid="map-quest-legend-item"]');
-      expect(items.map((item) => item.text())).toEqual(['Task A']);
-      expect(items[0]!.find('span').attributes('style')).toContain('background-color: #e69f00');
+      const rows = wrapper.findAll('[data-testid="map-raid-plan-row"]');
+      const canHighlight = rows.map((row) =>
+        row.find('[data-testid="map-quest-highlight"]').exists()
+      );
+      expect(canHighlight).toEqual([true, false]);
       // The hidden quest keeps its picker, so its color is ready when it is shown again.
       const pickers = wrapper.findAll('[data-testid="map-raid-plan-row-color"]');
       expect(pickers.map((picker) => (picker.element as HTMLInputElement).value)).toEqual([
@@ -120,20 +122,21 @@ describe('MapTaskVisibilityPanel', () => {
         '#0072b2',
       ]);
     });
-    it('reports legend hover, focus and clicks for the map highlight', async () => {
+    it('reports row hover, focus and clicks for the map highlight', async () => {
       const wrapper = mountPanel([], {
         taskColors,
         highlightedTaskId: 'task-b',
         lockedTaskId: 'task-b',
       });
-      const items = wrapper.findAll('[data-testid="map-quest-legend-item"]');
-      expect(items.map((item) => item.attributes('aria-pressed'))).toEqual(['false', 'true']);
-      expect(items[1]!.classes()).toContain('bg-state-pressed');
-      await items[0]!.trigger('mouseenter');
-      await items[0]!.trigger('mouseleave');
-      await items[1]!.trigger('focus');
-      await items[1]!.trigger('blur');
-      await items[0]!.trigger('click');
+      const rows = wrapper.findAll('[data-testid="map-raid-plan-row"]');
+      const buttons = wrapper.findAll('[data-testid="map-quest-highlight"]');
+      expect(buttons.map((button) => button.attributes('aria-pressed'))).toEqual(['false', 'true']);
+      expect(rows[1]!.classes()).toContain('bg-state-pressed');
+      await rows[0]!.trigger('mouseenter');
+      await rows[0]!.trigger('mouseleave');
+      await buttons[1]!.trigger('focus');
+      await buttons[1]!.trigger('blur');
+      await buttons[0]!.trigger('click');
       expect(wrapper.emitted('highlight')).toEqual([['task-a'], [null], ['task-b'], [null]]);
       expect(wrapper.emitted('toggle-highlight-lock')).toEqual([['task-a']]);
     });

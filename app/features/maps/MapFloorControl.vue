@@ -4,7 +4,7 @@
     :content="{ side: 'right' }"
   >
     <div
-      class="bg-surface-850/95 border-line-subtle pointer-events-auto flex max-h-full min-h-0 shrink-0 flex-col gap-1 rounded-lg border p-1.5 shadow-lg @max-[30rem]:w-full"
+      class="bg-surface-850/95 border-line-subtle pointer-events-auto flex max-h-full min-h-20 flex-col gap-1 rounded-lg border p-1.5 shadow-lg @max-[30rem]:min-h-0 @max-[30rem]:w-full"
       :class="{
         '@max-[30rem]:flex-row @max-[30rem]:items-center': !activeGroup && !currentFloorOnly,
       }"
@@ -21,7 +21,10 @@
         {{ t('maps.layers.this_floor_only') }}
         <UIcon name="i-mdi-close" class="size-4 shrink-0" aria-hidden="true" />
       </button>
-      <span v-else class="text-surface-300 px-1 text-[11px] font-semibold tracking-wide uppercase">
+      <span
+        v-else
+        class="text-surface-300 px-1 text-[11px] font-semibold tracking-wide uppercase @max-[30rem]:sr-only"
+      >
         {{ t('maps.floors') }}
       </span>
       <div

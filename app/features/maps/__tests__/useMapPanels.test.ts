@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { nextTick, ref } from 'vue';
+import { MAP_PANELS_ROOMY_WIDTH, useMapPanels } from '@/features/maps/composables/useMapPanels';
+const ROOMY = MAP_PANELS_ROOMY_WIDTH;
+const SMALL = MAP_PANELS_ROOMY_WIDTH - 1;
+const setup = (width: number, hasQuests = true) => {
+  const surface = ref(width);
+  return { surface, panels: useMapPanels(surface, () => hasQuests) };
+};
+describe('useMapPanels', () => {
+  afterEach(() => localStorage.clear());
+  it('shows layers on a roomy map and remembers the chosen view', async () => {
+    const { panels } = setup(ROOMY);
+    expect(panels.railView.value).toBe('layers');
+    panels.toggleRailView('quests');
+    await nextTick();
+    expect(setup(ROOMY).panels.railView.value).toBe('quests');
+    panels.toggleRailView('quests');
+    await nextTick();
+    expect(setup(ROOMY).panels.railView.value).toBeNull();
+  });
+  it('falls back to layers when the map has no quests to list', async () => {
+    setup(ROOMY).panels.setRailView('quests');
+    await nextTick();
+    expect(setup(ROOMY, false).panels.railView.value).toBe('layers');
+  });
+  it('keeps a small map uncovered, shows one panel at a time and does not save it', async () => {
+    const { surface, panels } = setup(SMALL);
+    expect(panels.railView.value).toBeNull();
+    panels.toggleRailView('quests');
+    expect(panels.railView.value).toBe('quests');
+    panels.setOptionsOpen(true);
+    expect(panels.railView.value).toBeNull();
+    panels.toggleRailView('layers');
+    expect(panels.isOptionsOpen.value).toBe(false);
+    panels.closeCoveringPanels();
+    expect(panels.railView.value).toBeNull();
+    surface.value = ROOMY;
+    await nextTick();
+    expect(panels.railView.value).toBe('layers');
+  });
+  it('leaves panels open on a roomy map when a place is shown', () => {
+    const { panels } = setup(ROOMY);
+    panels.setOptionsOpen(true);
+    panels.closeCoveringPanels();
+    expect(panels.railView.value).toBe('layers');
+    expect(panels.isOptionsOpen.value).toBe(true);
+  });
+  it('honors a layers panel the user closed before the rail existed', () => {
+    localStorage.setItem('map_layers_panel_open', 'false');
+    expect(setup(ROOMY).panels.railView.value).toBeNull();
+  });
+});

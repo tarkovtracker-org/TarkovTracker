@@ -1,59 +1,14 @@
 <template>
-  <div
-    data-testid="map-raid-plan"
-    class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 transition-colors"
-    :class="
-      hiddenCount > 0
-        ? 'border-warning-500/40 bg-warning-500/10'
-        : 'bg-surface-900/50 border-line-subtle'
-    "
-  >
-    <div class="flex min-w-0 flex-1 items-center gap-2">
-      <UIcon
-        :name="hiddenCount > 0 ? 'i-mdi-eye-off-outline' : 'i-mdi-map-marker-multiple-outline'"
-        class="h-4 w-4 shrink-0"
-        :class="hiddenCount > 0 ? 'text-warning-300' : 'text-primary-300'"
-        aria-hidden="true"
-      />
-      <span class="text-surface-100 text-sm font-medium">
-        {{ t('page.tasks.map.raid_plan.title') }}
-      </span>
+  <div data-testid="map-raid-plan" class="space-y-2">
+    <div class="flex min-h-7 flex-wrap items-center justify-between gap-2 px-1">
       <span
         data-testid="map-raid-plan-summary"
         class="text-xs"
-        :class="hiddenCount > 0 ? 'text-warning-200' : 'text-surface-400'"
+        :class="hiddenCount > 0 ? 'text-warning-200' : 'text-surface-300'"
         role="status"
       >
         {{ summaryText }}
       </span>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="text-surface-300 flex flex-wrap items-center gap-2 text-xs">
-        <label :for="reputationFilterId">
-          {{ t('page.tasks.map.raid_plan.trader_reputation', 'Trader reputation') }}
-        </label>
-        <select
-          :id="reputationFilterId"
-          v-model="minimumReputation"
-          class="bg-surface-800 border-surface-700 text-surface-100 focus-visible:ring-primary-400 min-h-7 rounded-md border px-2 text-xs focus-visible:ring-2"
-        >
-          <option :value="null">
-            {{ t('page.tasks.map.raid_plan.any_reward', 'Any reward') }}
-          </option>
-          <option :value="0">
-            {{ t('page.tasks.map.raid_plan.any_reputation_gain', 'Any gain') }}
-          </option>
-          <option v-for="amount in reputationOptions" :key="amount" :value="amount">
-            {{
-              t(
-                'page.tasks.map.raid_plan.minimum_reputation',
-                { amount: n(amount, { minimumFractionDigits: 2, maximumFractionDigits: 20 }) },
-                '+{amount} or more'
-              )
-            }}
-          </option>
-        </select>
-      </div>
       <UButton
         v-if="hiddenCount > 0"
         data-testid="map-raid-plan-show-all"
@@ -65,110 +20,82 @@
       >
         {{ t('page.tasks.map.raid_plan.show_all') }}
       </UButton>
-      <UPopover :content="{ align: 'end', side: 'bottom', sideOffset: 8 }">
-        <UButton
-          data-testid="map-raid-plan-choose"
-          size="xs"
-          color="neutral"
-          variant="soft"
-          icon="i-mdi-format-list-checks"
-          :disabled="tasks.length === 0"
-        >
-          {{ t('page.tasks.map.raid_plan.choose_quests') }}
-        </UButton>
-        <template #content>
-          <div class="w-80 max-w-full p-2">
-            <p class="text-surface-400 px-1.5 pt-1 pb-2 text-xs">
-              {{ t('page.tasks.map.raid_plan.popover_description') }}
-            </p>
-            <div v-if="overriddenTaskIds.length > 0" class="flex justify-end px-1.5 pb-1">
-              <UButton
-                data-testid="map-raid-plan-reset-colors"
-                size="xs"
-                color="neutral"
-                variant="ghost"
-                icon="i-mdi-palette-swatch-outline"
-                @click="preferencesStore.clearMapTaskColors(overriddenTaskIds)"
-              >
-                {{ t('page.tasks.map.raid_plan.reset_quest_colors') }}
-              </UButton>
-            </div>
-            <ul class="max-h-80 overflow-y-auto">
-              <li
-                v-for="row in rows"
-                :key="row.task.id"
-                data-testid="map-raid-plan-row"
-                class="group hover:bg-state-hover flex h-8 items-center gap-1 rounded-md pr-1"
-              >
-                <button
-                  type="button"
-                  role="checkbox"
-                  data-testid="map-raid-plan-row-toggle"
-                  :aria-checked="row.isShown"
-                  class="focus-visible:ring-primary-400 flex h-full min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-left focus:outline-none focus-visible:ring-2"
-                  @click="preferencesStore.toggleMapHiddenTask(row.task.id)"
-                >
-                  <UIcon
-                    :name="row.isShown ? 'i-mdi-checkbox-marked' : 'i-mdi-checkbox-blank-outline'"
-                    class="h-4 w-4 shrink-0"
-                    :class="row.isShown ? 'text-primary-400' : 'text-surface-500'"
-                    aria-hidden="true"
-                  />
-                  <span
-                    class="truncate text-xs"
-                    :class="row.isShown ? 'text-surface-100' : 'text-surface-500 line-through'"
-                  >
-                    {{ row.task.name }}
-                  </span>
-                </button>
-                <MapQuestColorPicker
-                  :task-name="row.task.name"
-                  :color="row.color"
-                  :has-override="row.hasOverride"
-                  @change="preferencesStore.setMapTaskColor(row.task.id, $event)"
-                  @reset="preferencesStore.clearMapTaskColors([row.task.id])"
-                />
-                <UButton
-                  data-testid="map-raid-plan-row-only"
-                  size="xs"
-                  color="neutral"
-                  variant="ghost"
-                  class="shrink-0 opacity-70 group-hover:opacity-100 focus-visible:opacity-100"
-                  :aria-label="
-                    t('page.tasks.map.raid_plan.show_only_named', { name: row.task.name })
-                  "
-                  @click="showOnly(row.task.id)"
-                >
-                  {{ t('page.tasks.map.raid_plan.only') }}
-                </UButton>
-              </li>
-            </ul>
-          </div>
-        </template>
-      </UPopover>
     </div>
-    <MapQuestLegend
-      :entries="legendRows"
-      :highlighted-task-id="highlightedTaskId"
-      :locked-task-id="lockedTaskId"
-      @highlight="emit('highlight', $event)"
-      @toggle-highlight-lock="emit('toggle-highlight-lock', $event)"
-    />
+    <div class="text-surface-300 flex items-center justify-between gap-2 px-1 text-xs">
+      <label :for="reputationFilterId">
+        {{ t('page.tasks.map.raid_plan.trader_reputation') }}
+      </label>
+      <select
+        :id="reputationFilterId"
+        v-model="minimumReputation"
+        class="bg-surface-800 border-surface-700 text-surface-100 focus-visible:ring-primary-400 min-h-8 min-w-0 rounded-md border px-2 text-xs focus-visible:ring-2"
+      >
+        <option :value="null">
+          {{ t('page.tasks.map.raid_plan.any_reward', 'Any reward') }}
+        </option>
+        <option :value="0">
+          {{ t('page.tasks.map.raid_plan.any_reputation_gain', 'Any gain') }}
+        </option>
+        <option v-for="amount in reputationOptions" :key="amount" :value="amount">
+          {{
+            t(
+              'page.tasks.map.raid_plan.minimum_reputation',
+              { amount: n(amount, { minimumFractionDigits: 2, maximumFractionDigits: 20 }) },
+              '+{amount} or more'
+            )
+          }}
+        </option>
+      </select>
+    </div>
     <p
       v-if="allHidden"
       data-testid="map-raid-plan-all-hidden"
-      class="text-warning-300 w-full text-xs"
+      class="text-warning-300 px-1 text-xs"
       role="status"
     >
       {{ t('page.tasks.map.raid_plan.all_hidden_hint') }}
     </p>
+    <ul v-if="rows.length > 0" :aria-label="t('page.tasks.map.raid_plan.title')">
+      <MapQuestRow
+        v-for="row in rows"
+        :key="row.task.id"
+        :name="row.task.name ?? ''"
+        :shown="row.isShown"
+        :color="row.color"
+        :has-override="row.hasOverride"
+        :highlighted="highlightedTaskId === row.task.id"
+        :locked="lockedTaskId === row.task.id"
+        @toggle="preferencesStore.toggleMapHiddenTask(row.task.id)"
+        @only="showOnly(row.task.id)"
+        @hover="setPointer($event ? row.task.id : null)"
+        @focus-highlight="setFocus($event ? row.task.id : null)"
+        @toggle-highlight-lock="emit('toggle-highlight-lock', row.task.id)"
+        @change-color="preferencesStore.setMapTaskColor(row.task.id, $event)"
+        @reset-color="preferencesStore.clearMapTaskColors([row.task.id])"
+      />
+    </ul>
+    <UButton
+      v-if="overriddenTaskIds.length > 0"
+      data-testid="map-raid-plan-reset-colors"
+      size="xs"
+      color="neutral"
+      variant="ghost"
+      icon="i-mdi-palette-swatch-outline"
+      @click="preferencesStore.clearMapTaskColors(overriddenTaskIds)"
+    >
+      {{ t('page.tasks.map.raid_plan.reset_quest_colors') }}
+    </UButton>
   </div>
 </template>
 <script setup lang="ts">
-  import MapQuestColorPicker from '@/features/maps/MapQuestColorPicker.vue';
-  import MapQuestLegend from '@/features/maps/MapQuestLegend.vue';
+  import { useQuestRowHighlight } from '@/features/maps/composables/useQuestRowHighlight';
+  import MapQuestRow from '@/features/maps/MapQuestRow.vue';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import type { Task } from '@/types/tarkov';
+  /**
+   * The rail's Quests view: which of the listed quests the map draws. It uses the same visibility
+   * choices as the task cards, so hiding a quest here moves its card to Hidden from map.
+   */
   const props = withDefaults(
     defineProps<{
       tasks: Task[];
@@ -176,9 +103,9 @@
       reputationOptions: readonly number[];
       /** Quest colors while chips are colored by quest (#920); empty in the other modes. */
       taskColors?: ReadonlyMap<string, string>;
-      /** Quest whose markers the map highlights, from the legend or a hovered marker. */
+      /** Quest whose markers the map highlights, from its row or a hovered marker. */
       highlightedTaskId?: string | null;
-      /** Quest highlighted by a legend click until it is clicked again. */
+      /** Quest highlighted from its row until the button is pressed again. */
       lockedTaskId?: string | null;
     }>(),
     { taskColors: () => new Map(), highlightedTaskId: null, lockedTaskId: null }
@@ -200,9 +127,9 @@
       hasOverride: props.taskColors.size > 0 && Object.hasOwn(taskColorOverrides.value, task.id),
     }))
   );
-  /** Shown quests with their color; hidden quests leave the legend. */
-  const legendRows = computed(() =>
-    rows.value.flatMap((row) => (row.isShown && row.color ? [{ ...row, color: row.color }] : []))
+  const { setPointer, setFocus } = useQuestRowHighlight(
+    () => rows.value.flatMap(({ task, isShown, color }) => (isShown && color ? [task.id] : [])),
+    (taskId) => emit('highlight', taskId)
   );
   const overriddenTaskIds = computed(() =>
     rows.value.filter((row) => row.hasOverride).map((row) => row.task.id)

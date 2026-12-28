@@ -17,7 +17,10 @@ export interface MapLayerItem {
 export interface MapLayerGroup {
   key: string;
   label: string;
+  /** Rows listed directly under the group. */
   items: MapLayerItem[];
+  /** Named sets of further rows, each with its own checkbox. */
+  subgroups?: MapLayerGroup[];
   /** Extras that start off: they are not counted as hidden, and Show all leaves them alone. */
   optIn?: true;
 }
@@ -32,7 +35,9 @@ export interface MapLayerGroupsInput {
   spawns: Toggle;
   bosses: Toggle;
   landmarks: Toggle;
-  hazards: Toggle;
+  minefields: Toggle;
+  snipers: Toggle;
+  otherHazards: Toggle;
   switches: Toggle;
   locks: Toggle;
   /** Whether the selected map has each marker type (task rows are always listed). */
@@ -46,7 +51,9 @@ export interface MapLayerGroupsInput {
     spawns: boolean;
     bosses: boolean;
     landmarks: boolean;
-    hazards: boolean;
+    minefields: boolean;
+    snipers: boolean;
+    otherHazards: boolean;
     switches: boolean;
     locks: boolean;
   };
@@ -91,7 +98,7 @@ function objectiveItems({
     },
   ];
 }
-function extractItems({ t, colors, extracts, available }: MapLayerGroupsInput): Candidate[] {
+function exitItems({ t, colors, extracts, transit, available }: MapLayerGroupsInput): Candidate[] {
   return [
     {
       key: 'pmc',
@@ -129,17 +136,6 @@ function extractItems({ t, colors, extracts, available }: MapLayerGroupsInput): 
       visible: extracts.coop,
       available: available.coop,
     },
-  ];
-}
-function locationItems({
-  t,
-  colors,
-  transit,
-  spawns,
-  bosses,
-  available,
-}: MapLayerGroupsInput): Candidate[] {
-  return [
     {
       key: 'transit',
       label: t('maps.layers.transit'),
@@ -148,6 +144,10 @@ function locationItems({
       visible: transit,
       available: available.transit,
     },
+  ];
+}
+function spawnItems({ t, colors, spawns, bosses, available }: MapLayerGroupsInput): Candidate[] {
+  return [
     {
       key: 'spawns',
       label: t('maps.layers.pmc_spawns'),
@@ -166,51 +166,80 @@ function locationItems({
     },
   ];
 }
-function detailItems({
-  t,
-  landmarks,
-  hazards,
-  switches,
-  locks,
-  available,
-}: MapLayerGroupsInput): Candidate[] {
-  return [
-    {
-      key: 'landmarks',
-      label: t('maps.layers.landmarks'),
-      color: 'currentColor',
-      swatch: 'label',
-      visible: landmarks,
-      available: available.landmarks,
-    },
+const landmarkItem = ({ t, landmarks, available }: MapLayerGroupsInput): Candidate => ({
+  key: 'landmarks',
+  label: t('maps.layers.landmarks'),
+  color: 'currentColor',
+  swatch: 'label',
+  visible: landmarks,
+  available: available.landmarks,
+});
+const hazardItems = (input: MapLayerGroupsInput): Candidate[] => [
+  {
+    key: 'minefields',
+    label: input.t('maps.layers.minefields'),
+    color: MAP_TACTICAL_COLORS.minefield,
+    swatch: 'hazard',
+    visible: input.minefields,
+    available: input.available.minefields,
+  },
+  {
+    key: 'snipers',
+    label: input.t('maps.layers.snipers'),
+    color: MAP_TACTICAL_COLORS.sniper,
+    swatch: 'hazard',
+    visible: input.snipers,
+    available: input.available.snipers,
+  },
+  {
+    key: 'otherHazards',
+    label: input.t('maps.layers.other_hazards'),
+    color: MAP_TACTICAL_COLORS.other,
+    swatch: 'hazard',
+    visible: input.otherHazards,
+    available: input.available.otherHazards,
+  },
+];
+const interactableItems = ({ t, switches, locks, available }: MapLayerGroupsInput): Candidate[] => [
+  {
+    key: 'locks',
+    label: t('maps.layers.locks'),
+    color: MAP_TACTICAL_COLORS.lock,
+    swatch: 'lock',
+    visible: locks,
+    available: available.locks,
+  },
+  {
+    key: 'switches',
+    label: t('maps.layers.switches'),
+    hint: t('maps.layers.switches_hint'),
+    color: MAP_TACTICAL_COLORS.switch,
+    swatch: 'switch',
+    visible: switches,
+    available: available.switches,
+  },
+];
+const withRows = (groups: MapLayerGroup[]): MapLayerGroup[] =>
+  groups.filter((group) => groupLayers(group).length > 0);
+/** Static points and areas: landmarks, then hazards and things to interact with as subgroups. */
+const detailsGroup = (input: MapLayerGroupsInput): MapLayerGroup => ({
+  key: 'details',
+  label: input.t('maps.layers.groups.details'),
+  items: keepAvailable([landmarkItem(input)]),
+  subgroups: withRows([
     {
       key: 'hazards',
-      label: t('maps.layers.hazards'),
-      hint: t('maps.layers.hazards_hint'),
-      color: MAP_TACTICAL_COLORS.hazard,
-      swatch: 'hazard',
-      visible: hazards,
-      available: available.hazards,
+      label: input.t('maps.layers.groups.hazards'),
+      items: keepAvailable(hazardItems(input)),
     },
     {
-      key: 'switches',
-      label: t('maps.layers.switches'),
-      hint: t('maps.layers.switches_hint'),
-      color: MAP_TACTICAL_COLORS.switch,
-      swatch: 'switch',
-      visible: switches,
-      available: available.switches,
+      key: 'interactables',
+      label: input.t('maps.layers.groups.interactables'),
+      items: keepAvailable(interactableItems(input)),
     },
-    {
-      key: 'locks',
-      label: t('maps.layers.locks'),
-      color: MAP_TACTICAL_COLORS.lock,
-      swatch: 'lock',
-      visible: locks,
-      available: available.locks,
-    },
-  ];
-}
+  ]),
+  optIn: true,
+});
 /**
  * One list for both the legend and the layer toggles: every row toggles exactly one marker type
  * and shows it as the map draws it, except that the Regular, Pinned and Team rows show a neutral
@@ -218,37 +247,35 @@ function detailItems({
  * omitted.
  */
 export function buildMapLayerGroups(input: MapLayerGroupsInput): MapLayerGroup[] {
-  const groups: MapLayerGroup[] = [
+  return withRows([
     { key: 'tasks', label: input.t('common.tasks'), items: keepAvailable(objectiveItems(input)) },
     {
       key: 'extracts',
-      label: input.t('maps.layers.groups.extracts'),
-      items: keepAvailable(extractItems(input)),
+      label: input.t('maps.layers.groups.exits'),
+      items: keepAvailable(exitItems(input)),
     },
     {
-      key: 'locations',
-      label: input.t('maps.layers.groups.locations'),
-      items: keepAvailable(locationItems(input)),
+      key: 'spawns',
+      label: input.t('maps.layers.groups.spawns'),
+      items: keepAvailable(spawnItems(input)),
     },
-    {
-      key: 'details',
-      label: input.t('maps.layers.groups.details'),
-      items: keepAvailable(detailItems(input)),
-      optIn: true,
-    },
-  ];
-  return groups.filter((group) => group.items.length > 0);
+    detailsGroup(input),
+  ]);
+}
+/** Every row a group owns, including the rows of its subgroups. */
+export function groupLayers(group: MapLayerGroup): MapLayerItem[] {
+  return [...group.items, ...(group.subgroups ?? []).flatMap(groupLayers)];
 }
 /** Number of rows in a group whose markers are drawn. */
 export const countVisibleLayers = (group: MapLayerGroup): number =>
-  group.items.filter((item) => item.visible.value).length;
+  groupLayers(group).filter((item) => item.visible.value).length;
 /** Groups the hidden count and Show all layers cover: every group except the opt-in extras. */
 export const standardLayerGroups = (groups: MapLayerGroup[]): MapLayerGroup[] =>
   groups.filter((group) => !group.optIn);
 /** Number of standard rows currently hidden, shown on the collapsed Layers button. */
 export function countHiddenLayers(groups: MapLayerGroup[]): number {
   return standardLayerGroups(groups).reduce(
-    (total, group) => total + group.items.length - countVisibleLayers(group),
+    (total, group) => total + groupLayers(group).length - countVisibleLayers(group),
     0
   );
 }
@@ -257,7 +284,7 @@ export type MapLayerGroupState = boolean | 'mixed';
 export function getLayerGroupState(group: MapLayerGroup): MapLayerGroupState {
   const visible = countVisibleLayers(group);
   if (visible === 0) return false;
-  return visible === group.items.length ? true : 'mixed';
+  return visible === groupLayers(group).length ? true : 'mixed';
 }
 /**
  * Rows a group checkbox click changes: a fully shown group hides every row, otherwise every hidden
@@ -265,5 +292,5 @@ export function getLayerGroupState(group: MapLayerGroup): MapLayerGroupState {
  */
 export function getLayerGroupToggleTargets(group: MapLayerGroup): MapLayerItem[] {
   const showAll = getLayerGroupState(group) !== true;
-  return group.items.filter((item) => item.visible.value !== showAll);
+  return groupLayers(group).filter((item) => item.visible.value !== showAll);
 }

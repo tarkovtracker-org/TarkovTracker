@@ -12,19 +12,8 @@
         </button>
       </template>
       <p class="text-surface-400 text-[11px] leading-snug" data-testid="map-legend-color-mode">
-        {{ t(`settings.interface.maps.objective_colors.mode_hints.${colorMode}`) }}
+        {{ t(`maps.panel.color_source.${colorMode}`) }}
       </p>
-      <ul v-if="colorMode === 'category'" class="grid grid-cols-2 gap-x-3 gap-y-1.5">
-        <li v-for="entry in categoryColors" :key="entry.key" class="flex items-center gap-2">
-          <span
-            class="size-4 shrink-0 border-2"
-            :class="MAP_OBJECTIVE_CHIP_SKIN_CLASS"
-            :style="{ backgroundColor: entry.color }"
-            aria-hidden="true"
-          />
-          <span class="text-surface-200">{{ entry.label }}</span>
-        </li>
-      </ul>
     </MapPanelSection>
     <MapPanelSection
       :title="t('maps.objective_icons.legend_title')"
@@ -102,13 +91,11 @@
   import { getGlyphInk } from '@/utils/maps/colorContrast';
   import type { MapObjectiveColorMode } from '@/utils/maps/objectiveColors';
   /**
-   * Legend tab: what marker colors and the icons inside markers mean. It has no toggles; the
-   * Layers tab owns visibility and the View tab owns appearance.
+   * Legend tab: what the icons inside markers mean. Marker colors are not repeated here, because
+   * every Layers row and quest already shows its own; Settings owns appearance.
    */
   const props = defineProps<{
     colorMode: MapObjectiveColorMode;
-    /** Regular, Pinned and Team chip colors, listed while chips are colored by category. */
-    categoryColors: Array<{ key: string; label: string; color: string }>;
     /** Objective-type chip colors while chips are colored by type; null keeps neutral chips. */
     objectiveKindColors?: Record<MapObjectiveGlyphKind, string> | null;
     /** Objective types drawn on this map; every type is listed when the map has none. */

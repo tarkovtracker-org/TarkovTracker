@@ -16,7 +16,7 @@
   </section>
 </template>
 <script setup lang="ts">
-  /** A titled block in the map panel's Legend and View tabs, so every tab reads the same way. */
+  /** A titled block in the map's Legend tab. */
   defineProps<{ title: string }>();
   const headingId = `map-panel-section-${useId()}`;
 </script>

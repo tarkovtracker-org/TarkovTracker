@@ -10,8 +10,8 @@
     >
       <MapCheckboxMark :state="visible" />
       <span
-        class="flex size-6 shrink-0 items-center justify-center transition"
-        :class="visible ? '' : 'opacity-40 grayscale'"
+        class="flex size-6 shrink-0 items-center justify-center"
+        data-testid="map-layer-swatch"
         aria-hidden="true"
       >
         <UIcon v-if="item.swatch === 'label'" name="i-mdi-format-text" class="size-5" />
@@ -24,7 +24,7 @@
         <MapMarkerGlyph v-else :kind="item.swatch" :color="item.color" />
       </span>
       <span class="flex min-w-0 flex-1 flex-col">
-        <span class="font-medium" :class="visible ? 'text-surface-100' : 'text-surface-400'">
+        <span class="font-medium" :class="visible ? 'text-surface-100' : 'text-surface-300'">
           {{ item.label }}
         </span>
         <span v-if="item.hint" class="text-surface-400 text-[11px] leading-snug">
@@ -40,7 +40,10 @@
   import MapMarkerGlyph from '@/features/maps/MapMarkerGlyph.vue';
   import { MAP_OBJECTIVE_CHIP_SKIN_CLASS } from '@/features/maps/utils/objectiveGlyphs';
   import type { MapLayerItem } from '@/features/maps/utils/mapLayerGroups';
-  /** One Layers row: a checkbox, the marker as the map draws it, and its name. */
+  /**
+   * One Layers row: a checkbox, the marker as the map draws it, and its name. The marker keeps its
+   * color while the row is off, so the list doubles as the color key.
+   */
   const props = defineProps<{ item: MapLayerItem }>();
   const emit = defineEmits<{ toggle: [item: MapLayerItem] }>();
   const visible = computed(() => props.item.visible.value);

@@ -58,14 +58,36 @@ const belongsToOtherMode = (mapId: string, extract: MapExtract, mode: string): b
   const data = currentExtractRuleData();
   return data !== null && isOtherModeExtract(data, { mapId, extractId: extract.id }, mode);
 };
+/** One ref per Layers row, starting from what the user saved, or from its default. */
+function useLayerRows(
+  saved: SavedMapLayerVisibility,
+  defaults: Partial<Record<SavedMapLayerKey, boolean>>
+) {
+  const row = (key: SavedMapLayerKey) => ref(saved[key] ?? defaults[key] ?? false);
+  return {
+    pmc: row('pmc'),
+    scav: row('scav'),
+    shared: row('shared'),
+    coop: row('coop'),
+    transit: row('transit'),
+    spawns: row('spawns'),
+    landmarks: row('landmarks'),
+    bosses: row('bosses'),
+    minefields: row('minefields'),
+    snipers: row('snipers'),
+    otherHazards: row('otherHazards'),
+    switches: row('switches'),
+    locks: row('locks'),
+  } satisfies Record<SavedMapLayerKey, Ref<boolean>>;
+}
 /** Derive available map locations and expose independent layer toggles and display controls. */
 export function useLeafletMapControls({
   map,
   preferencesStore,
   showExtracts = true,
-  showPmcExtracts: initialShowPmcExtracts,
-  showPmcSpawns: initialShowPmcSpawns = false,
-  showScavExtracts: initialShowScavExtracts,
+  showPmcExtracts: pmcByDefault = showExtracts,
+  showPmcSpawns: spawnsByDefault = false,
+  showScavExtracts: scavByDefault = showExtracts,
   gameMode,
 }: UseLeafletMapControlsOptions) {
   const currentMode = () => gameMode?.value ?? 'pvp';
@@ -85,13 +107,16 @@ export function useLeafletMapControls({
     )
   );
   const hasTransits = computed(() => mapTransits.value.length > 0);
-  const saved = preferencesStore.getMapLayerVisibility ?? {};
-  const showTransits = ref(saved.transit ?? true);
-  const showLandmarks = ref(saved.landmarks ?? false);
-  const showBossSpawns = ref(saved.bosses ?? false);
-  const showHazards = ref(saved.hazards ?? false);
-  const showSwitches = ref(saved.switches ?? false);
-  const showLocks = ref(saved.locks ?? false);
+  // Shared and co-op extracts used to appear whenever either faction was shown; keep that default.
+  const sharedByDefault = pmcByDefault || scavByDefault;
+  const layerRows = useLayerRows(preferencesStore.getMapLayerVisibility ?? {}, {
+    transit: true,
+    pmc: pmcByDefault,
+    scav: scavByDefault,
+    shared: sharedByDefault,
+    coop: sharedByDefault,
+    spawns: spawnsByDefault,
+  });
   const mapPmcSpawns = computed<MapSpawn[]>(() => {
     if (!map.value?.spawns) return [];
     return map.value.spawns.filter((spawn) => {
@@ -101,34 +126,12 @@ export function useLeafletMapControls({
       return Boolean(spawn.position) && Boolean(hasPmcAccess) && Boolean(isPlayerSpawn);
     });
   });
-  // The user's saved row wins, then an explicit page value, then the default.
-  const showPmcExtracts = ref(saved.pmc ?? initialShowPmcExtracts ?? showExtracts);
-  const showScavExtracts = ref(saved.scav ?? initialShowScavExtracts ?? showExtracts);
-  // Shared and co-op extracts used to appear whenever either faction was shown; keep that default.
-  const sharedDefault =
-    (initialShowPmcExtracts ?? showExtracts) || (initialShowScavExtracts ?? showExtracts);
-  const showSharedExtracts = ref(saved.shared ?? sharedDefault);
-  const showCoopExtracts = ref(saved.coop ?? sharedDefault);
-  const showPmcSpawns = ref(saved.spawns ?? initialShowPmcSpawns);
-  const savedLayerRefs: Record<SavedMapLayerKey, { value: boolean }> = {
-    pmc: showPmcExtracts,
-    scav: showScavExtracts,
-    shared: showSharedExtracts,
-    coop: showCoopExtracts,
-    transit: showTransits,
-    spawns: showPmcSpawns,
-    landmarks: showLandmarks,
-    bosses: showBossSpawns,
-    hazards: showHazards,
-    switches: showSwitches,
-    locks: showLocks,
-  };
   // Another map on the page (the full-screen one) can save a row; follow it so both agree.
   watch(
     () => preferencesStore.getMapLayerVisibility ?? {},
     (rows) => {
       (Object.entries(rows) as Array<[SavedMapLayerKey, boolean]>).forEach(([key, visible]) => {
-        savedLayerRefs[key].value = visible;
+        layerRows[key].value = visible;
       });
     }
   );
@@ -180,12 +183,14 @@ export function useLeafletMapControls({
   return {
     hasTransits,
     mapTransits,
-    showTransits,
-    showLandmarks,
-    showBossSpawns,
-    showHazards,
-    showSwitches,
-    showLocks,
+    showTransits: layerRows.transit,
+    showLandmarks: layerRows.landmarks,
+    showBossSpawns: layerRows.bosses,
+    showMinefields: layerRows.minefields,
+    showSnipers: layerRows.snipers,
+    showOtherHazards: layerRows.otherHazards,
+    showSwitches: layerRows.switches,
+    showLocks: layerRows.locks,
     hasCoopExtracts,
     hasPmcExtracts,
     hasPmcSpawns,
@@ -199,10 +204,10 @@ export function useLeafletMapControls({
     mapTooltipDensity,
     mapZoneOpacity,
     mapZoomSpeed,
-    showPmcExtracts,
-    showPmcSpawns,
-    showScavExtracts,
-    showSharedExtracts,
-    showCoopExtracts,
+    showPmcExtracts: layerRows.pmc,
+    showPmcSpawns: layerRows.spawns,
+    showScavExtracts: layerRows.scav,
+    showSharedExtracts: layerRows.shared,
+    showCoopExtracts: layerRows.coop,
   };
 }
