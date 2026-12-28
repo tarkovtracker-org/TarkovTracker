@@ -1,4 +1,5 @@
 import { storylineObjectiveInputId } from '@/features/storyline/objectiveInputId';
+import { preferredScrollBehavior } from '@/utils/motion';
 import { getQueryString } from '@/utils/routeHelpers';
 import type { Ref } from '#imports';
 const FOCUS_CLASSES = ['ring-2', 'ring-primary-400', 'ring-offset-2', 'ring-offset-surface-950'];
@@ -12,7 +13,7 @@ const focusTarget = (chapterId: string, objectiveId: string | undefined) =>
   objectiveElement(chapterId, objectiveId) ??
   document.getElementById(`storyline-chapter-${chapterId}`);
 const highlight = (element: HTMLElement) => {
-  element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  element.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
   element.classList.add(...FOCUS_CLASSES);
 };
 /**

@@ -19,7 +19,10 @@ The sale label covers personal quests and hideout only. Visible teammate needs t
 The craft badge indicates a recipe exists, not that its unlocks or materials are ready.
 Ctrl+K (also Cmd+K with the default binding) or / focuses search outside editable fields.
 On other pages the dropdown jumps to tasks, items, or hideout
-stations. Opening a `?task=` link clears `q` first so the linked task is not filtered out.
+stations. While results are pending, the dropdown hides previous matches. Enter applies a page
+filter immediately or waits for the current query's first jump result. Editing the query cancels
+that queued jump.
+Opening a `?task=` link clears `q` first so the linked task is not filtered out.
 Task deep-link cleanup retains the selected status filter when removing `task` from the URL, so
 the focused task remains visible after route preferences synchronize.
 

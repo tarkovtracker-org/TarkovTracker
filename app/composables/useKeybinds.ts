@@ -64,15 +64,18 @@ export function useKeybinds(): void {
     const bindings = readBindings();
     shortcutActions.find((action) => action.matches(event, bindings))?.run(event, bindings);
   };
+  let disposed = false;
   onMounted(() => {
     void queueIdleTask(
       () => {
+        if (disposed) return;
         window.addEventListener('keydown', handleKeydown);
       },
       { timeout: 3000 }
     );
   });
   onUnmounted(() => {
+    disposed = true;
     window.removeEventListener('keydown', handleKeydown);
   });
 }

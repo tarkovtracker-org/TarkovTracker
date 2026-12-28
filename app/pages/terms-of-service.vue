@@ -2,6 +2,7 @@
   import AccountRetentionPolicy from '@/components/AccountRetentionPolicy.vue';
   import PageHeader from '@/components/ui/PageHeader.vue';
   import { useScrollRoot } from '@/composables/useScrollRoot';
+  import { preferredScrollBehavior } from '@/utils/motion';
   const { t } = useI18n({ useScope: 'global' });
   const { getScrollContainer } = useScrollRoot();
   const lastUpdated = 'October 7, 2026';
@@ -57,7 +58,7 @@
   const scrollTo = (id: string) => {
     const el = document.getElementById(id);
     if (!el) return;
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });
     activeId.value = id;
   };
   onMounted(() => {

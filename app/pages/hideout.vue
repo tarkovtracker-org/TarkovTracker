@@ -191,6 +191,7 @@
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useTarkovStore } from '@/stores/useTarkov';
+  import { preferredScrollBehavior } from '@/utils/motion';
   import { queueQueryWrite } from '@/utils/routeHelpers';
   import { ALL_TAB_ICON } from '@/utils/statusTones';
   import { STORAGE_KEYS } from '@/utils/storageKeys';
@@ -615,7 +616,7 @@
     setTimeout(() => {
       const stationElement = document.getElementById(`station-${stationId}`);
       if (stationElement) {
-        stationElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        stationElement.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
       }
     }, 100);
   };
