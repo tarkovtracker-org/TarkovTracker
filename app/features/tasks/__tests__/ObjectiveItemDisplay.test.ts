@@ -53,6 +53,27 @@ describe('ObjectiveItemDisplay', () => {
     expect(wrapper.text()).toContain('Augmentin antibiotic pills');
     expect(wrapper.find('.accepted-items-popover').exists()).toBe(false);
   });
+  it('stacks the accepted-items badge under a tight name and leaves single items in one row', () => {
+    const name = 'Augmentin antibiotic pills';
+    const accepted = [makeItem('augmentin', name), makeItem('analgin', 'Analgin painkillers')];
+    const nameLink = (acceptedItems?: TarkovItem[]) => {
+      const wrapper = mountDisplay({ primaryItem: accepted[0], acceptedItems, fallbackName: name });
+      const link = wrapper.get('a');
+      expect(link.text()).toBe(name);
+      expect(link.find('.truncate').exists()).toBe(false);
+      return link;
+    };
+    // Cycling names reserve two lines while stacked, so the row keeps its height.
+    const cycling = nameLink(accepted);
+    expect(cycling.classes()).toEqual(
+      expect.arrayContaining(['@max-md:basis-full', '@max-md:min-h-8'])
+    );
+    expect(cycling.find('.line-clamp-2').exists()).toBe(true);
+    // A fixed name wraps in full next to its links.
+    const single = nameLink();
+    expect(single.classes()).not.toContain('@max-md:basis-full');
+    expect(single.find('.line-clamp-2').exists()).toBe(false);
+  });
   it('allows item-link clicks to bubble to outside-dismissal listeners', async () => {
     const wrapper = mountDisplay({ primaryItem: makeItem('item', 'Item'), fallbackName: 'Item' });
     const host = document.createElement('div');
