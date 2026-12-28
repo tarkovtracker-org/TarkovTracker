@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createObjectiveStackButton,
   focusStackWhenPopupAttached,
+  getSeparatingZoom,
   groupObjectiveChips,
   restoreMapFocusAfterPopupClose,
   selectStackedObjective,
@@ -93,5 +94,35 @@ describe('visible objective groups', () => {
     expect(button.getAttribute('aria-label')).toBe('3 objectives here');
     button.click();
     expect(show).toHaveBeenCalledOnce();
+  });
+});
+describe('getSeparatingZoom', () => {
+  const target = { x: 100, y: 100 };
+  const levels = { zoom: 2, minimum: 3, maximum: 6 };
+  it.each([
+    ['no neighbors', [], 3],
+    ['a neighbor the minimum already clears', [{ x: 120, y: 100 }], 3],
+    [
+      'the nearest of several neighbors',
+      [
+        { x: 105, y: 100 },
+        { x: 100, y: 110 },
+      ],
+      5,
+    ],
+    [
+      'a neighbor no zoom can clear',
+      [
+        { x: 101, y: 100 },
+        { x: 100, y: 105 },
+      ],
+      5,
+    ],
+    ['a neighbor on the same spot', [{ x: 100, y: 100 }], 3],
+  ])('handles %s', (_case, neighbors, expected) => {
+    expect(getSeparatingZoom(target, neighbors, 40, levels)).toBe(expected);
+  });
+  it('never exceeds the deepest zoom', () => {
+    expect(getSeparatingZoom(target, [], 40, { zoom: 5, minimum: 7, maximum: 6 })).toBe(6);
   });
 });

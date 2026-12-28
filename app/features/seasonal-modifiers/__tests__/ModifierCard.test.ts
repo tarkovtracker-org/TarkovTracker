@@ -74,3 +74,18 @@ describe('Season 1 badges', () => {
     expect(show({}).text()).not.toContain('S1');
   });
 });
+describe('exclusions', () => {
+  it('names incompatible modifiers and links them to the checkbox', () => {
+    const card = show({ conflicts: ['Average', 'Zero to Hero'] });
+    const note = card.findAll('span').find((span) => span.text().startsWith('Incompatible with'))!;
+    expect(note.text()).toBe('Incompatible with Average, Zero to Hero');
+    const describedBy = card.get('input').attributes('aria-describedby')!.split(' ');
+    expect(describedBy).toContain(note.attributes('id'));
+    card.unmount();
+  });
+  it('keeps archived entries read-only', () => {
+    const card = show({ archived: true, conflicts: [] });
+    expect(card.find('input').exists()).toBe(false);
+    card.unmount();
+  });
+});

@@ -52,7 +52,8 @@ export const ACTIVE_SEASON: SeasonWindow = {
   number: 2,
   // Servers closed for the 1.4.0.0 update at this instant, so no Season 2 event can precede it.
   startsAt: '2026-12-26T07:00:00.000Z',
-  endsAt: null,
+  // The in-game season countdown runs out at this instant.
+  endsAt: '2027-06-30T09:00:00.000Z',
 };
 export const ACTIVE_SEASON_NUMBER = ACTIVE_SEASON.number;
 export const API_GAME_MODES = {
@@ -145,6 +146,7 @@ export const LOCALE_TO_API_MAPPING: Record<string, string> = {
 export const MAP_NAME_MAPPING: Record<string, string> = {
   'night factory': 'factory',
   'the lab': 'lab',
+  'the lab (dark)': 'lab',
   'ground zero 21+': 'groundzero',
   'ground zero tutorial': 'groundzero',
   'the labyrinth': 'labyrinth',
@@ -154,6 +156,7 @@ export const MAP_NAME_MAPPING: Record<string, string> = {
 export const MAP_NORMALIZED_NAME_MAPPING: Record<string, string> = {
   'night-factory': 'factory',
   'the-lab': 'lab',
+  'the-lab-dark': 'lab',
   'ground-zero': 'groundzero',
   'ground-zero-21': 'groundzero',
   'ground-zero-tutorial': 'groundzero',

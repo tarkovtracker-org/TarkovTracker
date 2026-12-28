@@ -487,7 +487,10 @@ this layer identifies locations, not whether a particular player can use them in
 No overlay additions or additional upstream requests are required.
 
 `app/features/maps/LeafletMap.vue` renders the layer and `useLeafletMapControls` derives its
-visibility. `app/composables/useLeafletMap.ts` owns layer creation and cleanup.
+visibility. `app/composables/useLeafletMap.ts` owns layer creation and cleanup. Popups, tooltips
+and marker icons take DOM elements, never strings: Leaflet writes strings to `innerHTML`.
+`patches/@types__leaflet@1.9.23.patch` makes typecheck enforce this; carry it to each new version of
+`@types/leaflet`.
 
 ## Map location accuracy and elevation
 
@@ -498,6 +501,16 @@ Scav Bunker (Woods), and Pinewood Basement (Streets). Their coordinates are not 
 Transits belong to their containing source map; their `map` field identifies the destination.
 Other maps retain edge extracts outside artwork bounds. Existing cached catalogs receive the
 same presentation validation, without waiting for a server cache refresh.
+
+**Map options → Layers → Map details → Landmarks** remembers an opt-in separately from Show all and the hidden
+count. Upstream place names sit below pins on both basemaps. Overlapping names yield to earlier
+entries at the current zoom. The source is the interactive maps' `labels` in
+[tarkov.dev maps.json](https://github.com/the-hideout/tarkov-dev/blob/1ad8184dd784a878235ce7be2445e0b1e0c49934/src/data/maps.json)
+([MIT notice](../../public/licenses/tarkov-dev.txt)). To refresh, review the upstream license and
+revision, update the pin in `scripts/import-map-landmarks.mjs` and this link, then run
+`pnpm run maps:import-landmarks`. Review the generated `app/data/mapLandmarks.json` against
+the artwork keys and floor extents below. Positions are game [x, z], with optional bottom/top
+heights. Check any new position dimensions before accepting an update.
 
 `app/data/mapFloors.json` contains reviewed height ranges and spatial extents from
 [the-hideout/tarkov-dev maps.json at a7cb849](https://github.com/the-hideout/tarkov-dev/blob/a7cb849a9c881bb1fa12ffb666c20e46aa5d1038/src/data/maps.json).
@@ -535,8 +548,14 @@ spawn entries across game-mode captures. The pinned public archive corroborates 
 IDs and horizontal coordinates. Shoreline uses the elevations from the newer captures.
 [Retail location archive](https://github.com/carlsmei/tarkovdata/blob/08649f48a43fe8f4bea311b23a224a278a26492b/locations.json)
 
-The Lab (Dark), Infected Lab and Infected Factory reuse the backgrounds that Tarkov.dev declares
-for those variants. Each variant keeps its own boss rates, locations and extracts.
+The Lab and The Lab (Dark) are one map, like Factory and Night Factory. The Lab names it and
+supplies its extracts; boss rows say which variant they belong to. An objective that upstream
+lists for The Lab but not The Lab (Dark) reads "Lab lights on" in the task list and its map popup,
+and one listed for The Lab (Dark) alone reads "Lab lights off". Objectives listed for both carry
+no label. Neither does a dark-only listing next to other maps, which says nothing about the lights.
+
+Infected Lab and Infected Factory reuse the backgrounds that Tarkov.dev declares for those
+variants. Each keeps its own boss rates, locations and extracts.
 
 `mapElevation.ts` classifies points and vertical volumes using half-open height intervals and
 scoped spatial exceptions before the base layer. A volume spanning several levels uses the
@@ -570,12 +589,14 @@ Extract pins show always-visible requirement icons beside the pin head, in the m
 the co-op handshake is skipped on co-op pins because the glyph already shows it. Selecting an
 extract (or pressing Enter on its marker) opens a compact plain-text popup above the pin head, so
 the pin and its name stay visible: one icon row per requirement with a short instruction and an
-optional qualifier (price variance, train window). The data source and the not-live notice appear
-once per map, in a line at the map's lower-left corner, instead of in every popup. It names the
+optional qualifier (price variance, train window). A timed extract shows its approximate opening
+time, plus the raid time left at that point when the map's `raidDuration` is known. It never shows
+its few-second range or claims how long it stays open. The data source and the not-live notice
+appear once per map, in a line at the map's lower-left corner, instead of in every popup. It names the
 game client version for the current mode, says when the map also uses curated cues, and gives
 the full client build and curation note on hover. Money, item handover, keys, gear, empty
-backpack/armor slots, flares, activation, green smoke, train, timer, conditional availability,
-and unknown requirements have distinct icons. These cues supplement faction glyphs and floor
+backpack/armor slots, flares, activation, green smoke, train, timer, skill level, conditional
+availability, and unknown requirements have distinct icons. These cues supplement faction glyphs and floor
 badges; they never indicate live raid availability or replace the in-raid extraction list.
 
 The rules come from the data overlay, because the public static API omits equipment
@@ -601,6 +622,11 @@ line when the data arrives.
 
 Rules shared by the Regular and Seasonal captures sit in `rules`; otherwise `pvp` and `seasonal`
 keep their own lists, and a mode without a capture has no rules (an unknown-requirements cue).
+tarkov.dev serves one extract list for every mode, so an extract whose entry lists rules only for
+the other capture is hidden from the map and its Layers rows. Extracts without an entry stay
+visible in every mode, as does everything before the rules load or when the current mode has no
+capture. A `skill` rule carries the game skill ID and required `level`; the popup uses the
+skill name the task catalog provides and falls back to the ID.
 PvE has no session of its own, so it reads the regular definitions' `countPve` / `percentPve` /
 `minPve` / `maxPve` values. A chance that is 100% in the current mode shows nothing, so an exit closed only in PvE shows its chance only in PvE. Never join translated names or assume a
 same-named exit on another map has the same requirements. Unmatched or incomplete exits keep an
@@ -702,7 +728,20 @@ The transparent same-size dot or zone owns hover, click and stacked hit-testing.
 above its zone and below extract pins. Distant-floor chips fade and regain contrast on hover.
 Zone outlines appear at two chip widths/heights or on hover at any size. Close objective chips
 and their floor arrows share a numbered marker. Click, tap, or focus it and press Enter to
-choose an objective; zooming in separates markers as space becomes available.
+choose an objective; zooming in separates markers as space becomes available. Jumping to an
+objective from a task card or the required items summary scrolls the page only as far as showing the
+whole map needs, centers the objective and zooms in until its marker
+stands alone. If another objective shares its spot, such as one directly above on another floor, the
+marker shows the jump target instead of the number while the popup is open.
+A new jump immediately cancels the previous popup retry, even while the map switches or scrolls.
+GPS fallback markers and task-card links require both coordinates. Zero is valid on either axis.
+An objective with several places is framed with all of them in view and highlighted, clear of the
+popup and an open options panel (small maps close the panel). When a plant or
+mark objective needs one item and has several places, `objectiveSpots.ts` counts the choices, and the
+summary and popup say that any one works. Copies of one place count once.
+
+In the whole-team view, `ObjectiveNeedsBadge.vue` shows who still needs an objective inside its item
+row, or after the description without one. Its color is the map's Regular, Pinned or Team color.
 
 `app/utils/maps/objectiveColors.ts` owns category, quest and objective-type colors,
 color-blind-safe palettes and overrides. Stable automatic colors use pre-hide `mapTaskIds`.
@@ -735,19 +774,76 @@ rows only. Panel open state and tab are local. In narrow containers controls sta
 the panel scrolls within its height cap.
 
 Inline height follows 75% of the window, bounded by 320 px and 85%, until an explicit
-drag/keyboard resize. Enter/double-click reset it. Migrate legacy `tasks_map_height` unless
+drag/keyboard resize. Enter/double-click reset it. The resize bar sits below the required
+items, so the list stays next to the map. Migrate legacy `tasks_map_height` unless
 it equals the old untouched default of 520. Keep panned or zoomed views on resize. Otherwise
 refit via ResizeObserver with Leaflet native resize disabled.
+
+## Recommended maps
+
+The dashboard and Team page rank up to three maps by incomplete objectives on unlocked
+tasks. Map variants share one ranking entry. The task map draws zones, points and GPS
+markers from all of its variants on the selected map. Identical locations for one objective
+appear once. Locations on different floors stay separate. The required items summary
+includes requirements from every variant on the selected map, subject to the same
+visibility and progress rules.
+Cards show shared and remaining tasks instead of the ranking score. Squad cards leave out
+objective totals, which count each player's copy.
+The dashboard starts in Solo and offers Squad
+when teammates are visible, even if only teammates have objectives.
+
+Hiding a task in the list or on the map excludes it from every member's contribution to
+your recommendations. Turning off **Show team members' map objectives** leaves only Solo
+on the dashboard. The Team page hides its recommendation card when no teammate is visible.
+Marker layer toggles only affect the map display.
+
+Links to `/tasks/maps?map=<id>&recommendation=solo` open the player's available objectives.
+`recommendation=squad` opens the whole team, including tasks needed by only one member.
+The linked map and scope stay active if sign-in finishes after the page opens.
+Opening the link leaves the saved map, player, status and shared-only filters intact.
+Selecting another player ends the override and keeps the current map on screen.
+Ordinary map links use the saved player selection.
+If the map in a recommendation is missing or no longer in the catalog, keep the saved
+map and filters, including when the catalog loads after the link opens.
+
+Whole-team maps evaluate edition and prestige together for each visible member before
+building the task list, counts and marker users. A teammate can qualify for a task that the
+viewer cannot. Changing a teammate's edition or prestige refreshes the list on the open
+map. A missing or empty task faction allows either faction. Other task views keep their
+existing edition and prestige filters.
+A recorded start does not override permanent task invalidation. The team list, marker
+users and objective hints exclude ineligible players. Players can inspect teammate-only
+tasks without changing their own progress from the card, grouped objectives or map popup.
+
+**Shared by whole team** requires every visible member to qualify for the task and still
+need it. If even one visible member cannot take a quest, it stays out of this filtered
+view. The Available badge, map totals and trader counts use the same rule.
+Restoring team tasks from the player picker exits the recommendation and clears
+the saved shared-only filter. Individually hidden teammates stay hidden.
+
+`app/composables/useRecommendedMaps.ts` selects tasks and members using the account rules
+in `app/composables/useTaskAccountScope.ts`.
+`app/utils/mapRecommender.ts` scores them using the same map objective types as the task list.
 
 ## Map objective visibility and required items
 
 `app/composables/useMapObjectiveMarks.ts` derives marks and shared objective visibility from the
 same selected-map tasks. Pin by task ID before self/team classification. Locked/All may show
 unowned locked objectives as self markers, never failed tasks. Pinned, self and team preferences
-control markers separately. The summary uses `selfNeedsObjective` and includes only required
-equipment/alternative key groups that the player still needs. Aggregate pinned and active
-separately, following their own toggles. Team visibility never changes the summary.
-Bring-mode includes canonical `objective.item` for bring objectives without `items`.
+control markers separately. The summary lists each task once with its required equipment and keys,
+using `neededBy` from the same visibility records. Items are used up, so an item shows the squad's
+total across all players and objectives, then each player's share. Quantities stay
+at each objective's full amount until it is complete: its saved count also goes up when an item is
+only collected in Needed Items, so it cannot say how many are placed. A key can be shared, so a
+quest's key is listed once, without a count, with everyone who needs it for any of its objectives.
+Pinned tasks lead, then tasks the local player needs items for. Task names link to the task card.
+Items with a marker on the map open it, moving to the next objective on each click. Both start at an
+objective the local player still needs, or at a teammate's when only teammates need it. Pinned tasks
+follow the Pinned toggle, other players' shares follow Self or Team, so hidden teammates and Solo
+recommendations leave only the player's own items.
+Player names appear only when a teammate has items to bring.
+[Objective equipment](../../app/features/tasks/task-objective-equipment.ts)
+owns which items count as bring items and which are alternatives.
 
 Apply local hidden task IDs after filters and categories. Hidden tasks leave visible marks and
 summaries and move into a collapsed list, without being dropped from the filtered task set.
@@ -776,8 +872,10 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 - `app/features/maps/LeafletMap.vue` — marker category filtering and map rendering.
 - `app/features/maps/utils/objectiveHitTest.ts` and `LeafletObjectiveStack.vue` — stacked
   objective hover list.
-- `app/features/maps/MapRequiredItemsSummary.vue` — pinned/active grouping and preference gates.
-- `app/features/maps/composables/useMapRequiredItems.ts` — selected-map item/key aggregation.
+- `app/features/maps/MapRequiredItemsSummary.vue` — required item list and player name gate.
+- `app/features/maps/MapRequiredItemPlayers.vue` — each player's share beside an item.
+- `app/features/maps/composables/useMapRequiredItems.ts` — selected-map item/key totals per task,
+  player shares and preference gates.
 - `app/features/tasks/task-objective-equipment.ts` — canonical bring-mode equipment extraction.
 - `app/pages/tasks.vue` — passes filtered tasks and shared visibility into the map components.
 - `app/utils/maps/mapTaskVisibility.ts` — hidden-quest helpers and popup action type.
@@ -882,7 +980,7 @@ why and offers to switch to any mode where the quest ID matches. The link stays 
 the quest opens or the player dismisses the notice.
 
 The dedicated chevron controls card expansion in both views. When rewards are visible, the footer
-shows rewards in labeled rows for progression, items and cash, and purchase unlocks. Only
+shows rewards in labeled rows for progression with cash, items, and purchase unlocks. Only
 categories with rewards appear. Items use the same thumbnail and links as objective items.
 Short labels use catalog names with variant qualifiers where available, and full names when
 the short labels would be ambiguous.

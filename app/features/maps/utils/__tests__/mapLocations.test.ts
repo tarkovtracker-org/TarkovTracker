@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   findObjectiveMapInfo,
-  getObjectiveMapId,
+  getObjectiveMapIds,
   hasObjectiveCoordinates,
   hasObjectiveGpsPoint,
 } from '@/utils/maps/mapLocations';
@@ -35,9 +35,9 @@ describe('hasObjectiveGpsPoint', () => {
       { objectiveID: 'no-coordinates' },
     ],
   };
-  it('needs an x or a y coordinate', () => {
-    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'x-only', taskId: 'task-1' })).toBe(true);
-    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'y-only', taskId: 'task-1' })).toBe(true);
+  it('needs both x and y coordinates', () => {
+    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'x-only', taskId: 'task-1' })).toBe(false);
+    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'y-only', taskId: 'task-1' })).toBe(false);
     expect(hasObjectiveGpsPoint(objectiveGps, { id: 'no-coordinates', taskId: 'task-1' })).toBe(
       false
     );
@@ -72,28 +72,61 @@ describe('hasObjectiveCoordinates', () => {
     expect(hasObjectiveCoordinates(malformed)).toBe(false);
   });
 });
-describe('getObjectiveMapId', () => {
-  it("uses the first zone's map, then the first possible location's map", () => {
-    const zones = [{ map: { id: 'factory' } }, { map: { id: 'woods' } }];
-    const possibleLocations = [{ map: { id: 'interchange' } }];
-    expect(getObjectiveMapId({ id: 'o', taskId: 't', zones, possibleLocations })).toBe('factory');
-    expect(getObjectiveMapId({ id: 'o', taskId: 't', zones: [{}], possibleLocations })).toBe(
-      'interchange'
-    );
-    expect(getObjectiveMapId({ id: 'o', taskId: 't', zones: [], possibleLocations })).toBe(
-      'interchange'
-    );
-  });
-  it('falls back to the map listed for the objective', () => {
-    expect(getObjectiveMapId({ id: 'obj-1', taskId: 'task-1' }, objectiveMaps)).toBe('customs');
+describe('getObjectiveMapIds', () => {
+  const objectiveMaps = {
+    'task-1': [
+      { objectiveID: 'obj-1', mapID: 'customs' },
+      { objectiveID: 'obj-2', mapID: 'woods' },
+      { objectiveID: 'obj-1', mapID: 'shoreline' },
+    ],
+    'task-2': [{ objectiveID: 'obj-2', mapID: '' }],
+  };
+  const possibleLocations = [
+    { map: { id: 'interchange' }, positions: [point] },
+    { map: { id: 'reserve' }, positions: [point] },
+  ];
+  it('lists the maps of every zone, then of every possible location', () => {
+    const zones = [
+      { map: { id: 'factory' }, position: point },
+      {},
+      { map: { id: 'lab' }, outline: [point, point, point] },
+    ];
     expect(
-      getObjectiveMapId({ id: 'obj-1', taskId: 'task-1', possibleLocations: [{}] }, objectiveMaps)
-    ).toBe('customs');
+      getObjectiveMapIds({ id: 'obj-1', taskId: 'task-1', zones, possibleLocations }, objectiveMaps)
+    ).toEqual(['factory', 'lab', 'interchange', 'reserve']);
+    expect(getObjectiveMapIds({ id: 'o', taskId: 't', zones: [{}], possibleLocations })).toEqual([
+      'interchange',
+      'reserve',
+    ]);
+  });
+  it('skips maps without a marker position or an id', () => {
+    const zones = [
+      { map: { id: '' }, position: point },
+      { map: { id: 'woods' } },
+      { map: { id: 'factory' }, outline: [point, point] },
+    ];
+    const places = [
+      { map: { id: 'lab' }, positions: [] },
+      { map: { id: 'reserve' } },
+      { map: { id: 'customs' }, positions: [point] },
+    ];
+    expect(getObjectiveMapIds({ id: 'o', taskId: 't', zones, possibleLocations: places })).toEqual([
+      'customs',
+    ]);
+  });
+  it('falls back to listed maps only with a complete GPS point for this objective', () => {
+    const objective = { id: 'obj-1', taskId: 'task-1', possibleLocations: [{}] };
+    const gps = { 'task-1': [{ objectiveID: 'obj-1', x: 0, y: 0 }] };
+    expect(getObjectiveMapIds(objective, objectiveMaps)).toEqual([]);
+    expect(getObjectiveMapIds({ ...objective, id: 'obj-2' }, objectiveMaps, gps)).toEqual([]);
+    expect(getObjectiveMapIds(objective, objectiveMaps, gps)).toEqual(['customs', 'shoreline']);
   });
   it('has no map without a task, a known location or a listed map id', () => {
-    expect(getObjectiveMapId({ id: 'obj-1', zones: [{ map: { id: 'factory' } }] })).toBeNull();
-    expect(getObjectiveMapId({ id: 'obj-2', taskId: 'task-2' }, objectiveMaps)).toBeNull();
-    expect(getObjectiveMapId({ id: 'obj-9', taskId: 'task-1' }, objectiveMaps)).toBeNull();
-    expect(getObjectiveMapId({ id: 'obj-1', taskId: 'task-1' })).toBeNull();
+    expect(
+      getObjectiveMapIds({ id: 'obj-1', zones: [{ map: { id: 'factory' }, position: point }] })
+    ).toEqual([]);
+    expect(getObjectiveMapIds({ id: 'obj-2', taskId: 'task-2' }, objectiveMaps)).toEqual([]);
+    expect(getObjectiveMapIds({ id: 'obj-9', taskId: 'task-1' }, objectiveMaps)).toEqual([]);
+    expect(getObjectiveMapIds({ id: 'obj-1', taskId: 'task-1' })).toEqual([]);
   });
 });

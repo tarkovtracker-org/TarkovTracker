@@ -24,7 +24,7 @@
       :items="visible[side]"
       :selected="selected"
       :order="order"
-      :floor="floor"
+      :blocked="blocked"
       :collapsed="collapsed"
       :show-all="showAll"
       @toggle-group="toggleGroup"
@@ -42,7 +42,7 @@
     visible: Record<(typeof sides)[number], ModifierDisplay[]>;
     selected: ReadonlySet<string>;
     order: ModifierOrder;
-    floor: number;
+    blocked: ReadonlySet<string>;
     showAll: boolean;
   }>();
   const emit = defineEmits<{ toggle: [entry: ModifierDisplay, event: Event] }>();

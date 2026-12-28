@@ -33,4 +33,26 @@ describe('useTarkovTime', () => {
     expect(result).toHaveProperty('tarkovTime');
     expect(result.tarkovTime).toBeDefined();
   });
+  it('stops ticking while the tab is hidden and resyncs on return', async () => {
+    const setVisibility = async (state: DocumentVisibilityState) => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await nextTick();
+    };
+    vi.setSystemTime(new Date('2024-01-01T12:00:00Z'));
+    const scope = effectScope();
+    const { tarkovTime } = scope.run(() => useTarkovTime())!;
+    const initial = tarkovTime.value;
+    await setVisibility('hidden');
+    vi.advanceTimersByTime(60_000);
+    expect(initial).toBe('15:00:00 / 03:00:00');
+    expect(tarkovTime.value).toBe(initial);
+    await setVisibility('visible');
+    // One real minute is seven raid minutes, shown before any new tick.
+    expect(tarkovTime.value).toBe('15:07:00 / 03:07:00');
+    vi.advanceTimersByTime(1000);
+    expect(tarkovTime.value).toBe('15:07:07 / 03:07:07');
+    scope.stop();
+    vi.restoreAllMocks();
+  });
 });

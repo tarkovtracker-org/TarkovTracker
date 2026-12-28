@@ -2,6 +2,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, inject, isRef, nextTick, ref, type PropType } from 'vue';
+import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
 import { TASK_DETAIL_WAIT_MS } from '@/composables/useTaskDetailReadiness';
 import { useTaskCardExpansion } from '@/features/tasks/composables/useTaskCardExpansion';
 import { jumpToMapObjectiveKey } from '@/features/tasks/task-context';
@@ -134,6 +135,7 @@ const metadataStoreMock = reactive({
   objectives: [],
   sortedTraders: [],
   editions: [],
+  getExcludedTaskIdsForEdition: () => new Set<string>(),
   objectiveMaps: {},
   objectiveGPS: {},
   fetchMapSpawnsData: vi.fn(() => Promise.resolve()),
@@ -189,7 +191,7 @@ vi.mock('@/utils/tarkovApiFetch', async (importOriginal) => ({
   tarkovApiFetch: (...args: unknown[]) => fetchCatalogMock(...args),
 }));
 const progressStoreMock = {
-  visibleTeamStores: { self: {} } as Record<string, Record<string, never>>,
+  visibleTeamStores: { self: {} } as Record<string, Record<string, unknown>>,
   tasksCompletions: {} as Record<string, Record<string, boolean>>,
   tasksFailed: {} as Record<string, Record<string, boolean>>,
   unlockedTasks: {} as Record<string, Record<string, boolean>>,
@@ -214,6 +216,7 @@ vi.mock('pinia', async () => {
 vi.mock('@/composables/useTaskFiltering', () => ({
   useTaskFiltering: () => ({
     visibleTasks: visibleTasksRef,
+    teamMapAccounts: useTaskAccountScope().teamMapAccounts,
     reloadingTasks: ref(false),
     updateVisibleTasks: updateVisibleTasksMock,
     isGlobalTask: isGlobalTaskMock,
@@ -914,6 +917,22 @@ describe('tasks page', () => {
       expect(wrapper.find('[data-testid="task-empty-state"]').exists()).toBe(!hasTasks);
     }
   );
+  it('refreshes the settled team map when only a teammate edition or prestige changes', async () => {
+    const state = reactive({ gameEdition: 5, currentGameMode: 'pvp', pvp: { prestigeLevel: 1 } });
+    progressStoreMock.visibleTeamStores = { self: {}, mate: { $state: state } };
+    taskUserView.value = 'all';
+    try {
+      await mountPage('/tasks/maps');
+      updateVisibleTasksMock.mockClear();
+      state.gameEdition = 1;
+      await vi.waitFor(() => expect(updateVisibleTasksMock).toHaveBeenCalled());
+      updateVisibleTasksMock.mockClear();
+      state.pvp.prestigeLevel = 2;
+      await vi.waitFor(() => expect(updateVisibleTasksMock).toHaveBeenCalled());
+    } finally {
+      taskUserView.value = 'self';
+    }
+  });
   it('refreshes after initialization changes even when the task array is unchanged', async () => {
     metadataStoreMock.hasInitialized = false;
     await nextTick();
@@ -1358,6 +1377,15 @@ describe('tasks page', () => {
       '[data-testid="map-fullscreen-overlay"] [data-testid="map-fullscreen-toggle"]'
     );
     expect(overlayMapToggle.exists()).toBe(true);
+    const raidClock = wrapper.get('[data-testid="map-fullscreen-raid-clock"] button');
+    raidClock.element.focus();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }));
+    expect(document.activeElement).toBe(overlayMapToggle.element);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    expect(document.activeElement).toBe(raidClock.element);
+    // Narrow screens hide the clock, so the loop starts at the exit button instead.
+    raidClock.element.checkVisibility = () => false;
+    exitButton.element.focus();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }));
     expect(document.activeElement).toBe(overlayMapToggle.element);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
@@ -1495,7 +1523,8 @@ describe('tasks page', () => {
       expect(session.status.value).toBe('watching');
       session.setFollow(true);
       selectedMap.value = 'map-2';
-      await nextTick();
+      // Let the queued map navigation finish before navigating away from the task map.
+      await vi.waitFor(() => expect(wrapper.vm.$router.currentRoute.value.query.map).toBe('map-2'));
       expect(session.status.value).toBe('watching');
       expect(session.follow.value).toBe(true);
       expect(picker).toHaveBeenCalledOnce();

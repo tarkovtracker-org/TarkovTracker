@@ -1,5 +1,9 @@
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+const canEditMapTask = vi.fn(() => true);
+vi.mock('@/composables/useTaskAccountScope', () => ({
+  useTaskAccountScope: () => ({ canEditMapTask }),
+}));
 type MockTask = {
   id: string;
   name: string;
@@ -76,6 +80,16 @@ const setup = async (
 describe('LeafletObjectiveTooltip', () => {
   beforeEach(() => {
     vi.resetModules();
+    canEditMapTask.mockReturnValue(true);
+  });
+  it('keeps a teammate-only marker visible without changing personal progress', async () => {
+    canEditMapTask.mockReturnValue(false);
+    const { wrapper, tarkovStore } = await setup({ id: 'task-1', name: 'Teammate task' });
+    const button = wrapper.get('[data-testid="objective-complete-toggle"]');
+    expect(button.attributes('disabled')).toBeDefined();
+    await button.trigger('click');
+    expect(tarkovStore.setTaskObjectiveComplete).not.toHaveBeenCalled();
+    expect(tarkovStore.setObjectiveCount).not.toHaveBeenCalled();
   });
   it('renders wiki and Tarkov.dev task links in objective tooltip', async () => {
     const { wrapper } = await setup({
@@ -236,5 +250,28 @@ describe('LeafletObjectiveTooltip', () => {
     const readOnly = await setup({ id: 'task-1', name: 'Task' }, { readOnly: true }, { count: 3 });
     expect(readOnly.wrapper.find('[data-testid="objective-complete-toggle"]').exists()).toBe(false);
     expect(readOnly.wrapper.find('[data-testid="objective-progress"]').exists()).toBe(false);
+  });
+  it.each([
+    ['labels an objective for one Lab variant', ['5b0fc42d86f7744a585f9105'], 'maps.lab_lights.on'],
+    [
+      'leaves an objective for both Labs unlabelled',
+      ['5b0fc42d86f7744a585f9105', '6a294a5b5eb5f9a1700417b7'],
+      undefined,
+    ],
+  ])('%s', async (_, mapIds, expected) => {
+    const maps = mapIds.map((id) => ({ id }));
+    const { wrapper } = await setup({ id: 'task-1', name: 'Task' }, {}, { maps });
+    expect(wrapper.findAll('[data-testid="objective-lab-lights"]').map((el) => el.text())).toEqual(
+      expected ? [expected] : []
+    );
+  });
+  it('says any highlighted spot works only when there is a choice', async () => {
+    const task = { id: 'task-1', name: 'Task' };
+    const choice = await setup(task, { spotChoices: 5 });
+    expect(choice.wrapper.get('[data-testid="objective-spot-choices"]').text()).toContain(
+      'maps.tooltip.any_spot'
+    );
+    const single = await setup(task);
+    expect(single.wrapper.find('[data-testid="objective-spot-choices"]').exists()).toBe(false);
   });
 });

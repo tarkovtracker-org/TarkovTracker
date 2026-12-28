@@ -59,6 +59,7 @@
       <ModifierBudgetStatus
         :net="net"
         :empty="!selected.size"
+        :conflicted="conflicted"
         :suggestion="suggestion"
         @apply="emit('apply')"
       />
@@ -69,13 +70,13 @@
   import { useElementSize } from '@vueuse/core';
   import { useCopyToClipboard } from '@/composables/useCopyToClipboard';
   import ModifierBudgetStatus from '@/features/seasonal-modifiers/ModifierBudgetStatus.vue';
-  import { UNTAR_CONTROL_PREVIEW_ID } from '@/types/seasonPreview';
   import type { ModifierDisplay } from '@/features/seasonal-modifiers/planner';
   const props = defineProps<{
     selected: ReadonlySet<string>;
     spent: number;
     earned: number;
     net: number;
+    conflicted: boolean;
     suggestion: { closest: number; additions: ModifierDisplay[] };
   }>();
   const emit = defineEmits<{ apply: []; clear: [] }>();
@@ -90,10 +91,7 @@
   const { copyToClipboard } = useCopyToClipboard();
   function share() {
     const url = new URL(window.location.pathname, window.location.origin);
-    url.searchParams.set(
-      'untar',
-      [...props.selected].map((id) => id.slice(UNTAR_CONTROL_PREVIEW_ID.length + 1)).join(',')
-    );
+    url.searchParams.set('untar', [...props.selected].join(','));
     void copyToClipboard(url.href, { revealValue: false });
   }
   const signed = (value: number) =>

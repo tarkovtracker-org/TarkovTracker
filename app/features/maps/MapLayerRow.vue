@@ -14,13 +14,14 @@
         :class="visible ? '' : 'opacity-40 grayscale'"
         aria-hidden="true"
       >
+        <UIcon v-if="item.swatch === 'label'" name="i-mdi-format-text" class="size-5" />
         <span
-          v-if="dotClass"
-          class="rounded-full border-white"
-          :class="dotClass"
+          v-else-if="item.swatch === 'objective'"
+          class="size-4 rounded-full border-2 border-white"
+          :class="MAP_OBJECTIVE_CHIP_SKIN_CLASS"
           :style="{ backgroundColor: item.color }"
         />
-        <MapMarkerGlyph v-else :kind="glyphKind" :color="item.color" />
+        <MapMarkerGlyph v-else :kind="item.swatch" :color="item.color" />
       </span>
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="font-medium" :class="visible ? 'text-surface-100' : 'text-surface-400'">
@@ -38,22 +39,9 @@
   import MapCheckboxMark from '@/features/maps/MapCheckboxMark.vue';
   import MapMarkerGlyph from '@/features/maps/MapMarkerGlyph.vue';
   import { MAP_OBJECTIVE_CHIP_SKIN_CLASS } from '@/features/maps/utils/objectiveGlyphs';
-  import type { MapLayerItem, MapLayerSwatch } from '@/features/maps/utils/mapLayerGroups';
-  import type { MapPinGlyphKind } from '@/features/maps/utils/markerGlyphs';
+  import type { MapLayerItem } from '@/features/maps/utils/mapLayerGroups';
   /** One Layers row: a checkbox, the marker as the map draws it, and its name. */
   const props = defineProps<{ item: MapLayerItem }>();
   const emit = defineEmits<{ toggle: [item: MapLayerItem] }>();
   const visible = computed(() => props.item.visible.value);
-  type DotSwatch = Exclude<MapLayerSwatch, MapPinGlyphKind>;
-  // Objective rows use the map's raised chip; every other row uses its pin glyph.
-  const DOT_CLASSES: Record<DotSwatch, string> = {
-    objective: `size-4 border-2 ${MAP_OBJECTIVE_CHIP_SKIN_CLASS}`,
-  };
-  const isDotSwatch = (swatch: MapLayerSwatch): swatch is DotSwatch => swatch in DOT_CLASSES;
-  const dotClass = computed(() =>
-    isDotSwatch(props.item.swatch) ? DOT_CLASSES[props.item.swatch] : undefined
-  );
-  const glyphKind = computed<MapPinGlyphKind>(() =>
-    isDotSwatch(props.item.swatch) ? 'extract' : props.item.swatch
-  );
 </script>

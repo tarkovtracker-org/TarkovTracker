@@ -9,12 +9,14 @@
         <MyTeam />
         <TeamOptions />
       </div>
+      <RecommendedMapsCard v-if="userHasTeam" variant="team" mode="squad" />
       <TeamMembers v-if="userHasTeam" />
       <TeamDangerZone v-if="userHasTeam" />
     </div>
   </div>
 </template>
 <script setup lang="ts">
+  import RecommendedMapsCard from '@/components/maps/RecommendedMapsCard.vue';
   import PageHeader from '@/components/ui/PageHeader.vue';
   import { useSystemStoreWithSupabase } from '@/stores/useSystemStore';
   const { t } = useI18n({ useScope: 'global' });

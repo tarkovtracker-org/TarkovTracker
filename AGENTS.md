@@ -62,6 +62,10 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
 - Game data comes only from `json.tarkov.dev` via `/api/tarkov/*`; never add the `api.tarkov.dev`
   GraphQL API. Keep upstream `type` discriminators; no synthetic `__typename`; no new runtime use
   of the removed task `alternatives` field.
+- The game-data source exception covers only static map landmark labels and their rendering
+  metadata. Import them manually from a commit-pinned, MIT-licensed copy of `the-hideout/tarkov-dev`'s
+  `src/data/maps.json` using `pnpm run maps:import-landmarks`. Preserve the MIT notice and
+  attribution. Bundle the snapshot with the app and never fetch landmarks at runtime.
 - Modes are `pvp`, `pve`, `seasonal` (upstream `pvp-season`). Keep `ACTIVE_SEASON` synchronized
   with the database functions and preserve Seasonal history.
 - Secrets stay in runtime env or platform secret stores under canonical names; never commit

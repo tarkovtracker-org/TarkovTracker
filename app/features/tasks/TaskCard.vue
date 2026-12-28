@@ -252,6 +252,7 @@
   import ContextMenu from '@/components/ui/ContextMenu.vue';
   import ContextMenuItem from '@/components/ui/ContextMenuItem.vue';
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
+  import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
   import { useTaskActions, type TaskActionPayload } from '@/composables/useTaskActions';
   import { useTaskFiltering } from '@/composables/useTaskFiltering';
   import { useTaskState } from '@/composables/useTaskState';
@@ -366,6 +367,8 @@
     () => props.task,
     (payload) => emit('on-task-action', payload)
   );
+  const { canEditMapTask } = useTaskAccountScope();
+  const canEditProgress = computed(() => canEditMapTask(props.task.id));
   const isOurFaction = computed(() => {
     const taskFaction = props.task.factionName;
     return taskFaction === 'Any' || taskFaction === tarkovStore.getPMCFaction();
@@ -498,7 +501,11 @@
       : { icon: 'i-mdi-eye-off-outline', label: t('page.tasks.questcard.hide_task') }
   );
   const canMarkFailed = computed(
-    () => preferencesStore.getEnableManualTaskFail && isOurFaction.value && !isFailed.value
+    () =>
+      preferencesStore.getEnableManualTaskFail &&
+      canEditProgress.value &&
+      isOurFaction.value &&
+      !isFailed.value
   );
   /**
    * Action button state for cleaner template logic.
@@ -506,7 +513,7 @@
    */
   const actionButtonState = computed(() =>
     resolveTaskActionButtonState({
-      isOurFaction: isOurFaction.value,
+      isOurFaction: canEditProgress.value && isOurFaction.value,
       isFailed: isFailed.value,
       isLocked: isLocked.value,
       canMarkAvailable: canMarkTaskAvailable,
@@ -569,7 +576,12 @@
     });
   });
   const canResetTaskItemCounts = computed(() => {
-    return hasResettableItemObjectiveProgress.value && !isComplete.value && !isFailed.value;
+    return (
+      canEditProgress.value &&
+      hasResettableItemObjectiveProgress.value &&
+      !isComplete.value &&
+      !isFailed.value
+    );
   });
   const resetItemCountsLabel = computed(() =>
     t('page.tasks.questcard.reset_item_counts', 'Reset item counts')
@@ -612,6 +624,7 @@
     taskProgressTotal.value > 0 ? `${taskProgressCompleted.value}/${taskProgressTotal.value}` : ''
   );
   const hasAvailabilityConfirmation = computed(() => {
+    if (!canEditProgress.value) return false;
     const progress = tarkovStore.getCurrentProgressData();
     return isAvailabilityConfirmed(
       progress.taskAvailability?.[props.task.id],

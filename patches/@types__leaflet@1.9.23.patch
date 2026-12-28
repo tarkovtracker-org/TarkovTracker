@@ -1,0 +1,33 @@
+diff --git a/index.d.ts b/index.d.ts
+index 33d7864254e52bd1d89782cc37b8077210ffc04c..fd13c961e7991120eb236b8d3fb9eba127b491ad 100644
+--- a/index.d.ts
++++ b/index.d.ts
+@@ -2604,7 +2604,7 @@ export interface DivOverlayOptions {
+     className?: string | undefined;
+     pane?: string | undefined;
+     interactive?: boolean | undefined;
+-    content?: string | HTMLElement | ((layer: Layer) => string) | ((layer: Layer) => HTMLElement);
++    content?: ((layer: Layer) => Content) | Content;
+ }
+ 
+ export abstract class DivOverlay extends Layer {
+@@ -2641,7 +2641,8 @@ export interface PopupOptions extends DivOverlayOptions {
+     closeOnEscapeKey?: boolean | undefined;
+ }
+ 
+-export type Content = string | HTMLElement;
++/** TarkovTracker: Leaflet writes strings to innerHTML (CVE-2025-69993), so only elements are allowed. */
++export type Content = HTMLElement;
+ 
+ export class Popup extends DivOverlay {
+     constructor(latlng: LatLngExpression, options?: TooltipOptions);
+@@ -3023,7 +3024,8 @@ export namespace Icon {
+ export function icon(options: IconOptions): Icon;
+ 
+ export interface DivIconOptions extends BaseIconOptions {
+-    html?: string | Element | false | undefined;
++    /** TarkovTracker: a string would be written to innerHTML (CVE-2025-69993). */
++    html?: Element | false | undefined;
+     bgPos?: PointExpression | undefined;
+     iconSize?: PointExpression | undefined;
+     iconAnchor?: PointExpression | undefined;

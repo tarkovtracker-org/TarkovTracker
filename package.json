@@ -88,6 +88,7 @@
     "build": "nuxt build",
     "design:lint": "designmd lint DESIGN.md",
     "dev": "nuxt dev",
+    "maps:import-landmarks": "node scripts/import-map-landmarks.mjs",
     "lint:fallow": "node scripts/checks/fallow-audit.mjs",
     "format": "pnpm run format:prettier && node scripts/checks/nuxt-dev.mjs prepare && eslint app --fix && pnpm run format:blank-lines",
     "format:blank-lines": "node scripts/checks/lint-blank-lines.mjs --fix",

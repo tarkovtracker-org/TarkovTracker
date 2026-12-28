@@ -261,6 +261,39 @@ describe('extract requirements', () => {
       { tag: 'conditional', text: '0% chance to be open', hint: undefined },
     ]);
   });
+  it('shows when a timed extract opens instead of a window that reads as its only opening', () => {
+    const timed = (rule: object, mode = 'seasonal', raidDuration?: number) =>
+      getExtractRequirements({
+        mapId: 'map',
+        extract: { id: 'timed', name: 'Timed' },
+        mode,
+        t,
+        raidDuration,
+        data: {
+          requirements: {
+            sources: data.requirements.sources,
+            maps: { map: { timed: { name: 'Timed', rules: [{ type: 'timer', ...rule }] } } },
+          },
+          cues: {},
+        } as ExtractRuleData,
+      }).details;
+    expect(timed({ min: 900, max: 905 }, 'seasonal', 35)).toEqual([
+      {
+        tag: 'timer',
+        text: 'Opens about 15 minutes into the raid',
+        hint: 'Around 20:00 left on the raid timer',
+      },
+    ]);
+    expect(timed({ min: 900, max: 905 }, 'seasonal', 15)[0]?.hint).toBeUndefined();
+    expect(timed({}, 'seasonal', 35)[0]?.hint).toBeUndefined();
+    expect(timed({ min: 900, max: 905 })).toEqual([
+      { tag: 'timer', text: 'Opens about 15 minutes into the raid', hint: undefined },
+    ]);
+    expect(timed({ min: 900, max: 905, minPve: 600, maxPve: 605 }, 'pve')).toEqual([
+      { tag: 'timer', text: 'Opens about 10 minutes into the raid', hint: undefined },
+    ]);
+    expect(timed({})).toEqual([{ tag: 'timer', text: 'Opens on a timer', hint: undefined }]);
+  });
   it('adds curated cues after the game rules and keeps cue-only maps cue-only', () => {
     const woods = '5704e3c2d2720bac5b8b4567';
     const zb014 = { id: 'c89cb6207811316f70945ed1de3e5e0d9f8cfc96', name: 'ZB-014' };
@@ -294,6 +327,40 @@ describe('extract requirements', () => {
     const coopOnly = document.createElement('div');
     appendExtractRequirementTags(coopOnly, { tags: [tag('coop')], details: [] }, ['coop']);
     expect(coopOnly.querySelector('.map-extract-requirements')).toBeNull();
+  });
+  it('names the skill and level of a skill-gated extract', () => {
+    const skillData = {
+      requirements: {
+        sources: data.requirements.sources,
+        maps: {
+          map: {
+            gate: {
+              name: 'gate',
+              pvp: [],
+              seasonal: [{ type: 'skill', skill: 'Endurance', level: 7 }],
+            },
+          },
+        },
+      },
+      cues: {},
+    } as ExtractRuleData;
+    const gate = { id: 'gate', name: 'Gate' };
+    const result = inspect('map', gate, 'seasonal', skillData);
+    expect(result.tags).toEqual([{ key: 'skill', label: 'Skill' }]);
+    // Without a localized name the skill ID still names the requirement.
+    expect(result.details).toEqual([{ tag: 'skill', text: 'Requires Endurance level 7' }]);
+    const panel = createExtractDetails('Gate', result);
+    expect(panel.querySelectorAll('li svg')).toHaveLength(1);
+    const localized = getExtractRequirements({
+      mapId: 'map',
+      extract: gate,
+      mode: 'seasonal',
+      t,
+      data: skillData,
+      skillName: (id) => (id === 'Endurance' ? 'Выносливость' : undefined),
+    });
+    expect(copy(localized)).toContain('Requires Выносливость level 7');
+    expect(inspect('map', gate, 'pvp', skillData).tags).toEqual([]);
   });
   it('formats costs with the app locale formatter instead of the browser default', () => {
     const result = getExtractRequirements({

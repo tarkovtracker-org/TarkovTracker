@@ -1,5 +1,8 @@
 import { storeToRefs } from 'pinia';
+import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
 import { getObjectiveGlyphKind } from '@/features/maps/utils/objectiveGlyphs';
+import { countSpotChoices } from '@/features/maps/utils/objectiveSpots';
+import { resolveSelectedMapIds } from '@/features/tasks/taskCardHelpers';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
@@ -30,15 +33,21 @@ export type MapObjectiveMark = {
   users?: string[];
   pinned?: boolean;
   selfNeedsObjective?: boolean;
+  /** Places to choose from when any one of several is enough. */
+  spotChoices?: number;
 };
 export type MapObjectiveCategory = 'self' | 'pinned' | 'team';
 export type MapObjectiveVisibility = {
   category: MapObjectiveCategory;
-  // True only when the local player still needs this objective themselves: the task is unlocked,
-  // neither complete nor failed, and the objective is not ticked off. Consumers that build a
-  // player-facing requirement list must gate on this rather than on `category`, because a pinned
-  // task reports `category: 'pinned'` even when only a teammate still needs the objective.
-  selfNeedsObjective: boolean;
+  // Players who still need this objective: the task is unlocked, neither complete nor failed, and
+  // the objective is not ticked off. Requirement lists must use this rather than `category` or a
+  // mark's `users`: a pinned task reports `pinned` even when only a teammate needs it, and `users`
+  // falls back to the local player for locked and completed tasks.
+  neededBy: string[];
+  /** Whether the selected map draws a marker for this objective. */
+  hasLocation: boolean;
+  /** Places to choose from when any one of several is enough. */
+  spotChoices?: number;
 };
 interface MapObjectiveMarksOptions {
   mapId: ComputedRef<string | null | undefined>;
@@ -47,6 +56,7 @@ interface MapObjectiveMarksOptions {
   shouldShowLockedObjectives?: ComputedRef<boolean>;
   tasks: ComputedRef<Task[]>;
 }
+type SelectedMap = { id: string; ids: readonly string[] };
 interface ObjectiveLocations {
   zones: MapObjectiveZone[];
   possibleLocations: MapObjectiveLocation[];
@@ -134,11 +144,12 @@ const canShowSelfFallback = (options: ObjectiveUsersOptions): boolean =>
     options.selfTaskFailed,
     options.shouldShowCompletedObjectives
   ) || canShowLockedObjective(options);
-const getObjectiveUsers = (options: ObjectiveUsersOptions): string[] => {
-  const users: string[] = [];
-  if (options.selfNeedsObjective) users.push('self');
-  users.push(...getTeammateUsers(options));
-  if (users.length > 0) return users;
+const getPlayersInNeed = (options: ObjectiveUsersOptions): string[] => [
+  ...(options.selfNeedsObjective ? ['self'] : []),
+  ...getTeammateUsers(options),
+];
+const getObjectiveUsers = (options: ObjectiveUsersOptions, neededBy: string[]): string[] => {
+  if (neededBy.length > 0) return neededBy;
   return canShowSelfFallback(options) ? ['self'] : [];
 };
 const getZoneLocation = (
@@ -174,10 +185,11 @@ const appendZoneLocation = (
   if (location.zone) locations.zones.push(location.zone);
   if (location.possibleLocation) locations.possibleLocations.push(location.possibleLocation);
 };
-const getZoneLocations = (zones: NonNullable<TaskObjective['zones']>, selectedMapId: string) => {
+const getZoneLocations = (zones: NonNullable<TaskObjective['zones']>, map: SelectedMap) => {
   const locations: ObjectiveLocations = { zones: [], possibleLocations: [] };
-  for (const zone of zones.filter((zone) => zone?.map?.id === selectedMapId)) {
-    const location = getZoneLocation(zone, selectedMapId);
+  for (const zone of zones) {
+    if (!map.ids.includes(zone?.map?.id ?? '')) continue;
+    const location = getZoneLocation(zone, map.id);
     if (!location) continue;
     appendZoneLocation(locations, location);
   }
@@ -199,22 +211,23 @@ const getObjectivePositions = (
     : [];
 const getPossibleLocations = (
   locations: NonNullable<TaskObjective['possibleLocations']>,
-  selectedMapId: string
+  map: SelectedMap
 ): MapObjectiveLocation[] => {
   const possibleLocations: MapObjectiveLocation[] = [];
-  for (const location of locations.filter((location) => location?.map?.id === selectedMapId)) {
-    const possibleLocation = getPossibleLocation(location, selectedMapId);
+  for (const location of locations) {
+    if (!map.ids.includes(location?.map?.id ?? '')) continue;
+    const possibleLocation = getPossibleLocation(location, map.id);
     if (possibleLocation) possibleLocations.push(possibleLocation);
   }
   return possibleLocations;
 };
 const isObjectiveOnMap = (
   objectiveId: string,
-  selectedMapId: string,
+  map: SelectedMap,
   objectiveMaps: ObjectiveMapInfo[]
 ): boolean =>
   objectiveMaps.some(
-    (mapInfo) => mapInfo.objectiveID === objectiveId && mapInfo.mapID === selectedMapId
+    (mapInfo) => mapInfo.objectiveID === objectiveId && map.ids.includes(mapInfo.mapID)
   );
 const getGpsLocation = (
   objectiveId: string,
@@ -232,27 +245,37 @@ const getGpsLocation = (
     },
   ];
 };
+// Merged variants may repeat a location. Compare the projected geometry including elevation.
+const uniqueLocations = <T extends MapObjectiveZone | MapObjectiveLocation>(
+  locations: T[]
+): T[] => {
+  if (locations.length < 2) return locations;
+  return [...new Map(locations.map((location) => [JSON.stringify(location), location])).values()];
+};
 const getObjectiveLocations = (
   objective: TaskObjective,
-  selectedMapId: string,
+  map: SelectedMap,
   objectiveMaps: ObjectiveMapInfo[],
   objectiveGps: ObjectiveGPSInfo[]
 ): ObjectiveLocations => {
   const zoneLocations = Array.isArray(objective.zones)
-    ? getZoneLocations(objective.zones, selectedMapId)
+    ? getZoneLocations(objective.zones, map)
     : { zones: [], possibleLocations: [] };
   const directPossibleLocations = Array.isArray(objective.possibleLocations)
-    ? getPossibleLocations(objective.possibleLocations, selectedMapId)
+    ? getPossibleLocations(objective.possibleLocations, map)
     : [];
-  const gpsLocations = isObjectiveOnMap(objective.id, selectedMapId, objectiveMaps)
-    ? getGpsLocation(objective.id, selectedMapId, objectiveGps)
+  const gpsLocations = isObjectiveOnMap(objective.id, map, objectiveMaps)
+    ? getGpsLocation(objective.id, map.id, objectiveGps)
     : [];
   const possibleLocations = [
     ...zoneLocations.possibleLocations,
     ...directPossibleLocations,
     ...gpsLocations,
   ];
-  return { zones: zoneLocations.zones, possibleLocations };
+  return {
+    zones: uniqueLocations(zoneLocations.zones),
+    possibleLocations: uniqueLocations(possibleLocations),
+  };
 };
 interface MapObjectiveEntry {
   taskId: string;
@@ -283,63 +306,83 @@ export function useMapObjectiveMarks({
   mapTaskColors: ComputedRef<ReadonlyMap<string, string>>;
 } {
   const metadataStore = useMetadataStore();
+  const { isTeamMap, matchesMember } = useTaskAccountScope();
   const preferencesStore = usePreferencesStore();
   const progressStore = useProgressStore();
   const tarkovStore = useTarkovStore();
   const { objectiveCompletions, tasksCompletions, tasksFailed, unlockedTasks } =
     storeToRefs(progressStore);
   const showLockedObjectives = computed(() => shouldShowLockedObjectives?.value === true);
-  const getSelfObjectiveState = (taskId: string, objectiveId: string): SelfObjectiveState => {
+  const getSelfObjectiveState = (
+    taskId: string,
+    objectiveId: string,
+    includeSelf: boolean
+  ): SelfObjectiveState => {
     const state = {
       selfComplete: tarkovStore.isTaskObjectiveComplete(objectiveId),
       selfTaskComplete: tarkovStore.isTaskComplete(taskId),
       selfTaskFailed: tarkovStore.isTaskFailed(taskId),
       selfTaskUnlocked: unlockedTasks.value[taskId]?.self === true,
     };
-    return { ...state, selfNeedsObjective: selfStillNeedsObjective(state) };
+    return { ...state, selfNeedsObjective: includeSelf && selfStillNeedsObjective(state) };
   };
   const mapObjectiveEntries = computed<MapObjectiveEntry[]>(() => {
     if (!mapId.value) return [];
-    const selectedMapId = mapId.value;
+    const selectedMap = {
+      id: mapId.value,
+      ids: resolveSelectedMapIds(mapId.value, metadataStore.mapsWithSvg),
+    };
+    const map = metadataStore.mapsWithSvg?.find(({ id }) => id === selectedMap.id);
     const entries: MapObjectiveEntry[] = [];
-    const includeTeammates = !preferencesStore.mapTeamAllHidden;
+    const includeTeammates =
+      !preferencesStore.mapTeamAllHidden && preferencesStore.mapRecommendation?.mode !== 'solo';
     const teammateIds = includeTeammates
       ? Object.keys(progressStore.visibleTeamStores).filter((id) => id !== 'self')
       : [];
     const pinnedTaskIds = new Set(preferencesStore.getPinnedTaskIds);
     tasks.value.forEach((task) => {
       if (!task.objectives) return;
+      const includeSelf = !isTeamMap.value || matchesMember(task, 'self');
+      const eligibleTeammates = isTeamMap.value
+        ? teammateIds.filter((id) => matchesMember(task, id))
+        : teammateIds;
       const objectiveMaps = metadataStore.objectiveMaps?.[task.id] ?? [];
       const objectiveGps = metadataStore.objectiveGPS?.[task.id] ?? [];
       task.objectives.forEach((obj) => {
-        const selfState = getSelfObjectiveState(task.id, obj.id);
-        const users = getObjectiveUsers({
+        const selfState = getSelfObjectiveState(task.id, obj.id, includeSelf);
+        const userOptions: ObjectiveUsersOptions = {
           taskId: task.id,
           objectiveId: obj.id,
-          teammateIds,
+          teammateIds: eligibleTeammates,
           ...selfState,
-          shouldShowCompletedObjectives: shouldShowCompletedObjectives.value,
-          shouldShowLockedObjectives: showLockedObjectives.value,
+          shouldShowCompletedObjectives: includeSelf && shouldShowCompletedObjectives.value,
+          shouldShowLockedObjectives: includeSelf && showLockedObjectives.value,
           unlockedTasks: unlockedTasks.value,
           objectiveCompletions: objectiveCompletions.value,
           tasksCompletions: tasksCompletions.value,
           tasksFailed: tasksFailed.value,
-        });
+        };
+        const neededBy = getPlayersInNeed(userOptions);
+        const users = getObjectiveUsers(userOptions, neededBy);
         if (users.length === 0) return;
         const pinned = pinnedTaskIds.has(task.id);
         const { zones, possibleLocations } = getObjectiveLocations(
           obj,
-          selectedMapId,
+          selectedMap,
           objectiveMaps,
           objectiveGps
         );
         const hasLocation = zones.length > 0 || possibleLocations.length > 0;
+        const spotChoices = countSpotChoices(map, obj, zones);
+        const spots = spotChoices ? { spotChoices } : {};
         entries.push({
           taskId: task.id,
           objectiveId: obj.id,
           visibility: {
             category: mapObjectiveCategory(pinned, users),
-            selfNeedsObjective: selfState.selfNeedsObjective,
+            neededBy,
+            hasLocation,
+            ...spots,
           },
           mark: hasLocation
             ? {
@@ -350,6 +393,7 @@ export function useMapObjectiveMarks({
                 users,
                 pinned,
                 selfNeedsObjective: selfState.selfNeedsObjective,
+                ...spots,
               }
             : null,
         });

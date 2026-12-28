@@ -46,6 +46,9 @@ icon expands the search field. Account, Preferences, and Supporter popovers use 
 The main navigation drawer shows **Admin** after it confirms admin access for the signed-in
 account. This links to `/admin`, where route middleware independently checks access.
 
+The expanded drawer shows how long is left in the active season in every game mode, and hides the
+countdown while `ACTIVE_SEASON.endsAt` is null.
+
 ## Language selection
 
 The app bar shows native language names and marks the current language. The selector appears

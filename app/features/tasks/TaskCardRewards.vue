@@ -7,12 +7,21 @@
     data-testid="task-card-rewards"
   >
     <TaskRewardProgression
-      v-if="hasProgression"
+      v-if="hasProgression || cashRewards.length"
+      :label="t(progressionLabel)"
       :experience="shownExperience"
       :trader-standing-rewards="traderStandingRewards"
       :skill-rewards="skillRewards"
       :trader-unlocks="traderUnlocks"
-    />
+    >
+      <TaskRewardItem
+        v-for="{ item, count } in cashRewards"
+        :key="item.id"
+        :item="item"
+        :count="count"
+        @item-context-menu="forwardItemContextMenu"
+      />
+    </TaskRewardProgression>
     <TaskRewardGroup v-for="group in itemGroups" :key="group.label" :label="t(group.label)">
       <TaskRewardItem
         v-for="reward in group.rewards"
@@ -31,6 +40,7 @@
   import TaskRewardItem from '@/features/tasks/TaskRewardItem.vue';
   import TaskRewardProgression from '@/features/tasks/TaskRewardProgression.vue';
   import { usePreferencesStore } from '@/stores/usePreferences';
+  import { isCurrencyItemId } from '@/utils/constants';
   import type {
     ItemReward,
     OfferUnlockReward,
@@ -93,17 +103,29 @@
         (rewards) => rewards.length > 0
       )
   );
-  const hasRewards = computed(() => hasProgression.value || itemGroups.value.length > 0);
+  const isCash = ({ item }: ItemReward) => isCurrencyItemId(item?.id ?? '');
+  const cashRewards = computed(() => props.itemRewards.filter(isCash));
+  const otherItemRewards = computed(() => props.itemRewards.filter((reward) => !isCash(reward)));
+  /** Names only what the first row holds. */
+  const progressionLabel = computed(() => {
+    if (!cashRewards.value.length) return 'page.tasks.questcard.reward_progression';
+    return hasProgression.value
+      ? 'page.tasks.questcard.reward_progress_and_cash'
+      : 'page.tasks.questcard.reward_cash';
+  });
+  const hasRewards = computed(() =>
+    [hasProgression.value, cashRewards.value.length, itemGroups.value.length].some(Boolean)
+  );
   const itemGroups = computed(() =>
     [
       {
-        label: 'page.tasks.questcard.reward_items_and_cash',
-        rewards: props.itemRewards.map(({ item, count }, index) => ({
+        label: 'page.tasks.questcard.reward_items',
+        rewards: otherItemRewards.value.map(({ item, count }, index) => ({
           key: `item-${index}-${item?.id}`,
           item,
           count,
           offer: undefined,
-          shortName: compactName(item, props.itemRewards),
+          shortName: compactName(item, otherItemRewards.value),
         })),
       },
       {

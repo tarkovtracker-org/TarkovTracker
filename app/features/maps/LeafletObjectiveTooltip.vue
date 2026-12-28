@@ -22,6 +22,8 @@
       :found-in-raid="objective.foundInRaid === true"
       :item="itemDetails"
       :key-labels="keyLabels"
+      :lab-lights="labLights"
+      :spot-choices="spotChoices"
       :progress="readOnly ? null : progress"
       :compact="isCompact"
       :translate="translate"
@@ -66,6 +68,7 @@
 </template>
 <script setup lang="ts">
   import { useI18n, type Composer } from 'vue-i18n';
+  import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
   import { useWikiLink } from '@/composables/useWikiLink';
   import LeafletObjectiveTaskActions from '@/features/maps/LeafletObjectiveTaskActions.vue';
   import ObjectivePopupDetails from '@/features/maps/ObjectivePopupDetails.vue';
@@ -82,6 +85,7 @@
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { logger } from '@/utils/logger';
+  import { getLabLights } from '@/utils/maps/labLights';
   import type { TarkovItem } from '@/types/tarkov';
   import type { MapTaskVisibilityActions } from '@/utils/maps/mapTaskVisibility';
   import type { Router } from 'vue-router';
@@ -89,11 +93,13 @@
     defineProps<{
       objectiveId: string;
       readOnly?: boolean;
+      spotChoices?: number;
       t?: Composer['t'];
       taskVisibilityActions?: MapTaskVisibilityActions | null;
     }>(),
     {
       readOnly: false,
+      spotChoices: undefined,
       t: undefined,
       taskVisibilityActions: null,
     }
@@ -128,6 +134,7 @@
   }) as Composer['t'];
   const router = inject<Router>('router');
   const metadataStore = useMetadataStore();
+  const { canEditMapTask } = useTaskAccountScope();
   const tarkovStore = useTarkovStore();
   const preferencesStore = usePreferencesStore();
   const { toWikiUrl } = useWikiLink();
@@ -164,6 +171,7 @@
   const keyLabels = computed(() =>
     objective.value ? getObjectiveKeyLabels(objective.value, itemName) : []
   );
+  const labLights = computed(() => getLabLights(objective.value?.maps));
   const progress = computed(() => getObjectiveProgress(currentCount.value, requiredCount.value));
   const taskTarkovDevUrl = computed(() =>
     task.value?.id ? `https://tarkov.dev/task/${task.value.id}` : ''
@@ -202,7 +210,7 @@
     if (!taskId) return false;
     const isTaskComplete = tarkovStore.isTaskComplete(taskId);
     const isTaskFailed = tarkovStore.isTaskFailed(taskId);
-    return isTaskComplete || isTaskFailed;
+    return isTaskComplete || isTaskFailed || !canEditMapTask(taskId);
   });
   // Disable toggle button when parent task is locked or readOnly
   const isToggleDisabled = computed(() => props.readOnly || isParentTaskLocked.value);

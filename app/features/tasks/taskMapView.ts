@@ -3,6 +3,7 @@ import type { RaidPositionSession } from '@/features/maps/composables/useRaidPos
 import type { MapMark } from '@/features/maps/utils/marksHash';
 import type { TarkovMap, Task } from '@/types/tarkov';
 import type { MapTaskVisibilityActions } from '@/utils/maps/mapTaskVisibility';
+import type { CultistWindowScope } from '@/utils/mapTime';
 /**
  * One async wrapper for the inline and fullscreen Tasks maps, so opening fullscreen renders the
  * map chunk the inline card already loaded instead of resolving it a second time.
@@ -14,6 +15,8 @@ export interface TaskMapClockEntry {
   period: string;
   label: string;
   value: string;
+  cultist?: boolean;
+  cultistScope?: CultistWindowScope;
 }
 /** Map state that the inline Tasks map card and its fullscreen overlay both render. */
 export interface TaskMapView {
@@ -33,7 +36,8 @@ export interface TaskMapView {
 }
 /** Methods the Tasks page calls on a rendered Leaflet map. */
 export interface TaskLeafletMapHandle {
-  activateObjectivePopup: (id: string) => boolean;
+  /** `zoom` also centers the objective, close enough to separate it from nearby markers. */
+  activateObjectivePopup: (id: string, options?: { zoom?: boolean }) => boolean;
   closeActivePopup: () => void;
   getViewState: () => MapViewState | null;
   setViewState: (state: MapViewState) => void;

@@ -1,18 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { computed, isRef, ref } from 'vue';
+import { getObjectiveMapIds } from '@/utils/maps/mapLocations';
 import {
   assignTaskColors,
   getObjectiveTypeColors,
   MAP_OBJECTIVE_PALETTES,
 } from '@/utils/maps/objectiveColors';
-import type { Task } from '@/types/tarkov';
+import type { ObjectiveGPSInfo, Task } from '@/types/tarkov';
 const objectiveCompletions = ref<Record<string, Record<string, boolean>>>({});
 const tasksCompletions = ref<Record<string, Record<string, boolean>>>({});
 const tasksFailed = ref<Record<string, Record<string, boolean>>>({});
 const unlockedTasks = ref<Record<string, Record<string, boolean>>>({});
 const visibleTeamStores = ref<Record<string, Record<string, unknown>>>({ self: {} });
 const objectiveMaps = ref<Record<string, Array<{ objectiveID: string; mapID: string }>>>({});
-const objectiveGPS = ref<Record<string, Array<{ objectiveID: string; x: number; y: number }>>>({});
+const objectiveGPS = ref<Record<string, ObjectiveGPSInfo[]>>({});
 const mapTeamAllHidden = ref(false);
 const pinnedTaskIds = ref<string[]>([]);
 const mapHiddenTaskIds = ref<string[]>([]);
@@ -23,7 +24,7 @@ const mapTaskColors = ref<Record<string, string>>({});
 const completedObjectiveIds = ref<Set<string>>(new Set());
 const completedTaskIds = ref<Set<string>>(new Set());
 const failedTaskIds = ref<Set<string>>(new Set());
-const setup = async () => {
+const setup = async (mapsWithSvg: { id: string; mergedIds: string[] }[] = []) => {
   vi.resetModules();
   objectiveCompletions.value = {};
   tasksCompletions.value = {};
@@ -58,6 +59,7 @@ const setup = async () => {
   });
   vi.doMock('@/stores/useMetadata', () => ({
     useMetadataStore: () => ({
+      mapsWithSvg,
       objectiveMaps: objectiveMaps.value,
       objectiveGPS: objectiveGPS.value,
     }),
@@ -117,6 +119,111 @@ const objectiveWithLocation = (id: string, mapId: string) => ({
   ],
 });
 describe('useMapObjectiveMarks', () => {
+  it.each([
+    { point: {}, located: false },
+    { point: { x: 0 }, located: false },
+    { point: { y: 0 }, located: false },
+    { point: { x: 0, y: 0 }, located: true },
+  ])('keeps GPS markers, card buttons and jumps aligned for $point', async ({ point, located }) => {
+    const { useMapObjectiveMarks } = await setup();
+    const { objectiveHasMapLocation } = await import('@/features/tasks/task-objective-helpers');
+    const objective = { id: 'gps', taskId: 'task', type: 'visit' };
+    unlockedTasks.value = { task: { self: true } };
+    objectiveMaps.value = { task: [{ objectiveID: 'gps', mapID: 'customs' }] };
+    objectiveGPS.value = { task: [{ objectiveID: 'gps', ...point }] };
+    const { mapObjectiveMarks } = useMapObjectiveMarks({
+      mapId: computed(() => 'customs'),
+      tasks: computed<Task[]>(() => [{ id: 'task', name: 'Visit', objectives: [objective] }]),
+      shouldShowCompletedObjectives: computed(() => false),
+    });
+    const targets = getObjectiveMapIds(objective, objectiveMaps.value, objectiveGPS.value);
+    expect(mapObjectiveMarks.value).toHaveLength(located ? 1 : 0);
+    expect(objectiveHasMapLocation(objective)).toBe(located);
+    expect(targets).toEqual(located ? ['customs'] : []);
+  });
+  it('projects variant zones, points and GPS onto the selected map without duplicate markers', async () => {
+    const { useMapObjectiveMarks } = await setup([{ id: 'factory', mergedIds: ['night'] }]);
+    unlockedTasks.value = { task: { self: true } };
+    objectiveMaps.value = { task: [{ objectiveID: 'gps', mapID: 'night' }] };
+    objectiveGPS.value = { task: [{ objectiveID: 'gps', x: 8, y: 9 }] };
+    const outline = [
+      { x: 0, y: 1, z: 0 },
+      { x: 0, y: 1, z: 2 },
+      { x: 2, y: 1, z: 2 },
+    ];
+    const position = { x: 2, y: 1, z: 4 };
+    const zones = ['night', 'factory'].map((id) => ({
+      map: { id },
+      outline,
+      top: 3,
+      bottom: 0,
+    }));
+    const tasks: Task[] = [
+      {
+        id: 'task',
+        name: 'Task',
+        objectives: [
+          {
+            id: 'area',
+            zones: [
+              ...zones,
+              { map: { id: 'night' }, outline, top: 7, bottom: 4 },
+              { map: { id: 'another' }, outline, top: 11, bottom: 8 },
+            ],
+          },
+          {
+            id: 'points',
+            zones: [{ map: { id: 'night' }, position }],
+            possibleLocations: [
+              { map: { id: 'factory' }, positions: [position] },
+              { map: { id: 'night' }, positions: [{ ...position, y: 5 }] },
+              { map: { id: 'another' }, positions: [{ ...position, x: 100 }] },
+            ],
+          },
+          { id: 'gps' },
+        ],
+      },
+    ];
+    const { mapObjectiveMarks } = useMapObjectiveMarks({
+      mapId: computed(() => 'factory'),
+      tasks: computed(() => tasks),
+      shouldShowCompletedObjectives: computed(() => false),
+    });
+    const map = { id: 'factory' };
+    const byId = (id: string) => mapObjectiveMarks.value.find((mark) => mark.id === id);
+    expect(byId('area')?.zones).toMatchObject([
+      { map, top: 3, bottom: 0 },
+      { map, top: 7, bottom: 4 },
+    ]);
+    expect(byId('points')?.possibleLocations).toEqual([
+      { map, positions: [position] },
+      { map, positions: [{ ...position, y: 5 }] },
+    ]);
+    expect(byId('gps')?.possibleLocations).toEqual([{ map, positions: [{ x: 8, z: 9 }] }]);
+  });
+  it('counts the places to choose from on the marker and in its visibility', async () => {
+    const { useMapObjectiveMarks } = await setup([{ id: 'factory', mergedIds: [] }]);
+    unlockedTasks.value = { task: { self: true } };
+    const zones = [0, 10, 20].map((x) => ({
+      map: { id: 'factory' },
+      outline: [
+        { x, y: 0, z: 0 },
+        { x: x + 1, y: 0, z: 0 },
+        { x, y: 0, z: 1 },
+      ],
+    }));
+    const objectives = [
+      { id: 'any', type: 'plantItem', count: 1, zones },
+      { id: 'each', type: 'plantItem', count: 3, zones },
+    ];
+    const { mapObjectiveMarks, mapObjectiveVisibility } = useMapObjectiveMarks({
+      mapId: computed(() => 'factory'),
+      tasks: computed(() => [{ id: 'task', name: 'Task', objectives }]),
+      shouldShowCompletedObjectives: computed(() => false),
+    });
+    expect(mapObjectiveMarks.value.map((mark) => mark.spotChoices)).toEqual([3, undefined]);
+    expect(mapObjectiveVisibility.value.get('any')?.spotChoices).toBe(3);
+  });
   it('preserves zone height and keeps legacy GPS elevation unknown', async () => {
     const { useMapObjectiveMarks } = await setup();
     unlockedTasks.value = { task: { self: true } };
@@ -348,7 +455,8 @@ describe('useMapObjectiveMarks', () => {
       ]);
       expect(result.mapObjectiveVisibility.value.get('obj-l')).toEqual({
         category: 'self',
-        selfNeedsObjective: false,
+        neededBy: [],
+        hasLocation: true,
       });
       expect(result.mapTaskIds.value).toEqual(['task-locked']);
     });
@@ -423,7 +531,8 @@ describe('useMapObjectiveMarks', () => {
     expect(unpinnedMark?.pinned).toBe(false);
     expect(mapObjectiveVisibility.value.get('obj-pinned')).toEqual({
       category: 'pinned',
-      selfNeedsObjective: true,
+      neededBy: ['self'],
+      hasLocation: true,
     });
   });
   // A pinned task keeps `category: 'pinned'` even when the local player has no stake in the
@@ -444,7 +553,7 @@ describe('useMapObjectiveMarks', () => {
       },
     },
   ])(
-    'reports selfNeedsObjective:false on a pinned objective only a teammate needs when $route',
+    'names only the teammate on a pinned objective the player does not need when $route',
     async ({ apply }) => {
       const { useMapObjectiveMarks } = await setup();
       visibleTeamStores.value = { self: {}, 'teammate-a': {} };
@@ -464,7 +573,8 @@ describe('useMapObjectiveMarks', () => {
       });
       expect(mapObjectiveVisibility.value.get('obj-pinned')).toEqual({
         category: 'pinned',
-        selfNeedsObjective: false,
+        neededBy: ['teammate-a'],
+        hasLocation: true,
       });
     }
   );

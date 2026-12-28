@@ -104,6 +104,18 @@ describe('TaskMapDisplayCard', () => {
     expect(wrapper.get('[data-testid="leaflet-map"]').attributes('data-height')).toBe('480');
     expect(wrapper.get('[data-testid="required-items"]').attributes('data-map')).toBe('map-1');
   });
+  it('puts the resize bar below the required items and keeps it resizing the map', async () => {
+    const wrapper = mountCard();
+    await flushPromises();
+    const bar = wrapper.get('[role="separator"]');
+    const order = wrapper
+      .findAll('[data-testid="leaflet-map"], [data-testid="required-items"], [role="separator"]')
+      .map((part) => part.attributes('data-testid') ?? part.attributes('role'));
+    expect(order).toEqual(['leaflet-map', 'required-items', 'separator']);
+    await bar.trigger('keydown', { key: 'ArrowDown' });
+    const height = wrapper.get('[data-testid="leaflet-map"]').attributes('data-height');
+    expect(Number(height)).toBeGreaterThan(480);
+  });
   it('shows the collapsed hint and show-map control while collapsed', async () => {
     const wrapper = mountCard({}, false);
     await flushPromises();

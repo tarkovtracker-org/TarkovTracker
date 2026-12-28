@@ -21,6 +21,7 @@ export function isDrawableMapPosition(map: TarkovMap, position?: Position): bool
   const groundZero = ['653e6760052c01c1c805532f', '65b8d6f5cdde2479cb2a3125'].includes(map.id);
   return !groundZero || withinMapBounds(map, position);
 }
+type ObjectiveZone = NonNullable<TaskObjective['zones']>[number];
 /** Per-task lists from the metadata store, keyed by task id. */
 type TaskObjectiveIndex<T> = Readonly<Record<string, readonly T[]>>;
 /** An objective as the per-task lists find it. */
@@ -30,13 +31,14 @@ export const findObjectiveMapInfo = (
   objectiveMaps: TaskObjectiveIndex<ObjectiveMapInfo> | undefined,
   { id, taskId }: TaskObjectiveRef
 ): ObjectiveMapInfo | undefined => objectiveMaps?.[taskId]?.find((info) => info.objectiveID === id);
-const hasGpsCoordinate = (point: ObjectiveGPSInfo | undefined): boolean =>
-  point !== undefined && (point.x !== undefined || point.y !== undefined);
-/** The task's GPS list gives the objective an x or y coordinate. */
+/** The map renderer needs both axes. Zero is valid on either axis. */
 export const hasObjectiveGpsPoint = (
   objectiveGps: TaskObjectiveIndex<ObjectiveGPSInfo> | undefined,
   { id, taskId }: TaskObjectiveRef
-): boolean => hasGpsCoordinate(objectiveGps?.[taskId]?.find((point) => point.objectiveID === id));
+): boolean => {
+  const point = objectiveGps?.[taskId]?.find((entry) => entry.objectiveID === id);
+  return point?.x != null && point?.y != null;
+};
 const hasPoints = (points: unknown): boolean => Array.isArray(points) && points.length > 0;
 const someEntry = <T>(entries: readonly T[] | undefined, test: (entry: T) => boolean): boolean =>
   Array.isArray(entries) && entries.some(test);
@@ -44,22 +46,24 @@ const someEntry = <T>(entries: readonly T[] | undefined, test: (entry: T) => boo
 export const hasObjectiveCoordinates = (objective: TaskObjective): boolean =>
   someEntry(objective.zones, (zone) => hasPoints(zone?.outline)) ||
   someEntry(objective.possibleLocations, (location) => hasPoints(location?.positions));
-const firstEntryMapId = (entries?: readonly { map?: { id: string } }[]): string | undefined =>
-  entries?.[0]?.map?.id;
-const getListedMapId = (
-  objectiveMaps: TaskObjectiveIndex<ObjectiveMapInfo> | undefined,
-  objective: TaskObjectiveRef
-): string | null => findObjectiveMapInfo(objectiveMaps, objective)?.mapID || null;
-/** The objective's map: its first zone's, else its first possible location's, else its listed map. */
-export function getObjectiveMapId(
+const entryMapIds = (entries: readonly { map?: { id: string } }[] | undefined): string[] =>
+  (entries ?? []).flatMap((entry) => entry.map?.id || []);
+/** The map draws a zone from an outline of three or more points, else from its position. */
+const isDrawnZone = (zone: ObjectiveZone): boolean =>
+  (zone.outline?.length ?? 0) >= 3 || Boolean(zone.position);
+/** Prefer zones and possible locations, then fall back to listed maps with a GPS point. */
+export function getObjectiveMapIds(
   objective: TaskObjective,
-  objectiveMaps?: TaskObjectiveIndex<ObjectiveMapInfo>
-): string | null {
+  objectiveMaps?: TaskObjectiveIndex<ObjectiveMapInfo>,
+  objectiveGps?: TaskObjectiveIndex<ObjectiveGPSInfo>
+): string[] {
   const { id, taskId } = objective;
-  if (!taskId) return null;
-  return (
-    firstEntryMapId(objective.zones) ||
-    firstEntryMapId(objective.possibleLocations) ||
-    getListedMapId(objectiveMaps, { id, taskId })
-  );
+  if (!taskId) return [];
+  const zones = objective.zones?.filter(isDrawnZone);
+  const places = objective.possibleLocations?.filter(({ positions }) => hasPoints(positions));
+  const located = [...entryMapIds(zones), ...entryMapIds(places)];
+  if (located.length > 0) return located;
+  if (!hasObjectiveGpsPoint(objectiveGps, { id, taskId })) return [];
+  const listed = objectiveMaps?.[taskId] ?? [];
+  return listed.flatMap((info) => (info.objectiveID === id && info.mapID) || []);
 }

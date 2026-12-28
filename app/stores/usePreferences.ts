@@ -75,6 +75,7 @@ import {
 } from '@/utils/userScopedStorage';
 import type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';
 import type { SkillSortMode, TraderSortMode, TraderSortDirection } from '@/utils/constants';
+import type { MapRecommendationMode } from '@/utils/mapRecommender';
 import type {
   NeededItemsFirFilter,
   NeededItemsFilterType,
@@ -108,6 +109,13 @@ export type TaskFilterPreset = {
 };
 // Define the state structure
 export interface PreferencesState {
+  // Route-local view. Opening a recommendation must not replace saved team filters.
+  mapRecommendation: {
+    mode: MapRecommendationMode;
+    mapId: string;
+    sharedOnly: boolean;
+    status: TaskSecondaryView;
+  } | null;
   streamerMode: boolean;
   profileSharePvpPublic: boolean;
   profileSharePvePublic: boolean;
@@ -207,6 +215,7 @@ export interface PreferencesState {
 }
 // Export the default state with type annotation
 export const preferencesDefaultState: PreferencesState = {
+  mapRecommendation: null,
   streamerMode: false,
   profileSharePvpPublic: false,
   profileSharePvePublic: false,
@@ -331,6 +340,8 @@ const buildPreferencesState = (
   return state;
 };
 const replacePreferencesState = (state: PreferencesState, nextState: PreferencesState): void => {
+  // Session hydration replaces account preferences, but the active link belongs to the route.
+  nextState.mapRecommendation = state.mapRecommendation;
   for (const key of Object.keys(state) as (keyof PreferencesState)[]) {
     Reflect.deleteProperty(state, key);
   }
@@ -527,7 +538,11 @@ export const usePreferencesStore = defineStore('preferences', {
       return normalizeOptionalTaskPrimaryView(state.taskPrimaryView) ?? 'all';
     },
     getTaskMapView: (state) => {
-      return normalizeOptionalStringSelection(state.taskMapView) ?? 'all';
+      return (
+        state.mapRecommendation?.mapId ??
+        normalizeOptionalStringSelection(state.taskMapView) ??
+        'all'
+      );
     },
     getTaskTraderView: (state) => {
       return normalizeOptionalStringSelection(state.taskTraderView) ?? 'all';
@@ -535,10 +550,13 @@ export const usePreferencesStore = defineStore('preferences', {
     getTaskSecondaryView: (state) => {
       return getTaskSecondaryViewForPrimaryView(
         state.taskPrimaryView,
-        state.taskSecondaryView ?? 'available'
+        state.mapRecommendation?.status ?? state.taskSecondaryView ?? 'available'
       );
     },
     getTaskUserView: (state) => {
+      if (state.mapRecommendation) {
+        return state.mapRecommendation.mode === 'squad' && !state.mapTeamHideAll ? 'all' : 'self';
+      }
       return normalizeOptionalStringSelection(state.taskUserView) ?? 'self';
     },
     getTaskSortMode: (state) => {
@@ -552,7 +570,7 @@ export const usePreferencesStore = defineStore('preferences', {
       );
     },
     getTaskSharedByAllOnly: (state) => {
-      return state.taskSharedByAllOnly ?? false;
+      return state.mapRecommendation?.sharedOnly ?? state.taskSharedByAllOnly ?? false;
     },
     getNeededTypeView: (state) => {
       return normalizeNeededItemsFilterType(state.neededTypeView);
@@ -814,15 +832,27 @@ export const usePreferencesStore = defineStore('preferences', {
       this.mapTooltipDensity = density;
     },
     setTaskMapView(view: string) {
-      this.taskMapView = normalizeOptionalStringSelection(view) ?? 'all';
+      const mapId = normalizeOptionalStringSelection(view) ?? 'all';
+      if (this.mapRecommendation) {
+        this.mapRecommendation.mapId = mapId;
+        return;
+      }
+      this.taskMapView = mapId;
     },
     setTaskTraderView(view: string) {
       this.taskTraderView = normalizeOptionalStringSelection(view) ?? 'all';
     },
     setTaskSecondaryView(view: string) {
+      if (this.mapRecommendation) {
+        this.mapRecommendation.status = normalizeSecondaryView(view);
+        return;
+      }
       this.taskSecondaryView = normalizeSecondaryView(view);
     },
     setTaskUserView(view: string) {
+      // Leaving the recommendation via the player picker keeps the map on screen.
+      if (this.mapRecommendation) this.taskMapView = this.mapRecommendation.mapId;
+      this.mapRecommendation = null;
       this.taskUserView = normalizeOptionalStringSelection(view) ?? 'self';
     },
     setTaskSortMode(mode: TaskSortMode) {
@@ -834,6 +864,10 @@ export const usePreferencesStore = defineStore('preferences', {
         (this.getTaskSortMode === 'impact' ? 'desc' : 'asc');
     },
     setTaskSharedByAllOnly(enabled: boolean) {
+      if (this.mapRecommendation) {
+        this.mapRecommendation.sharedOnly = enabled;
+        return;
+      }
       this.taskSharedByAllOnly = enabled;
     },
     setNeededTypeView(view: NeededItemsFilterType) {

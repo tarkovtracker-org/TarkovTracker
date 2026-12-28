@@ -1,7 +1,7 @@
 import { highlightEffect } from '@/features/seasonal-modifiers/modifierHighlight';
-import { UNTAR_CONTROL_PREVIEW_ID } from '@/types/seasonPreview';
+import { liveModifierIds, type ModifierSlug } from '@/features/seasonal-modifiers/modifierIds';
 import type { ModifierCategory, ModifierDisplay } from '@/features/seasonal-modifiers/planner';
-import type { PreviewPerk, SeasonPreview } from '@/types/seasonPreview';
+import type { SeasonalPerk } from '@/types/tarkov';
 const categoryMembers = {
   skills: [
     'introvert',
@@ -69,67 +69,55 @@ const categoryMembers = {
     'deadline',
     'broken_secure_container',
   ],
-} satisfies Partial<Record<ModifierCategory, string[]>>;
-const categories = new Map(
-  Object.entries(categoryMembers).flatMap(([category, ids]) =>
-    ids.map((id) => [UNTAR_CONTROL_PREVIEW_ID + ':' + id, category as ModifierCategory] as const)
+} satisfies Partial<Record<ModifierCategory, ModifierSlug[]>>;
+const categories = new Map<string, ModifierCategory>(
+  Object.entries(categoryMembers).flatMap(([category, slugs]) =>
+    slugs.map((slug) => [liveModifierIds[slug], category as ModifierCategory] as const)
   )
 );
 export function modifierCategory(id: string) {
   return categories.get(id) ?? 'general';
 }
-// Season 1 points of the modifiers whose effect also carried over as is. Most returning modifiers
-// were rebalanced; review this list when the catalog revision changes.
-export const unchangedPoints = new Map([
-  [UNTAR_CONTROL_PREVIEW_ID + ':lucky', -1],
-  [UNTAR_CONTROL_PREVIEW_ID + ':unlucky', 1],
+// Season 1 points of the modifiers whose effect also carried over as is. The live catalog has no
+// Season 1 comparison, so review this list if either effect text changes.
+export const unchangedPoints = new Map<string, number>([
+  [liveModifierIds.lucky, -1],
+  [liveModifierIds.unlucky, 1],
 ]);
-const ENGLISH = 'en';
-const LANGUAGE = /^[a-z]{2,3}$/;
-// `de-AT` and `de_AT` read the German table; anything that is not a language code reads English.
-function catalogLanguage(locale: string): string {
-  const base = String(locale).toLowerCase().split(/[-_]/, 1)[0] ?? '';
-  return LANGUAGE.test(base) ? base : ENGLISH;
+// Tarkov.dev lists some exclusions on only one of the two modifiers; the game blocks both ways.
+function exclusionPairs(perks: readonly SeasonalPerk[]): Map<string, Set<string>> {
+  const pairs = new Map(perks.map((perk) => [perk.id, new Set<string>()]));
+  for (const perk of perks) {
+    for (const other of perk.mutuallyExclusiveSeasonalPerkIds ?? []) {
+      pairs.get(perk.id)?.add(other);
+      pairs.get(other)?.add(perk.id);
+    }
+  }
+  return pairs;
 }
-const usable = (dictionary: unknown, key: string): string | undefined => {
-  if (typeof dictionary !== 'object' || dictionary === null) return undefined;
-  if (!Object.hasOwn(dictionary, key)) return undefined;
-  const text = (dictionary as Record<string, unknown>)[key];
-  return typeof text === 'string' && text.trim() ? text : undefined;
-};
-function tables(preview: SeasonPreview, language: string) {
-  const table = 'season_' + language;
-  const localized =
-    language !== ENGLISH && Object.hasOwn(preview, table) ? preview[`season_${language}`] : null;
-  return { localized: localized?.data, english: preview.season_en.data };
-}
-function displayText(perk: PreviewPerk, preview: SeasonPreview, language: string) {
-  const { localized, english } = tables(preview, language);
-  const text = (key: string) => {
-    const translated = usable(localized, key);
-    return { value: translated ?? english[key]!, language: translated ? language : ENGLISH };
-  };
-  const name = text(perk.name);
-  const effect = text(perk.description);
-  return { id: perk.id, name: name.value, effect: effect.value, effectLanguage: effect.language };
-}
-export function previewRules(preview: SeasonPreview, locale = ENGLISH) {
-  const language = catalogLanguage(locale);
-  return preview.season.data.perks.common.map((perk) => {
-    const { id, name, effect } = displayText(perk, preview, language);
-    return { id, name, effect };
-  });
-}
-export function previewModifiers(preview: SeasonPreview, locale = ENGLISH): ModifierDisplay[] {
-  const language = catalogLanguage(locale);
-  return preview.season.data.perks.personal.map((perk) => {
-    const { effectLanguage, ...text } = displayText(perk, preview, language);
+/** Modifiers without points apply to everyone, so they are rules rather than picks. */
+export const seasonTwoRules = (perks: readonly SeasonalPerk[]) =>
+  perks
+    .filter((perk) => perk.points === null)
+    .map(({ id, name, description }) => ({ id, name, effect: description }));
+export function seasonTwoModifiers(
+  perks: readonly SeasonalPerk[],
+  language = 'en'
+): ModifierDisplay[] {
+  const names = new Map(perks.map((perk) => [perk.id, perk.name]));
+  const pairs = exclusionPairs(perks);
+  return perks.flatMap(({ id, name, description, points }) => {
+    if (points === null) return [];
+    const excludes = [...pairs.get(id)!];
     return {
-      ...text,
-      category: modifierCategory(perk.id),
-      netCost: -perk.points,
-      unchanged: unchangedPoints.get(perk.id) === perk.points,
-      effect: highlightEffect(text.effect, effectLanguage),
+      id,
+      name,
+      effect: highlightEffect(description, language),
+      category: modifierCategory(id),
+      netCost: -points,
+      excludes,
+      conflicts: excludes.map((other) => names.get(other) ?? other),
+      unchanged: unchangedPoints.get(id) === points,
     };
   });
 }

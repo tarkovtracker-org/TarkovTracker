@@ -29,12 +29,13 @@ describe('team page', () => {
     routeQuery.code = undefined;
     hasTeamMock.mockReturnValue(true);
   });
-  it('renders team members when user has a team', async () => {
+  it('renders team members and squad recommendations when user has a team', async () => {
     const wrapper = mount(TeamPage, {
       global: {
         mocks: { $t: (key: string) => key },
         stubs: {
           MyTeam: { template: '<div data-testid="my-team" />' },
+          RecommendedMapsCard: true,
           TeamInvite: { template: '<div data-testid="team-invite" />' },
           TeamMembers: { template: '<div data-testid="team-members" />' },
           TeamOptions: { template: '<div data-testid="team-options" />' },
@@ -43,6 +44,10 @@ describe('team page', () => {
       },
     });
     expect(wrapper.find('[data-testid="team-members"]').exists()).toBe(true);
+    expect(wrapper.getComponent({ name: 'RecommendedMapsCard' }).props()).toMatchObject({
+      variant: 'team',
+      mode: 'squad',
+    });
   });
   it('renders invite card when invite query params exist', async () => {
     routeQuery.team = 'abc';
@@ -53,6 +58,7 @@ describe('team page', () => {
         mocks: { $t: (key: string) => key },
         stubs: {
           MyTeam: { template: '<div data-testid="my-team" />' },
+          RecommendedMapsCard: true,
           TeamInvite: { template: '<div data-testid="team-invite" />' },
           TeamMembers: { template: '<div data-testid="team-members" />' },
           TeamOptions: { template: '<div data-testid="team-options" />' },
@@ -62,5 +68,6 @@ describe('team page', () => {
     });
     expect(wrapper.find('[data-testid="team-invite"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="team-members"]').exists()).toBe(false);
+    expect(wrapper.findComponent({ name: 'RecommendedMapsCard' }).exists()).toBe(false);
   });
 });

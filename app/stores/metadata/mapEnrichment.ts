@@ -17,8 +17,6 @@ type StaticMapEntry = StaticMapData[string];
 const MAP_ARTWORK_ALIASES: Record<string, string> = {
   infectedfactory: 'factory',
   infectedlab: 'lab',
-  thelabdark: 'lab',
-  'thelab(dark)': 'lab',
 };
 const getMapArtwork = (data: StaticMapData, key: string): StaticMapEntry | undefined =>
   data[key] ?? data[MAP_ARTWORK_ALIASES[key] ?? ''];
@@ -60,8 +58,12 @@ const groupMapsByStaticKey = (maps: TarkovMap[]): Record<string, TarkovMap[]> =>
   });
   return groups;
 };
+/** The variant that names a merged map and supplies its extracts, whatever order upstream uses. */
+const PRIMARY_MAP_NAMES = new Set(['ground-zero', 'the-lab']);
+const isPrimaryMap = ({ name, normalizedName }: TarkovMap): boolean =>
+  PRIMARY_MAP_NAMES.has(normalizedName ?? name.toLowerCase().replace(/\s+/g, '-'));
 const primaryMapOf = (maps: TarkovMap[]): TarkovMap | undefined =>
-  maps.find((map) => map.normalizedName === 'ground-zero') ?? maps[0];
+  maps.find(isPrimaryMap) ?? maps[0];
 const hasArtwork = (artwork: StaticMapEntry | undefined): artwork is StaticMapEntry =>
   Boolean(artwork?.svg || artwork?.tile);
 const warnMissingStaticData = (

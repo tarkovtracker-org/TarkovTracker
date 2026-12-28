@@ -42,30 +42,35 @@
       class="text-surface-300 flex flex-col items-start justify-between gap-1 text-xs sm:flex-row sm:items-center"
     >
       <p>
-        <UBadge v-if="!archive" color="warning" variant="soft" class="me-2">
-          {{ t('page.seasonal_modifiers.provisional') }}
-        </UBadge>
-        {{ t(archive ? 'page.seasonal_modifiers.archive_note' : 'page.seasonal_modifiers.notice') }}
+        {{
+          t(
+            archive ? 'page.seasonal_modifiers.archive_note' : 'page.seasonal_modifiers.season_note'
+          )
+        }}
       </p>
       <UButton
-        :href="archive ? '/api/tarkov/kord-breach' : posterUrl"
+        :href="archive ? '/api/tarkov/kord-breach' : seasonSource"
         target="_blank"
         rel="noopener noreferrer"
         color="neutral"
         variant="link"
         trailing-icon="i-mdi-open-in-new"
         :label="
-          t(archive ? 'page.seasonal_modifiers.archive_source' : 'page.seasonal_modifiers.source')
+          t(
+            archive
+              ? 'page.seasonal_modifiers.archive_source'
+              : 'page.seasonal_modifiers.season_source'
+          )
         "
       />
     </div>
   </div>
 </template>
 <script setup lang="ts">
-  import { UNTAR_CONTROL_POSTER_URL as posterUrl } from '@/types/seasonPreview';
   const archive = defineModel<boolean>('archive', { required: true });
   defineProps<{ wide: boolean }>();
   const { t } = useI18n({ useScope: 'global' });
+  const seasonSource = 'https://tarkov.dev/';
   const seasons = [
     { key: 'page.seasonal_modifiers.archive', past: true, color: 'success' },
     { key: 'page.seasonal_modifiers.season', past: false, color: 'info' },

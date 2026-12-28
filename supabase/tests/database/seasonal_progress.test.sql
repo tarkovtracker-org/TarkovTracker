@@ -10,7 +10,11 @@ SELECT plan(19);
 
 SELECT is(private.active_season_number(), 2::SMALLINT, 'Season 2 is the active season');
 SELECT is(private.active_season_starts_on(), DATE '2026-12-26', 'Season 2 starts on December 26, 2026');
-SELECT is(private.active_season_ends_at(), NULL::TIMESTAMPTZ, 'the Season 2 end is not announced');
+SELECT is(
+  private.active_season_ends_at(),
+  TIMESTAMPTZ '2027-06-30 09:00:00+00',
+  'Season 2 ends on June 30, 2027 at 09:00 UTC'
+);
 
 -- Put only the end metadata in the past so an end-time write gate would fail this test.
 CREATE OR REPLACE FUNCTION private.active_season_ends_at()

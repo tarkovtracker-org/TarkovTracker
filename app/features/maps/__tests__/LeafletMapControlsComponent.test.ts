@@ -12,6 +12,11 @@ import type { MapSvgConfig, TarkovMap } from '@/types/tarkov';
 // Saved Layers rows, shared by every map the test mounts and reactive like the real store. The
 // preferences mock reads it lazily, after module evaluation.
 const savedLayers = shallowRef<Record<string, boolean>>({});
+const baseTasks = [
+  { id: 'task-a', name: 'Task A' },
+  { id: 'task-b', name: 'Task B' },
+];
+const metadataTasks = shallowRef<unknown[]>(baseTasks);
 const { mapState, mockMapInstance, resetMapMarkerColorsSpy } = vi.hoisted(() => {
   const instance = {
     size: { x: 800, y: 600 },
@@ -24,6 +29,7 @@ const { mapState, mockMapInstance, resetMapMarkerColorsSpy } = vi.hoisted(() => 
     hasLayer: vi.fn((layer?: { isOpen?: boolean }) => Boolean(layer?.isOpen)),
     getPane: vi.fn(() => document.createElement('div')),
     getContainer: vi.fn(() => document.createElement('div')),
+    latLngToLayerPoint: vi.fn(() => ({ x: 50, y: 50 })),
     latLngToContainerPoint: vi.fn(() => ({ x: 50, y: 50 })),
     getMinZoom: vi.fn(() => -2),
     getMaxZoom: vi.fn(() => 10),
@@ -31,6 +37,8 @@ const { mapState, mockMapInstance, resetMapMarkerColorsSpy } = vi.hoisted(() => 
     panTo: vi.fn(),
     containerPointToLatLng: vi.fn(() => ({ lat: 0, lng: 0 })),
     setZoomAround: vi.fn(),
+    fitBounds: vi.fn(),
+    getBoundsZoom: vi.fn(() => 5),
   };
   const mapInstance = {
     ...instance,
@@ -176,12 +184,12 @@ vi.mock('@/stores/useMetadata', () => ({
       { id: 'objective-a', taskId: 'task-a', description: 'Objective A' },
       { id: 'objective-b', taskId: 'task-b', description: 'Objective B' },
     ],
-    tasks: [
-      { id: 'task-a', name: 'Task A' },
-      { id: 'task-b', name: 'Task B' },
-    ],
+    get tasks() {
+      return metadataTasks.value;
+    },
   }),
 }));
+vi.mock('@/stores/useProgress', () => ({ useProgressStore: () => ({ visibleTeamStores: {} }) }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
     getObjectiveCount: () => 0,
@@ -254,6 +262,7 @@ describe('LeafletMap controls', () => {
     mapState.artworkAttribution = undefined;
     localStorage.clear();
     savedLayers.value = {};
+    metadataTasks.value = baseTasks;
     resetExtractRuleData();
     mockTarkovApiFetch.mockReset();
     mockTarkovApiFetch.mockResolvedValue({ data: null });
@@ -289,6 +298,27 @@ describe('LeafletMap controls', () => {
     await tab!.trigger('mousedown', { button: 0 });
     await nextTick();
   };
+  it('offers landmarks only on supported maps and saves an explicit opt-in', async () => {
+    const wrapper = await mountMap();
+    const row = await openLayersPanel(wrapper);
+    expect(row('landmarks').exists()).toBe(false);
+    await wrapper.setProps({
+      map: { ...mapData, svg: maps.customs.svg as unknown as MapSvgConfig },
+    });
+    const landmarks = row('landmarks');
+    expect(landmarks.element.closest('[data-layer-group]')?.getAttribute('data-layer-group')).toBe(
+      'details'
+    );
+    expect(landmarks.attributes('role')).toBe('checkbox');
+    expect(landmarks.attributes('aria-checked')).toBe('false');
+    await landmarks.trigger('click');
+    expect(landmarks.attributes('aria-checked')).toBe('true');
+    expect(savedLayers.value).toEqual({ landmarks: true });
+    await landmarks.trigger('click');
+    expect(landmarks.attributes('aria-checked')).toBe('false');
+    expect(savedLayers.value).toEqual({ landmarks: false });
+    wrapper.unmount();
+  });
   it('shows and remembers the boss layer, with raid chances one tap away from its row', async () => {
     const map = {
       ...mapData,
@@ -860,6 +890,49 @@ describe('LeafletMap controls', () => {
     resize();
     expect(popup.options).toMatchObject({ maxWidth: 160, minWidth: 160, maxHeight: 140 });
     expect(popup.update).toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it('names a required skill from the task catalog once tasks load', async () => {
+    const markerInstance = {
+      on: vi.fn(),
+      getPopup: vi.fn(),
+      bindPopup: vi.fn<(content: HTMLElement, options: unknown) => unknown>().mockReturnThis(),
+    };
+    const layer = () => ({ clearLayers: vi.fn(), addLayer: vi.fn(), eachLayer: vi.fn() });
+    mapState.leaflet = {
+      marker: vi.fn(() => markerInstance),
+      divIcon: vi.fn((options) => options),
+      layerGroup: createLayerGroup,
+    };
+    mapState.objectiveLayer = layer();
+    mapState.spawnLayer = layer();
+    mapState.extractLayer = layer();
+    const id = '653e6760052c01c1c805532f';
+    const rules = [{ type: 'skill', skill: 'Endurance', level: 5 }];
+    mockTarkovApiFetch.mockResolvedValue({
+      data: {
+        requirements: {
+          sources: extractRuleFixture.requirements.sources,
+          maps: { [id]: { stairs: { name: 'stairs', rules } } },
+        },
+        cues: {},
+      },
+    });
+    const map = {
+      ...mapData,
+      id,
+      svg: maps.groundzero.svg as unknown as MapSvgConfig,
+      extracts: [{ id: 'stairs', name: 'Stairs', faction: 'pmc', position: { x: 0, y: 0, z: 0 } }],
+    } as TarkovMap;
+    const wrapper = await mountMap({ map });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextTick();
+    const popupText = () => markerInstance.bindPopup.mock.calls.at(-1)![0].textContent;
+    expect(popupText()).toContain('Requires Endurance level 5');
+    const skillLevelReward = [{ name: 'Выносливость', level: 1, skill: { id: 'Endurance' } }];
+    metadataTasks.value = [{ ...baseTasks[0], finishRewards: { skillLevelReward } }];
+    await nextTick();
+    expect(popupText()).toContain('Requires Выносливость level 5');
     wrapper.unmount();
   });
   it('scales location pins relative to the fitted map and keeps doors smaller', async () => {
@@ -1437,8 +1510,24 @@ describe('LeafletMap controls', () => {
       popups.push(popup);
       return popup;
     };
-    const circleMarker = vi.fn((_position: unknown, options: Record<string, unknown>) =>
-      createLayer(options)
+    const createBadge = () => {
+      const element = document.createElement('div');
+      const hiddenAtUpdate: boolean[] = [];
+      return {
+        hiddenAtUpdate,
+        getElement: () => element,
+        getContent: () => undefined,
+        update: () => hiddenAtUpdate.push(element.classList.contains('hidden!')),
+      };
+    };
+    const circleMarker = vi.fn((position: [number, number], options: Record<string, unknown>) =>
+      Object.assign(createLayer(options), {
+        badge: createBadge(),
+        getTooltip() {
+          return this.badge;
+        },
+        getLatLng: () => ({ lat: position[0], lng: position[1] }),
+      })
     );
     const objectiveLayer = createLayerGroup();
     const divIcon = vi.fn((options: { html: HTMLElement }) => options);
@@ -1492,6 +1581,19 @@ describe('LeafletMap controls', () => {
     ];
     mapState.hasMultipleFloors = true;
     localStorage.setItem('map_current_floor_only', 'true');
+    // Wide enough for the options panel to sit over the map, but not to open by default.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly report: ResizeObserverCallback) {}
+        observe() {
+          const entry = { contentRect: { width: 500, height: 600 } } as ResizeObserverEntry;
+          this.report([entry], this);
+        }
+        unobserve() {}
+        disconnect() {}
+      }
+    );
     const wrapper = await mountMap({
       map: {
         ...mapData,
@@ -1579,11 +1681,88 @@ describe('LeafletMap controls', () => {
       firstMarker?.handlers.get('mouseout')?.[0]?.();
       await new Promise((resolve) => setTimeout(resolve, 120));
       const mapVm = wrapper.vm as unknown as {
-        activateObjectivePopup: (objectiveId: string) => boolean;
+        activateObjectivePopup: (objectiveId: string, options?: { zoom: boolean }) => boolean;
       };
       expect(mapVm.activateObjectivePopup('objective-a')).toBe(true);
       expect(popups[1]?.options.autoPan).toBe(true);
       expect(popups[1]?.element.textContent).toContain('Task A');
+      const jumpBadge = circleMarker.mock.results[1]!.value.badge;
+      jumpBadge.hiddenAtUpdate.length = 0;
+      // Opening a popup leaves the view alone unless the caller asks to zoom.
+      expect(mockMapInstance.setView).not.toHaveBeenCalled();
+      // The neighboring chip is 5 px away, so the 33 px spacing needs log2(33 / 5) more levels.
+      mockMapInstance.latLngToContainerPoint.mockReturnValueOnce({ x: 45, y: 50 });
+      expect(mapVm.activateObjectivePopup('objective-b', { zoom: true })).toBe(true);
+      expect(mockMapInstance.setView).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        expect.closeTo(4.25 + Math.log2(33 / 5)),
+        { animate: false }
+      );
+      expect(mockMapInstance.zoomSnapDuringCall).toBe(0);
+      // Markers on one spot never separate, so the jump target replaces the number until it closes.
+      const hiddenGlyphs = () => glyphs.map((glyph) => glyph.classList.contains('hidden!'));
+      expect(hiddenGlyphs()).toEqual([true, false]);
+      // Its floor badge is measured only once visible, so it sits beside the chip.
+      expect(jumpBadge.hiddenAtUpdate).toEqual([false]);
+      const jumpPopup = popups.findLast((entry) => entry.isOpen);
+      jumpPopup?.element.querySelector<HTMLButtonElement>('button')?.click();
+      expect(jumpPopup?.isOpen).toBe(false);
+      expect(hiddenGlyphs()).toEqual([true, true]);
+      expect(mockMapInstance.fitBounds).not.toHaveBeenCalled();
+      // An objective with several places shows all of them and opens above the topmost one.
+      mockMapInstance.setView.mockClear();
+      const place = (x: number) => ({
+        map: { id: 'customs' },
+        outline: [
+          { x, z: 0 },
+          { x: x + 1, z: 0 },
+          { x, z: 1 },
+        ],
+      });
+      const places = { ...marks[0]!, id: 'objective-a', zones: [place(0), place(40), place(80)] };
+      await wrapper.setProps({ marks: [{ ...places, spotChoices: 3 }] });
+      await nextTick();
+      const placeGlyphs = divIcon.mock.calls
+        .map(([options]) => options.html)
+        .filter((icon) => icon.dataset.kind)
+        .slice(-3);
+      expect(mapVm.activateObjectivePopup('objective-a', { zoom: true })).toBe(true);
+      expect(mockMapInstance.setView).not.toHaveBeenCalled();
+      expect(mockMapInstance.fitBounds).toHaveBeenCalledOnce();
+      expect(mockMapInstance.fitBounds.mock.calls[0]?.[0]).toHaveLength(3);
+      expect(placeGlyphs.every((glyph) => glyph.classList.contains('is-selected'))).toBe(true);
+      const placesPopup = popups.findLast((entry) => entry.isOpen);
+      // Hovering another place and closing that popup keeps the pinned one's highlights.
+      const [otherPlace] = circleMarker.mock.results.slice(-3).map(({ value }) => value);
+      otherPlace.handlers
+        .get('mouseover')
+        ?.forEach((handler: (event: object) => void) => handler({}));
+      const hoverPopup = popups.findLast((entry) => entry.isOpen);
+      expect(hoverPopup).not.toBe(placesPopup);
+      hoverPopup?.element.querySelector<HTMLButtonElement>('button')?.click();
+      expect(hoverPopup?.isOpen).toBe(false);
+      expect(placeGlyphs.every((glyph) => glyph.classList.contains('is-selected'))).toBe(true);
+      placesPopup?.element.querySelector<HTMLButtonElement>('button')?.click();
+      expect(placeGlyphs.some((glyph) => glyph.classList.contains('is-selected'))).toBe(false);
+      // The popup is no taller than the room above the places, so opening it moves nothing.
+      const lastPadding = () => mockMapInstance.fitBounds.mock.lastCall![1];
+      expect(lastPadding()).toMatchObject({
+        paddingTopLeft: [176, 340],
+        paddingBottomRight: [176, 60],
+      });
+      expect(placesPopup?.options.maxHeight).toBe(340 - 60);
+      expect(mapVm.activateObjectivePopup('objective-a')).toBe(true);
+      expect(popups.findLast((entry) => entry.isOpen)?.options.maxHeight).toBe(600 - 60);
+      // The places stay clear of an open options panel, which closes on a map too small for both.
+      await openLayersPanel(wrapper);
+      mapVm.activateObjectivePopup('objective-a', { zoom: true });
+      expect(lastPadding()).toMatchObject({ paddingBottomRight: [352, 60] });
+      mockMapInstance.size = { x: 500, y: 600 };
+      mapVm.activateObjectivePopup('objective-a', { zoom: true });
+      mockMapInstance.size = { x: 800, y: 600 };
+      expect(lastPadding()).toMatchObject({ paddingBottomRight: [110, 60] });
+      await nextTick();
+      expect(wrapper.find('[data-testid="map-layers-panel"]').exists()).toBe(false);
       const storyStatuses = ['available', 'locked', 'uncertain', 'completed'] as const;
       const rows = storyStatuses.map((status, index) => ({
         chapter: { id: 'tour', name: 'Tour' },
@@ -1638,6 +1817,7 @@ describe('LeafletMap controls', () => {
         expect(mockMapInstance.panTo).toHaveBeenCalledOnce();
       }
     } finally {
+      vi.unstubAllGlobals();
       wrapper.unmount();
       popups.forEach((popup) => popup.element.remove());
     }

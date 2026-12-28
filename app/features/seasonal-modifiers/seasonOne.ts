@@ -1,4 +1,3 @@
-import { returningIds } from '@/features/seasonal-modifiers/modifierArt';
 import { highlightEffect } from '@/features/seasonal-modifiers/modifierHighlight';
 import { modifierCategory } from '@/features/seasonal-modifiers/seasonTwo';
 import type { ModifierDisplay } from '@/features/seasonal-modifiers/planner';
@@ -10,7 +9,7 @@ interface HistoricalRule {
   excludes: string[];
 }
 export function withSeasonOne(items: ModifierDisplay[], rows: HistoricalRule[]): ModifierDisplay[] {
-  const earlier = new Map(rows.map((row) => [returningIds.get(row.id), row]));
+  const earlier = new Map(rows.map((row) => [row.id, row]));
   return items.map((item) => {
     const row = earlier.get(item.id);
     if (item.unchanged || !row || row.points === null) return item;
@@ -27,9 +26,10 @@ export function archiveItems(rows: HistoricalRule[]): ModifierDisplay[] {
             id: row.id,
             name: row.name,
             effect: highlightEffect(row.effect, 'en'),
-            category: modifierCategory(returningIds.get(row.id) ?? ''),
+            category: modifierCategory(row.id),
             netCost: -row.points,
-            archiveConflicts: row.excludes.map((id) => names.get(id) ?? id),
+            archived: true,
+            conflicts: row.excludes.map((id) => names.get(id) ?? id),
           },
         ]
   );

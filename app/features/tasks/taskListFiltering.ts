@@ -3,8 +3,8 @@
  * classification, merged map views, and the perf timings of the visible-list pipeline.
  * `useTaskFiltering` combines them with store state.
  */
-import { isMapObjectiveType } from '@/features/tasks/taskObjectiveTypes';
 import { normalizeTaskObjectives } from '@/utils/taskNormalization';
+import { isMapObjectiveType } from '@/utils/tasks/objectiveTypes';
 import type { Task, TaskObjective } from '@/types/tarkov';
 import type { MergedMap } from '@/types/taskFilter';
 /** Objective types that make a task without objective maps worth doing on any map. */

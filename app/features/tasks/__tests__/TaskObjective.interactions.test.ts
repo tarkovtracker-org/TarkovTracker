@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ObjectiveCountControls from '@/features/tasks/ObjectiveCountControls.vue';
 import ObjectiveItemDisplay from '@/features/tasks/ObjectiveItemDisplay.vue';
 import ObjectiveRequiredItems from '@/features/tasks/ObjectiveRequiredItems.vue';
 import TaskObjective from '@/features/tasks/TaskObjective.vue';
 import type { TaskObjective as Objective } from '@/types/tarkov';
-const { toggle, setCount, fullObjectives, isComplete, isTaskComplete } = vi.hoisted(() => ({
+const { team, toggle, setCount, fullObjectives, isComplete, isTaskComplete } = vi.hoisted(() => ({
+  team: { userTeam: null as string | null, view: 'self', unlockedTasks: {}, completions: {} },
   toggle: vi.fn(),
   setCount: vi.fn(),
   fullObjectives: [] as Objective[],
@@ -22,11 +23,16 @@ vi.mock('@/stores/useMetadata', () => ({
   }),
 }));
 vi.mock('@/stores/usePreferences', () => ({
-  usePreferencesStore: () => ({ getTaskUserView: 'self' }),
+  usePreferencesStore: () => ({ getTaskUserView: team.view }),
 }));
-vi.mock('@/stores/useProgress', () => ({ useProgressStore: () => ({ unlockedTasks: {} }) }));
+vi.mock('@/stores/useProgress', () => ({
+  useProgressStore: () => ({
+    unlockedTasks: team.unlockedTasks,
+    objectiveCompletions: team.completions,
+  }),
+}));
 vi.mock('@/stores/useSystemStore', () => ({
-  useSystemStoreWithSupabase: () => ({ systemStore: { userTeam: null } }),
+  useSystemStoreWithSupabase: () => ({ systemStore: { userTeam: team.userTeam } }),
 }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
@@ -54,7 +60,16 @@ const createWrapper = (objective: Partial<Objective> = {}) =>
         UIcon: true,
         UBadge: true,
         AppTooltip: { template: '<div><slot /></div>' },
-        ObjectiveRequiredItems: true,
+        ObjectiveRequiredItems: {
+          name: 'ObjectiveRequiredItems',
+          props: ['variant', 'requiredKeys', 'equipment', 'acceptedEquipment', 'paused'],
+          template:
+            '<objective-required-items-stub :data-row="variant"><slot /></objective-required-items-stub>',
+        },
+        ObjectiveNeedsBadge: {
+          props: ['taskId', 'userIds'],
+          template: '<b data-testid="needs">{{ taskId }}:{{ userIds.join() }}</b>',
+        },
         ObjectiveItemDisplay: {
           props: ['primaryItem', 'acceptedItems', 'paused'],
           template: '<span data-testid="accepted-items"><button>Any item</button></span>',
@@ -71,6 +86,52 @@ describe('TaskObjective interaction boundaries', () => {
     fullObjectives.length = 0;
     isComplete.mockReturnValue(false);
     isTaskComplete.mockReturnValue(false);
+  });
+  describe('needs badge', () => {
+    beforeEach(() => {
+      Object.assign(team, {
+        userTeam: 'team-1',
+        view: 'all',
+        unlockedTasks: { 'task-1': { self: true, mate: true, locked: false } },
+        completions: { 'objective-1': { self: true, mate: false, locked: false } },
+      });
+    });
+    afterEach(() => {
+      Object.assign(team, { userTeam: null, view: 'self', unlockedTasks: {}, completions: {} });
+    });
+    const key = [{ id: 'key' }];
+    it.each([
+      ['equipment', { type: 'plantItem', items: [{ id: 'poster' }], requiredKeys: [key] }],
+      ['keys', { type: 'visit', requiredKeys: [key] }],
+    ])('sits in the %s row', (row, objective) => {
+      const wrapper = createWrapper({ taskId: 'task-1', ...objective });
+      expect(wrapper.findAll('[data-testid="needs"]')).toHaveLength(1);
+      expect(wrapper.get(`[data-row="${row}"] [data-testid="needs"]`).text()).toBe('task-1:mate');
+    });
+    it('sits beside accepted items, or after the description without an item row', () => {
+      const items = [{ id: 'a' }, { id: 'b' }];
+      const choice = createWrapper({ taskId: 'task-1', type: 'plantItem', items });
+      expect(choice.findAll('[data-testid="needs"]')).toHaveLength(1);
+      expect(choice.find('[data-objective-display] [data-testid="needs"]').exists()).toBe(true);
+      const visit = createWrapper({ taskId: 'task-1' });
+      const badge = visit.get('[data-testid="needs"]').element;
+      expect(badge.parentElement?.textContent).toContain('Visit the location');
+    });
+    it('stays hidden outside the whole-team view', () => {
+      team.view = 'self';
+      expect(createWrapper({ taskId: 'task-1' }).find('[data-testid="needs"]').exists()).toBe(
+        false
+      );
+    });
+  });
+  it('labels an objective that counts in only one Lab variant', () => {
+    const lab = { id: '5b0fc42d86f7744a585f9105' };
+    const dark = { id: '6a294a5b5eb5f9a1700417b7' };
+    const label = (maps: { id: string }[]) =>
+      createWrapper({ maps }).find('[data-testid="objective-lab-lights"]');
+    expect(label([lab]).text()).toBe('maps.lab_lights.on');
+    expect(label([dark]).text()).toBe('maps.lab_lights.off');
+    expect(label([lab, dark]).exists()).toBe(false);
   });
   it('activates the row once with Enter or Space', async () => {
     const wrapper = createWrapper();

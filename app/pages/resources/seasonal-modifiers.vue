@@ -52,13 +52,7 @@
       @retry="retrySave"
     >
       <ModifierGlobalRules v-if="rules.length" :rules="rules" :open="wide" />
-      <p
-        v-if="blockedMessage"
-        role="alert"
-        class="border-error-500/40 bg-error-500/10 text-error-200 rounded-lg border p-2.5 text-sm"
-      >
-        {{ blockedMessage }}
-      </p>
+      <ModifierPickAlerts v-if="!archive" :conflicts="conflicts" :blocked="blocked" />
       <ModifierFilters
         v-model:query="query"
         v-model:category="category"
@@ -72,6 +66,7 @@
         :spent="spent"
         :earned="earned"
         :net="net"
+        :conflicted="conflicts.length > 0"
         :suggestion="suggestion"
         @clear="clear"
         @apply="applySuggestion"
@@ -81,7 +76,7 @@
         :visible="visible"
         :selected="selected"
         :order="order"
-        :floor="floor"
+        :blocked="blockedIds"
         :show-all="filtering"
         @toggle="toggle"
       />
@@ -106,15 +101,15 @@
   import ModifierBudget from '@/features/seasonal-modifiers/ModifierBudget.vue';
   import ModifierFilters from '@/features/seasonal-modifiers/ModifierFilters.vue';
   import ModifierGlobalRules from '@/features/seasonal-modifiers/ModifierGlobalRules.vue';
+  import { liveModifierId } from '@/features/seasonal-modifiers/modifierIds';
+  import ModifierPickAlerts from '@/features/seasonal-modifiers/ModifierPickAlerts.vue';
   import ModifierPlanStatus from '@/features/seasonal-modifiers/ModifierPlanStatus.vue';
   import ModifierSeasonHeader from '@/features/seasonal-modifiers/ModifierSeasonHeader.vue';
   import { matchesSearch, type ModifierOrder } from '@/features/seasonal-modifiers/planner';
   import { archiveItems, withSeasonOne } from '@/features/seasonal-modifiers/seasonOne';
-  import { previewModifiers, previewRules } from '@/features/seasonal-modifiers/seasonTwo';
   import { useModifierPlanner } from '@/features/seasonal-modifiers/useModifierPlanner';
-  import { UNTAR_CONTROL_PREVIEW_ID } from '@/types/seasonPreview';
+  import { useSeasonTwoCatalog } from '@/features/seasonal-modifiers/useSeasonTwoCatalog';
   import { CATEGORY_LABEL_FALLBACKS } from '@/utils/resources/resourceData';
-  import type { SeasonPreview } from '@/types/seasonPreview';
   const { t, locale } = useI18n({ useScope: 'global' });
   const { $supabase } = useNuxtApp();
   const userId = computed(() => $supabase.user.id ?? null);
@@ -132,15 +127,8 @@
   const category = ref('all');
   const order = ref<ModifierOrder>('category');
   const onlySelected = ref(false);
-  const { data: preview, status } = await useLazyFetch<SeasonPreview>(
-    '/api/tarkov/season-preview',
-    { server: false }
-  );
-  const items = computed(() =>
-    preview.value
-      ? withSeasonOne(previewModifiers(preview.value, locale.value), historyRows.value ?? [])
-      : []
-  );
+  const { modifiers, rules: currentRules, status } = useSeasonTwoCatalog();
+  const items = computed(() => withSeasonOne(modifiers.value, historyRows.value ?? []));
   watch(archive, (past) => {
     query.value = '';
     category.value = 'all';
@@ -152,23 +140,20 @@
       ? (historyRows.value?.filter((row) => row.points === null) ?? [])
       : currentRules.value
   );
-  const currentRules = computed(() =>
-    preview.value ? previewRules(preview.value, locale.value) : []
-  );
   const archiveMessage = computed(() => {
     if (historyRows.value?.length) return null;
     return historyStatus.value === 'error'
       ? 'page.seasonal_modifiers.archive_error'
       : 'page.seasonal_modifiers.archive_loading';
   });
-  const previewMessage = computed(() => {
+  const currentMessage = computed(() => {
     if (items.value.length) return null;
     return status.value === 'idle' || status.value === 'pending'
-      ? 'page.seasonal_modifiers.catalog_loading'
+      ? 'page.seasonal_modifiers.season_loading'
       : 'page.seasonal_modifiers.catalog_pending';
   });
   const emptyMessage = computed(() =>
-    archive.value ? archiveMessage.value : previewMessage.value
+    archive.value ? archiveMessage.value : currentMessage.value
   );
   const {
     selected,
@@ -176,9 +161,10 @@
     spent,
     earned,
     net,
-    floor,
+    conflicts,
     suggestion,
     blocked,
+    blockedIds,
     status: planStatus,
     saving,
     saveFailed,
@@ -196,9 +182,9 @@
         sharedIds.value = null;
       } else {
         const slugs = typeof value === 'string' ? value.split(',', 100) : [];
-        sharedIds.value = slugs
-          .filter((slug) => /^[a-z0-9_]+$/.test(slug))
-          .map((slug) => UNTAR_CONTROL_PREVIEW_ID + ':' + slug);
+        // Links shared before launch use preview slugs; newer links use live IDs.
+        const valid = slugs.filter((slug) => /^[a-z0-9_]+$/.test(slug));
+        sharedIds.value = [...new Set(valid.map(liveModifierId))];
       }
       onlySelected.value = !!sharedIds.value?.length;
       query.value = '';
@@ -206,18 +192,7 @@
     },
     { immediate: true }
   );
-  const signed = (value: number) =>
-    new Intl.NumberFormat(locale.value, { signDisplay: 'exceptZero' }).format(value);
   const showsSharedBuild = computed(() => !archive.value && sharedIds.value !== null);
-  const blockedMessage = computed(() =>
-    !archive.value && blocked.value
-      ? t('page.seasonal_modifiers.impossible_balance', {
-          name: blocked.value.name,
-          attempted: signed(-blocked.value.attempted),
-          minimum: signed(-blocked.value.minimum),
-        })
-      : null
-  );
   // The archive has no picks and hides this filter, so a shared link must not empty it.
   const selectedOnly = computed(() => !archive.value && onlySelected.value);
   const filtering = computed(

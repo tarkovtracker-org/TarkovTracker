@@ -3,11 +3,10 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, reactive, ref, unref } from 'vue';
 import { createAccountModifierPlan } from '@/features/seasonal-modifiers/accountModifierPlan';
-import { previewModifiers } from '@/features/seasonal-modifiers/seasonTwo';
+import { liveModifierIds } from '@/features/seasonal-modifiers/modifierIds';
 import { useModifierPlanner } from '@/features/seasonal-modifiers/useModifierPlanner';
 import { seasonTwoModifiersStorageKey } from '@/utils/storageKeys';
 import type { ModifierDisplay } from '@/features/seasonal-modifiers/planner';
-import type { SeasonPreview } from '@/types/seasonPreview';
 const modifier = (id: string, netCost: number): ModifierDisplay => ({
   id,
   name: id,
@@ -58,22 +57,10 @@ function toggle(planner: ReturnType<typeof useModifierPlanner>, item: ModifierDi
   input.addEventListener('change', (event) => planner.toggle(item, event), { once: true });
   input.dispatchEvent(new Event('change'));
 }
-const perkId = (slug: string) => `preview:untar-control:${slug}`;
-const localizedPreview = {
-  season: {
-    data: {
-      perks: {
-        common: [],
-        personal: [
-          { id: perkId('prodigy'), name: 'p name', description: 'p desc', points: -4 },
-          { id: perkId('deadline'), name: 'd name', description: 'd desc', points: 4 },
-        ],
-      },
-    },
-  },
-  season_en: { data: { 'p name': 'Prodigy', 'p desc': 'x', 'd name': 'Deadline', 'd desc': 'y' } },
-  season_de: { data: { 'p name': 'Wunderkind', 'd name': 'Stichtag' } },
-} as unknown as SeasonPreview;
+const renamed = (item: ModifierDisplay, names: Record<string, string>, locale: string) => ({
+  ...item,
+  name: names[locale]!,
+});
 describe('seasonal modifier selection persistence', () => {
   beforeEach(() => localStorage.clear());
   it('isolates shared selections, edits and resets from personal picks', () => {
@@ -127,46 +114,29 @@ describe('seasonal modifier selection persistence', () => {
   });
   it('keeps selections, budget and suggestion when the displayed language changes', () => {
     const locale = ref('en');
-    const catalog = computed(() => previewModifiers(localizedPreview, locale.value));
+    const catalog = computed(() => [
+      renamed(perk, { en: 'Prodigy', de: 'Wunderkind' }, locale.value),
+      renamed(drawback, { en: 'Deadline', de: 'Stichtag' }, locale.value),
+    ]);
     const planner = openPlanner(undefined, catalog);
     toggle(planner, catalog.value[0]!);
-    expect(catalog.value.map((item) => item.name)).toEqual(['Prodigy', 'Deadline']);
-    const before = { net: planner.net.value, suggestion: planner.suggestion.value.closest };
-    locale.value = 'de-DE';
-    expect(catalog.value.map((item) => item.name)).toEqual(['Wunderkind', 'Stichtag']);
-    expect([...unref(planner.selected)]).toEqual([perkId('prodigy')]);
-    expect({ net: planner.net.value, suggestion: planner.suggestion.value.closest }).toEqual(
-      before
-    );
-    locale.value = 'en';
-    expect([...unref(planner.selected)]).toEqual([perkId('prodigy')]);
+    const before = { net: planner.net.value, closest: planner.suggestion.value.closest };
+    locale.value = 'de';
+    expect(planner.suggestion.value.additions.map((item) => item.name)).toEqual(['Stichtag']);
+    expect([...unref(planner.selected)]).toEqual([perk.id]);
+    expect({ net: planner.net.value, closest: planner.suggestion.value.closest }).toEqual(before);
     planner.close();
   });
   it('shows the blocked pick in the current language and survives its removal', () => {
-    const preview = {
-      season: {
-        data: {
-          perks: {
-            common: [],
-            personal: [
-              { id: perkId('big'), name: 'b name', description: 'b desc', points: -9 },
-              { id: perkId('small'), name: 's name', description: 's desc', points: 4 },
-            ],
-          },
-        },
-      },
-      season_en: { data: { 'b name': 'Big', 'b desc': 'x', 's name': 'Small', 's desc': 'y' } },
-      season_de: { data: { 'b name': 'Gross', 's name': 'Klein' } },
-    } as unknown as SeasonPreview;
     const locale = ref('en');
     const removed = ref(false);
-    const catalog = computed(() =>
-      previewModifiers(preview, locale.value).filter(
-        (item) => !(removed.value && item.id.endsWith('big'))
-      )
-    );
+    const big = modifier('big', 9);
+    const catalog = computed(() => [
+      ...(removed.value ? [] : [renamed(big, { en: 'Big', de: 'Gross' }, locale.value)]),
+      modifier('small', -4),
+    ]);
     const planner = openPlanner(undefined, catalog);
-    toggle(planner, previewModifiers(preview, 'en')[0]!);
+    toggle(planner, big);
     expect(planner.blocked.value).toEqual({ name: 'Big', attempted: 9, minimum: 5 });
     locale.value = 'de';
     expect(planner.blocked.value).toEqual({ name: 'Gross', attempted: 9, minimum: 5 });
@@ -269,6 +239,69 @@ describe('seasonal modifier selection persistence', () => {
     planner.retrySave();
     expect(planner.saveFailed.value).toBe(false);
     expect(localStorage.getItem(key)).toBeNull();
+    planner.close();
+  });
+});
+const excluding = (id: string, netCost: number, ...excludes: string[]) => ({
+  ...modifier(id, netCost),
+  excludes,
+});
+describe('exclusions', () => {
+  beforeEach(() => localStorage.clear());
+  const lucky = excluding('lucky', 1, 'unlucky');
+  const unlucky = excluding('unlucky', -1, 'lucky');
+  it('refuses an incompatible pick, names the conflict and allows it once resolved', () => {
+    const planner = openPlanner(undefined, ref([lucky, unlucky, drawback]));
+    toggle(planner, lucky);
+    expect([...planner.blockedIds.value]).toEqual(['unlucky']);
+    toggle(planner, unlucky);
+    expect([...planner.selected.value]).toEqual(['lucky']);
+    expect(planner.blocked.value).toEqual({ name: 'unlucky', conflicts: ['lucky'] });
+    toggle(planner, lucky);
+    toggle(planner, unlucky);
+    expect([...planner.selected.value]).toEqual(['unlucky']);
+    planner.close();
+  });
+  it('never suggests or counts on an incompatible drawback', () => {
+    const planner = openPlanner(undefined, ref([excluding('costly', 5, 'drawback'), drawback]));
+    toggle(planner, excluding('costly', 5, 'drawback'));
+    expect(planner.blocked.value).toEqual({ name: 'costly', attempted: 5, minimum: 5 });
+    toggle(planner, drawback);
+    expect(planner.suggestion.value.additions).toEqual([]);
+    planner.close();
+  });
+  it('refuses a small drawback that rules out the only one covering the build', () => {
+    const large = excluding('large', -5, 'little');
+    const little = excluding('little', -1, 'large');
+    const planner = openPlanner(undefined, ref([perk, large, little]));
+    toggle(planner, perk);
+    toggle(planner, little);
+    expect(planner.blocked.value).toEqual({ name: 'little', attempted: 4, minimum: 4 });
+    toggle(planner, large);
+    expect(planner.net.value).toBe(0);
+    planner.close();
+  });
+  it('opens a saved preview plan with now-incompatible picks and lets the user repair it', () => {
+    const { lucky: luckyId, unlucky: unluckyId } = liveModifierIds;
+    const saved = ['preview:untar-control:lucky', 'preview:untar-control:unlucky'];
+    localStorage.setItem(seasonTwoModifiersStorageKey(null), JSON.stringify(saved));
+    const live = [excluding(luckyId, 1, unluckyId), excluding(unluckyId, -1, luckyId)];
+    const planner = openPlanner(undefined, ref(live));
+    expect([...planner.selected.value]).toEqual([luckyId, unluckyId]);
+    expect(planner.conflicts.value).toEqual([live]);
+    toggle(planner, live[0]!);
+    expect(planner.conflicts.value).toEqual([]);
+    expect(localStorage.getItem(seasonTwoModifiersStorageKey(null))).toBe(
+      JSON.stringify([unluckyId])
+    );
+    planner.close();
+  });
+  it('still accepts drawbacks when a rebalanced saved plan is over budget', () => {
+    const catalog = [modifier('owned', 9), modifier('small', -2)];
+    localStorage.setItem(seasonTwoModifiersStorageKey(null), JSON.stringify(['owned']));
+    const planner = openPlanner(undefined, ref(catalog));
+    toggle(planner, catalog[1]!);
+    expect(planner.net.value).toBe(7);
     planner.close();
   });
 });

@@ -51,6 +51,22 @@ export function groupObjectiveChips<T extends ObjectiveStackEntry>(
   }
   return groups.map(({ entries }) => entries);
 }
+/**
+ * The lowest zoom, from `minimum` up, that moves `target` clear of every neighbor. Points are in
+ * pixels at `zoom`, and each zoom level doubles their distance. Neighbors that would still overlap
+ * at `maximum` are ignored, because no zoom can separate them.
+ */
+export function getSeparatingZoom(
+  target: { x: number; y: number },
+  neighbors: { x: number; y: number }[],
+  distance: number,
+  { zoom, minimum, maximum }: { zoom: number; minimum: number; maximum: number }
+): number {
+  const needed = neighbors
+    .map(({ x, y }) => zoom + Math.log2(distance / Math.hypot(x - target.x, y - target.y)))
+    .filter((level) => level <= maximum);
+  return Math.min(maximum, Math.max(minimum, ...needed));
+}
 export function uniqueStackEntries<T extends ObjectiveStackEntry>(entries: T[]): T[] {
   const seen = new Set<string>();
   return entries.filter(({ objectiveId }) => {

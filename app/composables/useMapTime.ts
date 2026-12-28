@@ -1,5 +1,11 @@
-import { STATIC_TIME_MAPS, resolveStaticDisplayTime } from '@/utils/mapTime';
+import {
+  STATIC_TIME_MAPS,
+  getCultistWindowScope,
+  isCultistWindow,
+  resolveStaticDisplayTime,
+} from '@/utils/mapTime';
 import type { ComputedRef, Ref } from '#imports';
+import type { CultistWindowScope } from '@/utils/mapTime';
 type MapTimePeriod = 'dawn' | 'day' | 'dusk' | 'night' | 'default';
 type MapTimeStyle = {
   badgeClass: string;
@@ -11,6 +17,10 @@ interface MapTimeEntry extends MapTimeStyle {
   icon: string;
   period: MapTimePeriod;
   value: string;
+  /** Inside the Cultist window on verified live-clock Cultist maps; omitted otherwise. */
+  cultist?: boolean;
+  /** Cultist eligibility scope for map-specific marker/tooltip caveats. */
+  cultistScope?: CultistWindowScope;
 }
 const MAP_TIME_ICONS: Record<MapTimePeriod, string> = {
   dawn: 'i-mdi-weather-sunset-up',
@@ -75,7 +85,8 @@ export function useMapTime(
   const getMapTimeLabel = (period: MapTimePeriod): string => {
     return t(`page.tasks.map.time_period.${period}`);
   };
-  const mapTimeEntries = computed(() => {
+  const mapTimeEntries = computed<MapTimeEntry[]>(() => {
+    const cultistScope = getCultistWindowScope(mapId.value);
     return displayTime.value
       .split('/')
       .map((part) => part.trim())
@@ -95,7 +106,15 @@ export function useMapTime(
           Number.isInteger(hour) && hour >= 0 && hour <= 23
             ? resolveMapTimePeriod(hour)
             : 'default';
-        return { value, period, icon: MAP_TIME_ICONS[period], ...MAP_TIME_STYLES[period] };
+        const cultist = cultistScope ? isCultistWindow(hour) : undefined;
+        return {
+          value,
+          period,
+          cultist,
+          cultistScope,
+          icon: MAP_TIME_ICONS[period],
+          ...MAP_TIME_STYLES[period],
+        };
       });
   });
   return {

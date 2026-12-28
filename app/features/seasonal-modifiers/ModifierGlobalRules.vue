@@ -16,7 +16,7 @@
           <ModifierIcon :id="rule.id" class="absolute start-2 top-2" />
           {{ rule.name }}
         </dt>
-        <dd class="text-surface-300 mt-0.5">{{ rule.effect }}</dd>
+        <dd class="text-surface-300 mt-0.5 whitespace-pre-line">{{ rule.effect }}</dd>
       </div>
     </dl>
   </details>

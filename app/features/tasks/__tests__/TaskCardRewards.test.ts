@@ -51,9 +51,11 @@ describe('TaskCardRewards', () => {
     expect(footer.attributes('aria-label')).toBe('Rewards');
     expect(footer.text()).not.toContain('Rewards');
     expect(footer.findAll('[role="group"]').map((group) => group.attributes('aria-label'))).toEqual(
-      ['Progression', 'Items & cash', 'Purchase unlocks']
+      ['Progress & cash', 'Items', 'Purchase unlocks']
     );
-    expect(footer.text()).toContain('16,000 XP');
+    const firstRow = footer.get('[role="group"][aria-label="Progress & cash"]');
+    expect(firstRow.text()).toMatch(/16,000 XP\s*85,000 ₽/);
+    expect(footer.get('[role="group"][aria-label="Items"]').text()).not.toContain('₽');
     const reward = rewards[1]!;
     expect(reward.findAll('a').map((link) => link.attributes('href'))).toEqual([
       key.wikiLink,
@@ -98,7 +100,7 @@ describe('TaskCardRewards', () => {
       global: tooltipStubs,
       props: { ...emptyRewards, itemRewards: [{ item, count: 1250 }] },
     });
-    const reward = wrapper.get('[data-testid="task-reward-item"]');
+    const reward = wrapper.get('[aria-label="Cash"] [data-testid="task-reward-item"]');
     expect(reward.text()).toBe(`1,250 ${symbol}`);
     expect(reward.findAll('a').map((link) => link.attributes('href'))).toEqual([
       item.wikiLink,
@@ -147,7 +149,7 @@ describe('TaskCardRewards', () => {
     });
     const footer = wrapper.get('[data-testid="task-card-rewards"]');
     expect(footer.text()).toContain('Progression');
-    expect(footer.text()).toContain('Items & cash');
+    expect(footer.find('[role="group"][aria-label="Items"]').exists()).toBe(true);
     expect(footer.text().match(/Purchase unlock/gi)).toEqual(['Purchase unlock']);
     expect(
       footer.findAll('[data-testid="task-reward-item"]').map((reward) => reward.text())
@@ -221,7 +223,7 @@ describe('TaskCardRewards', () => {
     const footer = wrapper.get('[data-testid="task-card-rewards"]');
     expect(footer.text()).toContain('Progression');
     expect(footer.text().match(/Skill \d+/g)).toHaveLength(15);
-    expect(footer.text()).not.toMatch(/Items & cash|Purchase unlocks/);
+    expect(footer.text()).not.toMatch(/Items|Cash|Purchase unlocks/i);
     expect(footer.find('button').exists()).toBe(false);
     wrapper.unmount();
   });

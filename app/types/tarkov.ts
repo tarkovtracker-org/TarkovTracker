@@ -493,6 +493,8 @@ export interface TarkovMap {
   scenePath?: string;
   normalizedName?: string;
   mergedIds?: string[];
+  /** Raid length in minutes for the catalog's game mode. */
+  raidDuration?: number;
   spawns?: MapSpawn[];
   bossSpawns?: MapBossSpawn[];
   /** Extraction points available on this map */
