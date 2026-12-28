@@ -3089,6 +3089,7 @@
       "fragmentation": "Fragmentation chance",
       "price": "Trader price",
       "total_damage": "Total damage",
+      "search": "Search by round name",
       "ready_only": "Trader requirements met",
       "min_damage": "Min damage",
       "min_penetration": "Min penetration",
