@@ -41,6 +41,7 @@
             data-testid="map-toolbar"
           >
             <MapRaidPositionControl :session="props.raidPosition" />
+            <MapTeamPositionsControl :session="teamPositions" :raid-position="props.raidPosition" />
             <div class="flex items-center gap-1">
               <AppTooltip
                 :text="t('maps.help.title')"
@@ -282,6 +283,7 @@
     type MapObjectiveCategory,
   } from '@/composables/useMapObjectiveMarks';
   import { useSkillCalculation } from '@/composables/useSkillCalculation';
+  import { useOptionalAppTeamMapPositions } from '@/features/maps/composables/useAppTeamMapPositions';
   import { useExtractRuleData } from '@/features/maps/composables/useExtractRuleData';
   import {
     MAP_BUTTON_ACTIVE_CLASS,
@@ -291,6 +293,8 @@
   import { useMapLandmarks } from '@/features/maps/composables/useMapLandmarks';
   import { useRaidPositionMarker } from '@/features/maps/composables/useRaidPositionMarker';
   import { useTacticalMapLayers } from '@/features/maps/composables/useTacticalMapLayers';
+  import { useTeamPositionLabels } from '@/features/maps/composables/useTeamPositionLabels';
+  import { useTeamPositionMarkers } from '@/features/maps/composables/useTeamPositionMarkers';
   import LeafletObjectiveStack from '@/features/maps/LeafletObjectiveStack.vue';
   import LeafletObjectiveTooltip from '@/features/maps/LeafletObjectiveTooltip.vue';
   import MapBossSpawnDetails from '@/features/maps/MapBossSpawnDetails.vue';
@@ -299,6 +303,7 @@
   import MapFloorControl from '@/features/maps/MapFloorControl.vue';
   import MapHelpContent from '@/features/maps/MapHelpContent.vue';
   import MapRaidPositionControl from '@/features/maps/MapRaidPositionControl.vue';
+  import MapTeamPositionsControl from '@/features/maps/MapTeamPositionsControl.vue';
   import { storyGlyph, storySpawnAt } from '@/features/maps/storyLayer';
   import StoryMapPopup from '@/features/maps/StoryMapPopup.vue';
   import {
@@ -567,6 +572,8 @@
     const attribution = artworkAttribution.value;
     return attribution && isWebUrl(attribution.url) ? attribution : null;
   });
+  const elevationLabel = (delta: number) =>
+    t(delta > 0 ? 'maps.elevation.above' : 'maps.elevation.below', { count: Math.abs(delta) });
   useRaidPositionMarker({
     session: () => props.raidPosition,
     canCleanupScreenshots: () => props.canCleanupScreenshots,
@@ -578,8 +585,17 @@
     setFloor,
     positionLabel: () => t('maps.raid_position.marker'),
     playerLabel: () => t('maps.raid_position.you'),
-    elevationLabel: (delta) =>
-      t(delta > 0 ? 'maps.elevation.above' : 'maps.elevation.below', { count: Math.abs(delta) }),
+    elevationLabel,
+  });
+  const teamPositions = useOptionalAppTeamMapPositions();
+  useTeamPositionMarkers({
+    session: teamPositions,
+    map: () => props.map,
+    instance: mapInstance,
+    leaflet,
+    floor: selectedFloor,
+    elevationLabel,
+    ...useTeamPositionLabels(),
   });
   const floorGroups = computed(() => props.map.tile?.floorGroups);
   /** The floor named in copied coordinates, written as the floor panel shows it. */

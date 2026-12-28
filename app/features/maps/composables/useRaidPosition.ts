@@ -166,7 +166,7 @@ export function useRaidPosition() {
   let session: ScreenshotSession | null = null;
   let scanning: ScreenshotSession | null = null;
   let generation = 0;
-  let scopedMapId: string | null = null;
+  const scopedMapId = ref<string | null>(null);
   let lastMapTrigger: string | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   function clearTimer() {
@@ -190,8 +190,8 @@ export function useRaidPosition() {
     position.value = positionSince(position.value, startedAt);
   }
   function scopeToMap(mapId: string, keepCapture = false) {
-    if (scopedMapId === mapId) return;
-    scopedMapId = mapId;
+    if (scopedMapId.value === mapId) return;
+    scopedMapId.value = mapId;
     if (!keepCapture) resetPosition();
   }
   function consumeMapTrigger(trigger: string) {
@@ -436,6 +436,7 @@ export function useRaidPosition() {
     setScreenshotCleanupMapVisible: cleanup.setMapVisible,
     resetPosition,
     startRaidAt,
+    scopedMapId: readonly(scopedMapId),
     scopeToMap,
     consumeMapTrigger,
     start,
@@ -454,8 +455,10 @@ export function useRaidPosition() {
 }
 export type RaidPositionSession = Omit<
   ReturnType<typeof useRaidPosition>,
-  'restoreScreenshotAt' | 'captureScreenshotProof'
+  'restoreScreenshotAt' | 'captureScreenshotProof' | 'scopedMapId'
 > & {
+  /** Map the current capture belongs to when no raid map is confirmed. */
+  scopedMapId?: Readonly<Ref<string | null>>;
   confirmedMapId?: Ref<string | undefined>;
   confirmedMapName?: Ref<string | null>;
 };

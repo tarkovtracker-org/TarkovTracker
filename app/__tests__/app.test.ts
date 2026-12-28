@@ -10,6 +10,9 @@ vi.mock('@/composables/useRouteSeo', () => ({ useRouteSeo: () => undefined }));
 vi.mock('@/features/maps/composables/useAppRaidPosition', () => ({
   provideAppRaidPosition: () => undefined,
 }));
+vi.mock('@/features/maps/composables/useAppTeamMapPositions', () => ({
+  provideAppTeamMapPositions: () => undefined,
+}));
 vi.mock('@/components/AppInitialization.client.vue', () => ({
   default: { name: 'AppInitialization', render: () => null },
 }));

@@ -116,8 +116,8 @@ On desktop browsers with `showDirectoryPicker`, **Screenshot position** requests
 the player's Tarkov Screenshots folder. While the page is visible, the watcher waits 500 ms after
 each scan before checking again. It waits 1,500 ms when a scan finds 1,000 or more entries. It reads
 coordinates and heading from the filename and uses the file's modified time to order captures
-created since folder access was granted. Image contents, filenames, and position stay on the
-device. The Maps document runs without [session replay](../architecture.md#environment-variables).
+created since folder access was granted. Image contents and filenames stay on the device, and so
+does the position unless the player shares it through [team positions](#team-positions). The Maps document runs without [session replay](../architecture.md#environment-variables).
 The app shell keeps one watcher across tracker pages. **Center on new screenshots** is saved in this
 browser and survives reloads, pauses, and reconnects. It only pans to an active raid position and
 does not start the watcher. Switching game modes clears the marker
@@ -152,7 +152,8 @@ the same tab briefly keeps a one-time capture timestamp, a salted local file fin
 map/account/mode scope. Maps waits for a confirmed local account state, then re-reads that one
 capture only if the remembered folder is still authorized and the file fingerprint matches.
 The cursor expires after 30 seconds and contains no screenshot name or coordinates.
-No logs, images, or coordinates are uploaded for this feature.
+No logs, images, or coordinates are uploaded for this feature. Only
+[team positions](#team-positions) sends coordinates, and only while the player shares them.
 
 In Settings → Imports → Screenshot position, **Screenshot cleanup** is off by default. Leave it off
 to review screenshots in Explorer. You can explicitly allow permanent deletion for the current
@@ -173,6 +174,26 @@ and label without removing the floor indicator. Appearance is saved in this brow
 not change tracking, follow, or screenshot cleanup. Follow mode centers the map
 and switches floors when the position matches one selectable floor. Inline and fullscreen maps
 share the same session.
+
+### Team positions
+
+Teammates can see each other's last screenshot position on the map. Sharing is off by default and
+is turned on per account and team in this browser. While it is on, each new screenshot position sends
+the map ID, coordinates, heading and capture age to the team over a private Realtime topic. Nothing
+is stored: a teammate who opens a map later asks the sharers to send their position again. Access,
+supporter rules and the topic are owned by [teams](./teams.md).
+
+Each teammate gets their own ring color, arrow and name label. The color comes from the sorted team
+roster, so everyone sees the same player in the same color. A marker fades after 2 minutes and is
+removed after 10, when the player stops sharing, when their capture is cleared (map change, raid end,
+game-mode change or stopped watching) or when they leave the team. It shows only on the map the
+position belongs to and on that map's merged variants. Without a confirmed raid map, that is the map
+the sharer has open, so a sharer on the wrong map appears on the wrong map. Browsers without folder
+access can follow teammates but not share.
+
+Reading a new screenshot still needs a visible tab. A sharing tab that is covered by the game keeps its
+Realtime socket for up to 60 minutes instead of 60 seconds so that it can answer teammates, and
+Realtime heartbeats run in a Web Worker because browsers slow timers down in hidden tabs.
 
 ## Filters and page settings
 

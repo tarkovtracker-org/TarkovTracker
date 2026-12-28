@@ -415,6 +415,8 @@ export default defineNuxtPlugin({
             storage: fencedStorage.storage,
             storageKey: authStorageKey,
           },
+          // Browsers throttle timers in hidden tabs, which drops heartbeats and then the socket.
+          realtime: { worker: typeof Worker === 'function' },
         });
         authStorage = fencedStorage;
         if (client.realtime) {

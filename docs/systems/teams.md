@@ -33,6 +33,10 @@ path.
   must be 12–255 characters (the client generates 12-character alphanumeric codes)
 - `app/stores/useSystemStore.ts`, `app/stores/useTeamStore.ts` — mode-specific teams and teammate
   hydration
+- `supabase/migrations/20261228010000_team_map_positions.sql` — supporter-gated private topic for
+  screenshot positions on the maps
+- `app/features/maps/composables/useAppTeamMapPositions.ts`,
+  `app/features/maps/utils/teamMapChannel.ts` — sends, receives and expires teammates' positions
 - `app/features/team/TeamDangerZone.vue`, `app/features/team/useTeamInviteLink.ts` — resolved active
   team actions and mode-scoped invite links
 
@@ -95,11 +99,25 @@ path.
   trigger legacy progress reads. The team-members endpoint returns only derived display name, level,
   and completed-task count; progress blobs never reach the client in that payload.
 - The team channel is private. Realtime authorizes a private join from `realtime.messages` RLS, and a
-  read permission alone is enough to join, so the only policy is a read policy scoped to `team:<id>`
-  for members of that team. No client write policy exists: the channel carries authoritative Postgres
+  read permission alone is enough to join, so its only policy is a read policy scoped to `team:<id>`
+  for members of that team. No client write policy covers that topic: it carries authoritative Postgres
   Changes, so `authenticated` must not be able to publish payloads to other members. Full enforcement
   also requires 'Allow public access' to be disabled in the project's Realtime settings — a dashboard
   setting no migration can apply.
+- Screenshot positions use a separate private topic, `team-map:<team id>:<roster hash>`, which members
+  may both read and write. `get_team_map_topic` returns it only to a member of a team in which at
+  least one member has active support: a subscription including its grace period, an unexpired
+  one-time contribution or a season pass. The `realtime.messages` policies repeat that check, so a
+  client that skips the RPC is refused as well. One supporter unlocks it for the whole team, and the
+  RPC never says who that is. The migration's policies are the gate; the client only explains it.
+- Realtime caches a join until the token refreshes (about an hour). Any join, leave or kick changes the
+  roster hash, so the remaining members move to a new topic at once and a removed member cannot
+  follow. When the last supporter's access lapses without a roster change, members lose the topic on
+  their next join or token refresh.
+- Positions are client-authored and unverified. A receiver accepts one only when the sender ID is
+  a current teammate and every field is in range, so a modified client can at most impersonate a
+  teammate inside its own team. They are never written to a table, and names come from the team
+  roster and not from the message.
 - The team channel carries teammate mode-progress changes for all authorized rows; the client does
   not create one Postgres Changes channel per teammate.
 - The team channel records itself as bound only after `SUBSCRIBED`, so a silently failed join is never

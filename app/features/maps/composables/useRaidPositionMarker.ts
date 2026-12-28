@@ -8,9 +8,9 @@ import {
   getPositionFloor,
 } from '@/features/maps/utils/mapElevation';
 import { createMapIconSvg } from '@/features/maps/utils/mapIcons';
+import { markerHeading, NAVIGATION_ARROW_PATH } from '@/features/maps/utils/raidMarker';
 import { gameToLatLng } from '@/utils/mapCoordinates';
 import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
-import type { RaidScreenshotPosition } from '@/features/maps/utils/raidScreenshotPosition';
 import type { TarkovMap } from '@/types/tarkov';
 import type L from 'leaflet';
 interface RaidPositionMarkerOptions {
@@ -32,14 +32,6 @@ const MARKER_SIZE = 40;
 const CORE_CLASSES = 'grid size-full place-items-center';
 const RING_CLASSES =
   'from-info-800 ring-info-100 shadow-info-500/70 rounded-full bg-linear-to-b to-black shadow-lg ring-2 ring-offset-2 ring-offset-black';
-// mdi:navigation points up before applying the screen-space heading.
-const NAVIGATION_ARROW_PATH = 'M12 2L4.5 20.29l.71.71L12 18l6.79 3l.71-.71z';
-function markerHeading(instance: L.Map, position: RaidScreenshotPosition) {
-  const { x, z, heading } = position;
-  const origin = instance.project(gameToLatLng(x, z));
-  const ahead = instance.project(gameToLatLng(x + Math.sin(heading), z + Math.cos(heading)));
-  return Math.atan2(ahead.x - origin.x, origin.y - ahead.y);
-}
 function createMarkerElement(
   labels: { position: string; player: string; elevation: string },
   heading: number,

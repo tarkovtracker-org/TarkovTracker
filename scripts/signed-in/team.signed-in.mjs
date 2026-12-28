@@ -302,3 +302,85 @@ async function verifyFactory({ owner, member, admin }) {
     }
   }
 }
+// The browser's private file system hands out the same directory handle the folder picker would.
+async function fakeScreenshotsFolder(page) {
+  await page.addInitScript(() => {
+    window.showDirectoryPicker = () => navigator.storage.getDirectory();
+  });
+}
+const takeScreenshot = (page, name) =>
+  page.evaluate(async (fileName) => {
+    const folder = await navigator.storage.getDirectory();
+    const file = await folder.getFileHandle(fileName, { create: true });
+    const writable = await file.createWritable();
+    await writable.write('invented');
+    await writable.close();
+  }, name);
+async function openTeamPositions(page) {
+  await installFactoryCatalog(page);
+  await page.goto('/tasks/maps?map=55f2d3fd4bdc2d5f408b4567');
+  const toggle = page.getByTestId('map-team-positions-toggle');
+  await expect(toggle).toBeVisible({ timeout: 45_000 });
+  await toggle.click();
+}
+const locked = (page) => page.getByTestId('map-team-positions-locked');
+const teammateMarker = (page, id) =>
+  page.locator(`[data-testid="map-team-position-marker"][data-member-id="${id}"]`);
+async function shareScreenshots(page) {
+  await page.getByRole('switch', { name: 'Share my position with this team' }).click();
+  await expect(page.getByTestId('map-team-positions-own-color')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('map-raid-position-toggle').click();
+  await page.getByRole('button', { name: 'Choose screenshots folder' }).click();
+  await expect(page.getByTestId('map-raid-position-status')).toBeVisible();
+}
+async function setSupport(admin, userId, status) {
+  const { error } = await admin.from('supporters').upsert({
+    user_id: userId,
+    tier: 'scav',
+    type: 'subscription',
+    status,
+    has_ever_supported: true,
+    expires_at: new Date(Date.now() + (status === 'active' ? 1 : -1) * 86_400_000).toISOString(),
+  });
+  if (error) throw new Error(`Could not set disposable support: ${error.message}`);
+}
+testWithTeam(
+  'shows a screenshot position to a teammate once either of them is a supporter',
+  async ({ identities }) => {
+    test.slow();
+    const { owner, member, admin } = identities;
+    await joinTeam(identities);
+    await fakeScreenshotsFolder(owner.page);
+    for (const { page } of [owner, member]) {
+      await openTeamPositions(page);
+      await expect(locked(page)).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+    // The member pays, and the owner, who does not, is the one sharing.
+    await setSupport(admin, member.id, 'active');
+    for (const { page } of [owner, member]) {
+      await page.getByTestId('map-team-positions-toggle').click();
+      await expect(page.getByTestId('map-team-positions-list')).toBeVisible();
+      await expect(locked(page)).toHaveCount(0);
+    }
+    await shareScreenshots(owner.page);
+    await takeScreenshot(
+      owner.page,
+      '2026-01-02[03-04]_10.00, 1.00, 20.00_0.00000, 0.00000, 0.00000, 1.00000 (0).png'
+    );
+    await expect(teammateMarker(member.page, owner.id)).toHaveCount(1);
+    // A player never sees themselves as a teammate.
+    await expect(teammateMarker(owner.page, owner.id)).toHaveCount(0);
+    await member.page.reload();
+    await expect(teammateMarker(member.page, owner.id)).toHaveCount(1, { timeout: 45_000 });
+    await setSupport(admin, member.id, 'expired');
+    await member.page.reload();
+    await expect(member.page.getByTestId('map-team-positions-toggle')).toBeVisible({
+      timeout: 45_000,
+    });
+    await member.page.getByTestId('map-team-positions-toggle').click();
+    await expect(locked(member.page)).toBeVisible();
+    await expect(teammateMarker(member.page, owner.id)).toHaveCount(0);
+  }
+);

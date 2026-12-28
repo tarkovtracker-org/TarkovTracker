@@ -274,7 +274,9 @@ the project's Realtime settings in the Supabase dashboard. The `realtime.message
 `20260830120000_secure_team_realtime_channels.sql` authorize the private `team:<id>` join, but with
 public access still enabled a client can join a same-named public topic. Row data stays protected by
 table RLS either way; disable the setting to close topic-level access. The migration deliberately
-leaves no client INSERT policy on `realtime.messages`, so no team member can publish broadcasts.
+leaves no client INSERT policy for `team:<id>`, so no team member can publish broadcasts there. The
+only topic members can publish to is `team-map:<id>:<roster hash>`, added by
+`20261228010000_team_map_positions.sql` for [team positions](./systems/tasks.md#team-positions).
 
 The steps below are therefore mostly verification. The manual commands are a fallback for when an
 integration fails or is unavailable, not the normal path.
