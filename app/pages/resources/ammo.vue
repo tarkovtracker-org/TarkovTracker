@@ -12,27 +12,7 @@
     </div>
     <template v-else>
       <section class="border-line bg-surface-900/60 space-y-4 rounded-2xl border p-3 sm:p-5">
-        <UInput
-          v-model="filters.search"
-          type="text"
-          autocomplete="off"
-          icon="i-mdi-magnify"
-          class="w-full sm:w-72"
-          :placeholder="t('page.ammo.search')"
-          :aria-label="t('page.ammo.search')"
-          :ui="{ trailing: 'pe-1' }"
-        >
-          <template v-if="filters.search" #trailing>
-            <UButton
-              color="neutral"
-              variant="link"
-              size="sm"
-              icon="i-mdi-close-circle"
-              :aria-label="t('common.clear_search')"
-              @click="filters.search = ''"
-            />
-          </template>
-        </UInput>
+        <AmmoSearch v-model="filters.search" />
         <AmmoScatterPlot v-model="filters.caliber" :rows="filtered" :legend="legend" />
         <div class="border-line flex flex-wrap items-center gap-x-5 gap-y-3 border-t pt-4 text-sm">
           <label class="flex items-center gap-2">
@@ -97,6 +77,7 @@
   import AmmoOfferSummary from '@/features/resources/AmmoOfferSummary.vue';
   import { ammoLegend, damageMode } from '@/features/resources/ammoPlot';
   import AmmoScatterPlot from '@/features/resources/AmmoScatterPlot.vue';
+  import AmmoSearch from '@/features/resources/AmmoSearch.vue';
   import AmmoStatsTable from '@/features/resources/AmmoStatsTable.vue';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { useTarkovStore } from '@/stores/useTarkov';
