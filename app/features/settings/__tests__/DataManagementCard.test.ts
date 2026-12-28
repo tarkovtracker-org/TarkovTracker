@@ -276,6 +276,15 @@ vi.mock('@/features/settings/useTarkovDevImport', () => ({
             tarkovDevState.loggedIn
           )
       ),
+    seasonModifiers: {
+      outcome: ref(null),
+      importing: ref(false),
+      replacing: ref(false),
+      otherSeasonSource: ref(null),
+      importOtherSeason: vi.fn(),
+      replacePlannerBuild: vi.fn(),
+      fail: vi.fn(),
+    },
     reset: tarkovDevFns.reset,
   }),
 }));

@@ -33,6 +33,7 @@ function openPlanner(
             {
               read: read ?? (async (id) => cloud.get(id) ?? null),
               initialize: async () => null,
+              fillEmpty: async () => null,
               save: async (id, picks) => {
                 cloud.set(id, picks);
               },

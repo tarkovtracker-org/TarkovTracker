@@ -56,6 +56,21 @@ export function createAccountModifierPlan(
       current.loading = false;
     }
   }
+  function emptyPlanOwner() {
+    if (modifierIds.value.length || status.value !== 'ready') return null;
+    if (saving.value || scope?.pending) return null;
+    return scope;
+  }
+  async function fillEmpty(ids: string[]) {
+    const current = emptyPlanOwner();
+    const before = modifierIds.value;
+    if (!current) return null;
+    const stored = await repository.fillEmpty(current.owner, ids);
+    // A local edit or account switch while the request was pending wins over the readback.
+    if (before !== modifierIds.value) return null;
+    if (stored) modifierIds.value = stored;
+    return stored;
+  }
   async function write(current: AccountScope, ids: string[]) {
     try {
       await repository.save(current.owner, ids);
@@ -86,7 +101,7 @@ export function createAccountModifierPlan(
     scope.pending = ids;
     void retrySave();
   }
-  return { modifierIds, status, saving, saveFailed, load, save, retrySave };
+  return { modifierIds, status, saving, saveFailed, load, fillEmpty, save, retrySave };
 }
 export const useAccountModifierPlanStore = defineStore('accountModifierPlan', () => {
   const { $supabase } = useNuxtApp();

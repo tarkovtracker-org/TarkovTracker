@@ -1,23 +1,20 @@
 <template>
-  <div class="flex items-center gap-3 px-2.5 py-2">
+  <div class="flex items-center gap-2.5 py-2 pr-1.5 pl-2.5">
     <DrawerEmblem
       :src="badgeSrc"
       :loading="isLoading"
-      :size="40"
+      :size="32"
       fallback-icon="i-heroicons-photo"
     />
     <div class="min-w-0 flex-1">
-      <div
-        :id="labelId"
-        class="text-surface-400 text-[10px] leading-none font-semibold tracking-wider uppercase"
-      >
+      <div :id="labelId" class="text-dimmed text-xs leading-4">
         {{ t('common.level') }}
       </div>
-      <div class="mt-1 flex h-7 items-center">
+      <div class="flex h-6 items-center">
         <span
           v-if="!editing"
           ref="levelDisplay"
-          class="group/level text-surface-50 hover:text-primary-300 focus-visible:outline-primary inline-flex cursor-text items-center gap-1.5 rounded-sm text-2xl leading-none font-bold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+          class="group/level text-surface-50 hover:text-primary-300 focus-visible:outline-primary inline-flex cursor-text items-center gap-1.5 rounded-sm text-xl leading-none font-bold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           tabindex="0"
           role="button"
           :aria-label="
@@ -48,7 +45,7 @@
           :min="minLevel"
           :max="maxLevel"
           :aria-label="t('navigation_drawer.level_input', { min: minLevel, max: maxLevel })"
-          class="no-spinner focus-visible:outline-primary h-7 w-14 rounded-sm border bg-transparent px-1 text-2xl leading-none font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-1"
+          class="no-spinner focus-visible:outline-primary h-6 w-14 rounded-sm border bg-transparent px-1 text-xl leading-none font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-1"
           :class="
             errorMessage
               ? 'border-error-500/60 text-error-400'
@@ -61,7 +58,7 @@
         />
       </div>
     </div>
-    <div class="flex shrink-0 items-center gap-1" role="group" :aria-labelledby="labelId">
+    <div class="flex shrink-0 items-center" role="group" :aria-labelledby="labelId">
       <AppTooltip :text="t('navigation_drawer.decrement_level')">
         <button
           type="button"
@@ -102,7 +99,7 @@
   /** Level badge, click-to-edit level, and stepper for the expanded sidebar profile card. */
   const { t } = useI18n({ useScope: 'global' });
   const STEPPER_BUTTON_CLASS =
-    'flex size-7 items-center justify-center rounded-sm border border-line bg-surface-800 text-surface-300 transition-colors hover:bg-surface-700 hover:text-surface-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-800 disabled:hover:text-surface-300';
+    'flex size-10 items-center justify-center rounded-sm text-muted transition-colors enabled:hover:bg-surface-800 enabled:hover:text-highlighted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 md:size-8';
   const editing = ref<boolean>(false);
   // A mode switch or hydration while editing discards the draft instead of saving it elsewhere.
   const { applyDraft, draft, errorMessage, maxLevel, minLevel, resetDraft, savedLevel, stepLevel } =

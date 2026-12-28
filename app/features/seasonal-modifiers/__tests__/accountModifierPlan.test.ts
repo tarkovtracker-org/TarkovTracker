@@ -18,6 +18,7 @@ function openAccount(owner = ref<string | null>('owner')) {
     initialize: vi
       .fn<(id: string, ids: string[]) => Promise<string[] | null>>()
       .mockImplementation(async (_id, ids) => ids),
+    fillEmpty: vi.fn<(id: string, ids: string[]) => Promise<string[] | null>>(),
     save: vi.fn<(id: string, ids: string[]) => Promise<void>>().mockResolvedValue(undefined),
   };
   const plan = effects.run(() =>
@@ -49,6 +50,25 @@ describe('account modifier plans', () => {
     const { plan, repo } = openAccount();
     repo.initialize.mockResolvedValueOnce([drawback]);
     await plan.load();
+    expect(plan.modifierIds.value).toEqual([drawback]);
+  });
+  it('shows the competing plan returned by a conditional import', async () => {
+    const { plan, repo } = openAccount();
+    await plan.load();
+    repo.fillEmpty.mockResolvedValueOnce([drawback]);
+    expect(await plan.fillEmpty([perk])).toEqual([drawback]);
+    expect(plan.modifierIds.value).toEqual([drawback]);
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+  it('does not restore an imported plan over an edit made during its readback', async () => {
+    const { plan, repo } = openAccount();
+    await plan.load();
+    const result = Promise.withResolvers<string[]>();
+    repo.fillEmpty.mockReturnValueOnce(result.promise);
+    const filling = plan.fillEmpty([perk]);
+    plan.save([drawback]);
+    result.resolve([perk]);
+    expect(await filling).toBeNull();
     expect(plan.modifierIds.value).toEqual([drawback]);
   });
   it('prefers a legacy plan addressed to that owner, never a different owner’s plan', async () => {
@@ -135,6 +155,28 @@ describe('account modifier plans', () => {
     expect(plan.saveFailed.value).toBe(false);
     expect(plan.saving.value).toBe(false);
   });
+});
+it('protects both an absent row and an empty row against a competing account write', async () => {
+  const query = {
+    upsert: vi.fn(() => query),
+    update: vi.fn(() => query),
+    eq: vi.fn(() => query),
+    select: () => query,
+    abortSignal: () => query,
+    maybeSingle: vi
+      .fn()
+      .mockResolvedValueOnce({ data: { modifier_ids: [] } })
+      .mockResolvedValueOnce({ data: { modifier_ids: [drawback] } }),
+  };
+  const client = { from: () => query } as unknown as SupabaseClient;
+  const stored = await createModifierPlanRepository(() => client).fillEmpty('owner', [perk]);
+  expect(query.upsert).toHaveBeenCalledWith(
+    { user_id: 'owner', modifier_ids: [perk] },
+    { onConflict: 'user_id', ignoreDuplicates: true }
+  );
+  expect(query.update).toHaveBeenCalledWith({ modifier_ids: [perk] });
+  expect(query.eq).toHaveBeenCalledWith('modifier_ids', '{}');
+  expect(stored).toEqual([drawback]);
 });
 describe('plans saved with preview IDs', () => {
   const saved = ['preview:untar-control:prodigy', 'preview:untar-control:deadline'];

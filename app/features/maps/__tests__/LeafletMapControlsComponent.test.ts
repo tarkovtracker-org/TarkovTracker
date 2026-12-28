@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import L from 'leaflet';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextTick, shallowRef } from 'vue';
+import { nextTick, ref, shallowRef } from 'vue';
 import maps from '@/data/maps.json';
 import { resetExtractRuleData } from '@/features/maps/composables/useExtractRuleData';
 import { storyMarks } from '@/features/maps/storyLayer';
@@ -888,6 +888,7 @@ describe('LeafletMap controls', () => {
     mockMapInstance.size = { x: 220, y: 240 };
     const resize = mockMapInstance.on.mock.calls.filter(([event]) => event === 'resize').at(-1)![1];
     resize();
+    await nextTick();
     expect(popup.options).toMatchObject({ maxWidth: 160, minWidth: 160, maxHeight: 140 });
     expect(popup.update).toHaveBeenCalled();
     wrapper.unmount();
@@ -1116,6 +1117,8 @@ describe('LeafletMap controls', () => {
     const only = wrapper.get(
       '[data-testid="map-view-settings"] [data-testid="map-current-floor-only"]'
     );
+    const indicator = '[data-testid="map-floor-filter"]';
+    expect(wrapper.find(indicator).exists()).toBe(false);
     expect(only.text()).toBe('Hide off-floor pins and zones');
     expect(only.attributes('aria-checked')).toBe('false');
     await only.trigger('click');
@@ -1124,7 +1127,12 @@ describe('LeafletMap controls', () => {
     vm.setFloor('Garage');
     await nextTick();
     expect(pins()).toHaveLength(0);
-    await only.trigger('click');
+    expect(wrapper.find(indicator).exists()).toBe(true);
+    expect(wrapper.get(indicator).text()).toContain('This floor only');
+    await wrapper.get(indicator).trigger('click');
+    expect(wrapper.find(indicator).exists()).toBe(false);
+    expect(only.attributes('aria-checked')).toBe('false');
+    expect(localStorage.getItem('map_current_floor_only')).toBe('false');
     expect(pins()).toHaveLength(2);
     wrapper.unmount();
   });
@@ -1425,6 +1433,36 @@ describe('LeafletMap controls', () => {
     expect(mockMapInstance.setView).not.toHaveBeenCalled();
     expect(mockMapInstance.panTo).toHaveBeenCalledWith([3.5, 4.5], { animate: false });
     wrapper.unmount();
+  });
+  it('reports marker draws only once the map and its artwork are ready', async () => {
+    const isLoading = ref(true);
+    // The mocked composable wraps this in ref(), which returns the same ref.
+    mapState.isLoading = isLoading as unknown as boolean;
+    mapState.leaflet = L;
+    mapState.objectiveLayer = L.layerGroup();
+    mapState.extractLayer = L.layerGroup();
+    mapState.spawnLayer = L.layerGroup();
+    const map = { ...mapData, svg: maps.customs.svg as unknown as MapSvgConfig };
+    const wrapper = await mountMap({ map, marks: [] });
+    const draw = () => (wrapper.vm as unknown as { objectiveDraw: number }).objectiveDraw;
+    try {
+      expect(draw()).toBe(0);
+      isLoading.value = false;
+      await nextTick();
+      // The artwork has not arrived, so a redraw is still due and would close an open popup.
+      await wrapper.setProps({ marks: [] });
+      expect(draw()).toBe(0);
+      await vi.waitFor(() => expect(draw()).toBeGreaterThan(0), { timeout: 2000 });
+      const first = draw();
+      await wrapper.setProps({ marks: [] });
+      expect(draw()).toBeGreaterThan(first);
+      isLoading.value = true;
+      await wrapper.setProps({ marks: [] });
+      expect(draw()).toBe(0);
+    } finally {
+      mapState.isLoading = false;
+      wrapper.unmount();
+    }
   });
   it('keeps stacked hover popups stationary and pans and focuses when pinned', async () => {
     type FakeEvent = { containerPoint?: { x: number; y: number } };

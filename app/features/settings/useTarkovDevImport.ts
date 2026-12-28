@@ -4,6 +4,10 @@ import {
   type ProgressImportSurface,
 } from '@/composables/useProgressImportAnalytics';
 import { useSkillCalculation } from '@/composables/useSkillCalculation';
+import {
+  useTarkovDevSeasonModifiers,
+  type TarkovDevSeasonModifiers,
+} from '@/features/settings/useTarkovDevSeasonModifiers';
 import { clampPrestigeLevel } from '@/stores/tarkov/prestige';
 import { captureStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useMetadataStore } from '@/stores/useMetadata';
@@ -97,6 +101,7 @@ export interface UseTarkovDevImportReturn {
   ) => TarkovDevPrestigeMismatch | null;
   /** True while a mode in `entries` has a higher in-game prestige the user has not answered. */
   hasUnresolvedPrestige: (entries: { mode: GameMode; data: TarkovDevImportResult }[]) => boolean;
+  seasonModifiers: TarkovDevSeasonModifiers;
   reset: () => void;
 }
 export type TarkovDevProfileFetchOptions = {
@@ -197,6 +202,22 @@ export function useTarkovDevImport(
   const importErrorCode = ref<ImportErrorCode | null>(null);
   const importErrorMeta = ref<Record<string, number> | null>(null);
   const prestigeChoices = ref<Partial<Record<GameMode, TarkovDevPrestigeChoice>>>({});
+  /** Set beside a `profile_other_season` error, so its modifiers can still be imported. */
+  const rejectedSeasonalSource = shallowRef<TarkovDevProfileSource | null>(null);
+  const otherSeasonSource = computed(() => {
+    const entry = multiPreview.value?.modes.seasonal;
+    if (entry?.status === 'other_season') return entry.source;
+    return importErrorCode.value === 'profile_other_season' ? rejectedSeasonalSource.value : null;
+  });
+  const seasonModifiers = useTarkovDevSeasonModifiers({
+    otherSeasonSource,
+    trackRequest() {
+      const requestId = profileUrlRequestId;
+      return () => isCurrentRequest(requestId);
+    },
+    fetchStaleProfile: (source, turnstileToken) =>
+      fetchProfileJson(source, { allowStale: true, turnstileToken }),
+  });
   let profileUrlRequestId = 0;
   let ownsPreview = () => false;
   let lastFetchedSource: TarkovDevProfileSource | null = null;
@@ -221,6 +242,8 @@ export function useTarkovDevImport(
     importErrorMeta.value = null;
     lastFetchedSource = null;
     staleRetryJsonUrl = null;
+    rejectedSeasonalSource.value = null;
+    seasonModifiers.reset();
     prestigeChoices.value = {};
   }
   function setPrestigeChoice(mode: GameMode, choice: TarkovDevPrestigeChoice | null): void {
@@ -404,7 +427,9 @@ export function useTarkovDevImport(
     });
   }
   function rememberFreshRetry(source: TarkovDevProfileSource): void {
-    if (FRESH_RETRY_CODES.has(importErrorCode.value)) staleRetryJsonUrl = source.profileJsonUrl;
+    if (!FRESH_RETRY_CODES.has(importErrorCode.value)) return;
+    staleRetryJsonUrl = source.profileJsonUrl;
+    rejectedSeasonalSource.value = source;
   }
   function acceptProfileJson(
     requestId: number,
@@ -518,7 +543,10 @@ export function useTarkovDevImport(
       return false;
     applyImportData(data, editionOverride);
     tarkovStore.mergeImportedAchievements(mode, data.achievementIds ?? []);
-    return saveAppliedImport(mode, data.tarkovUid, isCurrent);
+    const saved = await saveAppliedImport(mode, data.tarkovUid, isCurrent);
+    // Not awaited: modifiers are a separate save, so they cannot delay or fail this import.
+    if (saved) void seasonModifiers.importWithProgress(mode, data);
+    return saved;
   }
   async function runImport(
     data: TarkovDevImportResult,
@@ -726,7 +754,10 @@ export function useTarkovDevImport(
       importErrorMeta.value = null;
       return preview;
     }
-    if (refreshable) staleRetryJsonUrl = refreshable.source.profileJsonUrl;
+    if (refreshable) {
+      staleRetryJsonUrl = refreshable.source.profileJsonUrl;
+      rejectedSeasonalSource.value = refreshable.source;
+    }
     if (refreshable?.status === 'stale') {
       setCodedError(GENERIC_FETCH_ERROR, 'profile_stale', { days: refreshable.ageDays });
       return null;
@@ -979,6 +1010,7 @@ export function useTarkovDevImport(
     setPrestigeChoice,
     prestigeMismatchFor,
     hasUnresolvedPrestige,
+    seasonModifiers,
     reset,
   };
 }

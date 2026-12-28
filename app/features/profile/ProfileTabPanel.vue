@@ -6,6 +6,8 @@
     :earned-achievements-count="earnedAchievementsCount"
     :total-achievements-count="totalAchievementsCount"
     :trader-standings="traderStandings"
+    :season-picks="seasonPicks"
+    :can-import-picks="canImportPicks"
     :heatmap="heatmap"
     :days="days"
     :hidden-modules="hiddenModules"
@@ -84,6 +86,7 @@
   import type { TaskObjectiveProgress, UserProgressData } from '@/types/progress';
   import type { HideoutStation, StoryChapter, Task } from '@/types/tarkov';
   import type { GameMode } from '@/utils/constants';
+  import type { PicksBySeason } from '@/utils/seasonPicks';
   defineProps<{
     visibleTab: ProfileTab | null;
     progressTiles: readonly ProgressStripTile[];
@@ -91,6 +94,8 @@
     earnedAchievementsCount: number;
     totalAchievementsCount: number;
     traderStandings: readonly TraderStanding[];
+    seasonPicks: PicksBySeason;
+    canImportPicks: boolean;
     heatmap: readonly (readonly HeatmapCell[])[];
     days: ReturnType<typeof dailyActivity>;
     hiddenModules: readonly ProfileModuleKey[];

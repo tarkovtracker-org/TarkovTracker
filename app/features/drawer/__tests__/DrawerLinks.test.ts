@@ -119,11 +119,11 @@ describe('DrawerLinks Resources navigation', () => {
     expect(resourcesLink.attributes('aria-current')).toBe('page');
     routeState.path = '/resources/seasonal-modifiers';
     await nextTick();
-    expect(resourcesLink.classes()).toContain('border-primary-500');
+    expect(resourcesLink.classes()).toContain('bg-surface-800');
     expect(resourcesLink.attributes('aria-current')).toBeUndefined();
     routeState.path = '/tasks';
     await nextTick();
-    expect(resourcesLink.classes()).not.toContain('border-primary-500');
+    expect(resourcesLink.classes()).not.toContain('bg-surface-800');
     expect(resourcesLink.attributes('aria-current')).toBeUndefined();
   });
   it('renders a direct /resources link and collapsed sub-pages toggle when expanded on another route', () => {
@@ -132,7 +132,7 @@ describe('DrawerLinks Resources navigation', () => {
     expect(resourcesLink.text()).toBe('navigation_drawer.resources');
     expect(resourcesLink.attributes('aria-current')).toBeUndefined();
     const row = resourcesLink.element.parentElement;
-    expect(row?.classList.contains('border-primary-500')).toBe(false);
+    expect(row?.classList.contains('bg-surface-800')).toBe(false);
     const toggle = wrapper.get('button[aria-label="navigation_drawer.resources_toggle"]');
     expect(toggle.attributes('aria-expanded')).toBe('false');
     const subList = wrapper.get('#drawer-resources-sublinks');
@@ -165,9 +165,7 @@ describe('DrawerLinks Resources navigation', () => {
     const wrapper = mountDrawerLinks(false);
     const resourcesLink = wrapper.get('a[href="/resources"]');
     expect(resourcesLink.attributes('aria-current')).toBe('page');
-    expect(resourcesLink.element.parentElement?.classList.contains('border-primary-500')).toBe(
-      true
-    );
+    expect(resourcesLink.element.parentElement?.classList.contains('bg-surface-800')).toBe(true);
     expect(wrapper.get('#drawer-resources-sublinks').isVisible()).toBe(false);
   });
   it('auto-expands and marks Seasonal Modifiers active when on /resources/seasonal-modifiers', () => {
@@ -175,16 +173,14 @@ describe('DrawerLinks Resources navigation', () => {
     const wrapper = mountDrawerLinks(false);
     const resourcesLink = wrapper.get('a[href="/resources"]');
     expect(resourcesLink.attributes('aria-current')).toBeUndefined();
-    expect(resourcesLink.element.parentElement?.classList.contains('border-primary-500')).toBe(
-      true
-    );
+    expect(resourcesLink.element.parentElement?.classList.contains('bg-surface-800')).toBe(true);
     const toggle = wrapper.get('button[aria-label="navigation_drawer.resources_toggle"]');
     expect(toggle.attributes('aria-expanded')).toBe('true');
     const modifierLink = wrapper.get(
       '#drawer-resources-sublinks a[href="/resources/seasonal-modifiers"]'
     );
     expect(modifierLink.attributes('aria-current')).toBe('page');
-    expect(modifierLink.classes()).toContain('bg-surface-800/60');
+    expect(modifierLink.classes()).toContain('bg-surface-800');
   });
   it('auto-expands the sub-list when navigating to /resources/seasonal-modifiers after mount', async () => {
     const wrapper = mountDrawerLinks(false);
@@ -197,7 +193,7 @@ describe('DrawerLinks Resources navigation', () => {
       '#drawer-resources-sublinks a[href="/resources/seasonal-modifiers"]'
     );
     expect(modifierLink.attributes('aria-current')).toBe('page');
-    expect(modifierLink.classes()).toContain('bg-surface-800/60');
+    expect(modifierLink.classes()).toContain('bg-surface-800');
     routeState.path = '/resources';
     await nextTick();
     expect(wrapper.get('a[href="/resources"]').attributes('aria-current')).toBe('page');

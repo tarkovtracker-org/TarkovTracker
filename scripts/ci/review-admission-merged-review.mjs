@@ -7,7 +7,7 @@ export function unlinkedReview(run) {
     run.pull_requests?.length === 0,
   ].every(Boolean);
 }
-function repositoryIdentity(repository) {
+export function repositoryIdentity(repository) {
   if (!repository) return false;
   return [
     Number.isSafeInteger(repository.id),
@@ -16,7 +16,7 @@ function repositoryIdentity(repository) {
     repository.url === `https://api.github.com/repos/${repository.full_name}`,
   ].every(Boolean);
 }
-function sameRepository(actual, expected) {
+export function sameRepository(actual, expected) {
   return [
     repositoryIdentity(actual),
     actual?.id === expected.id,
@@ -24,7 +24,7 @@ function sameRepository(actual, expected) {
     actual?.url === expected.url,
   ].every(Boolean);
 }
-function requireRecoverySource(context, run) {
+export function requireRecoverySource(context, run) {
   const repository = context.payload.repository;
   requireEvidence(repositoryIdentity(repository), 'Missing review signal repository identity.');
   requireEvidence(

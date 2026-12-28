@@ -27,6 +27,7 @@
       >
         <MapFloorControl
           v-if="hasMultipleFloors"
+          v-model:current-floor-only="currentFloorOnly"
           :floors="floors"
           :groups="floorGroups"
           :selected-floor="selectedFloor"
@@ -339,6 +340,8 @@
     createMapPinElement,
     dimOffFloorPin,
     getExtractGlyphKind,
+    extractLabelSize,
+    spaceExtractPin,
     MAP_MARKER_GLYPH_COLOR_KEYS,
     MAP_PIN_ICON_CLASS,
     type MapMarkerGlyphKind,
@@ -857,9 +860,10 @@
   const updateCurrentMapZoom = () => {
     currentMapZoom.value = mapInstance.value?.getZoom() ?? 0;
     fitZoom.value = getFitZoom();
-    refitLocationPopups(extractLayer.value);
     // Resize can refit the whole map after the Leaflet resize event and override popup auto-pan.
     void nextTick(() => {
+      // Objective stacks recalculate extract popup anchors later in the zoomend event.
+      refitLocationPopups(extractLayer.value);
       refitLocationPopups(bossLayer.value);
       refitLocationPopups(tacticalLayer.value);
     });
@@ -878,7 +882,11 @@
   const pinScaleStyle = computed(() => {
     const delta = currentMapZoom.value - (fitZoom.value ?? currentMapZoom.value);
     const growth = Math.min(2, Math.max(0, delta)) * 7.5;
-    return { '--map-pin-scale': (80 + growth) / 100, '--map-lock-scale': (65 + growth) / 100 };
+    return {
+      '--map-extract-scale': (68 + growth) / 100,
+      '--map-pin-scale': (80 + growth) / 100,
+      '--map-lock-scale': (65 + growth) / 100,
+    };
   });
   const alwaysShowNames = useStorage<boolean>('map_always_show_names', false);
   const showAllNames = computed(
@@ -1109,16 +1117,31 @@
       (!!svgElement.getAttribute('width') && !!svgElement.getAttribute('height'))
     );
   };
+  /** Counts marker draws on the finished map; 0 while it loads, when a redraw is still due. */
+  const objectiveDraw = ref(0);
+  let objectiveDrawCount = 0;
+  let isArtworkSettled = false;
+  const resetObjectiveDraw = () => {
+    isArtworkSettled = false;
+    objectiveDraw.value = 0;
+  };
+  /** A map switch first draws on the outgoing layers; only the finished map's draw counts. */
+  const reportObjectiveDraw = () => {
+    if (!isArtworkSettled || isLoading.value || !objectiveLayer.value) return;
+    objectiveDrawCount += 1;
+    objectiveDraw.value = objectiveDrawCount;
+  };
   const waitForSvgAndUpdateMarkers = (instance: L.Map) => {
     teardownSvgReadyWatcher();
-    if (!isValidMapSvgConfig(props.map.svg)) {
-      updateMarkers();
-      return;
-    }
     const finalizeUpdate = () => {
       teardownSvgReadyWatcher();
+      isArtworkSettled = true;
       updateMarkers();
     };
+    if (!isValidMapSvgConfig(props.map.svg)) {
+      finalizeUpdate();
+      return;
+    }
     const ensureSvgLoadListener = (svgElement: SVGElement | null) => {
       if (!svgElement || svgReadyElement === svgElement) return;
       if (svgReadyElement && svgReadyListener) {
@@ -1275,6 +1298,10 @@
       showObjectiveOccurrence(entry, true);
       return { point: map.latLngToContainerPoint(objectiveCenter(entry).getLatLng()), entry };
     });
+    positionExtractPins(
+      map,
+      candidates.map(({ point }) => point)
+    );
     groupObjectiveChips(candidates, OBJECTIVE_CHIP_SPACING).forEach((group) => {
       if (!showJumpedObjective(group)) addObjectiveStack(group, layer);
     });
@@ -1887,11 +1914,25 @@
       button.classList.toggle('opacity-30', active && !highlighted);
     });
   }
+  const extractPins: Array<{
+    pin: HTMLElement;
+    latLng: L.LatLngLiteral;
+    popupAnchor: L.PointTuple;
+  }> = [];
+  function positionExtractPins(map: L.Map, objectives: L.Point[]): void {
+    // Read all label dimensions before changing any styles.
+    const sizes = extractPins.map(({ pin }) => extractLabelSize(pin));
+    for (const [index, { pin, latLng, popupAnchor }] of extractPins.entries()) {
+      const tip = map.latLngToContainerPoint(latLng);
+      popupAnchor[1] = -spaceExtractPin(pin, tip, objectives, sizes[index]);
+    }
+  }
   function createExtractMarkers(): void {
     if (!leaflet.value || !extractLayer.value || !props.map) return;
     const L = leaflet.value;
     if (!isValidMapSvgConfig(props.map.svg) && !isValidMapTileConfig(props.map.tile)) return;
     extractLayer.value.clearLayers();
+    extractPins.length = 0;
     mapExtracts.value.forEach((extract) => {
       if (!extract.position || !floorFilter.value(extract)) return;
       const kind = getExtractGlyphKind(extract, currentGameMode.value);
@@ -1920,6 +1961,15 @@
         )
       );
     });
+    const map = mapInstance.value;
+    if (map && extractPins.length) {
+      positionExtractPins(
+        map,
+        objectiveHitSources.map((source) =>
+          map.latLngToContainerPoint(objectiveCenter(source).getLatLng())
+        )
+      );
+    }
   }
   function elevationIndicator(elevation: MapElevation, onPin = true): HTMLElement | null {
     const delta = getMapFloorDelta(props.map, selectedFloor.value, elevation);
@@ -2052,8 +2102,10 @@
     const color = mapColors.value[MAP_MARKER_GLYPH_COLOR_KEYS[kind]];
     const pin = createMapPinElement(kind, color, label);
     const offFloor = appendElevation(pin, elevation);
+    const popupAnchor: L.PointTuple = [0, 0];
     const icon = leafletApi.divIcon({
       className: `${className} ${MAP_PIN_ICON_CLASS}`,
+      popupAnchor,
       html: pin,
       iconAnchor: [0, 0],
       iconSize: undefined,
@@ -2067,6 +2119,7 @@
       keyboard: Boolean(requirements) || kind === 'boss',
       zIndexOffset: 1000,
     });
+    if (requirements) extractPins.push({ pin, latLng, popupAnchor });
     attachExtractDetails(marker, pin, kind, label, requirements);
     if (offFloor) dimOffFloorPin(pin);
     if (kind !== 'boss') marker.on('click', () => togglePinName(pin));
@@ -2162,6 +2215,7 @@
       createExtractMarkers();
       createTransitMarkers();
       createPmcSpawnMarkers();
+      reportObjectiveDraw();
     } catch (error) {
       logger.error('Error updating map markers:', error);
     }
@@ -2290,6 +2344,7 @@
         oldInstance.off('resize', updateCurrentMapZoom);
         oldInstance.off('click', closeOpenPin);
       }
+      resetObjectiveDraw();
       if (
         loading ||
         !instance ||
@@ -2452,6 +2507,7 @@
   const getFloor = (): string => selectedFloor.value;
   defineExpose({
     activateObjectivePopup,
+    objectiveDraw,
     closeActivePopup,
     refreshView,
     getViewState,
