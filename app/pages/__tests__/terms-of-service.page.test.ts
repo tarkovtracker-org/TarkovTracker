@@ -21,9 +21,11 @@ describe('terms of service page', () => {
         global: {
           stubs: {
             AccountRetentionPolicy: true,
-            NuxtLink: true,
+            ClientOnly: true,
             PageHeader: true,
+            UButton: true,
             UCard: { template: '<div><slot /></div>' },
+            UPopover: true,
           },
         },
       });
