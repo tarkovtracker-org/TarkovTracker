@@ -130,9 +130,7 @@ for (const viewport of [
       await page.goto(`${origin}/settings#preferences`);
       await expect(page.locator('#preferences')).toBeVisible();
       await page.getByRole('button', { name: 'Toggle Menu Drawer', exact: true }).press('Enter');
-      const profileMenu = page.getByRole('button', { name: /Change game mode or faction$/ });
       const modes = page.getByRole('group', { name: 'Select game mode' });
-      await profileMenu.click();
       await expect(modes.getByRole('button', { name: 'PvP', exact: true })).toBeVisible();
       await expect(modes.getByRole('button', { name: 'PvE', exact: true })).toBeVisible();
       // Loading disables every mode, so wait for PvP before reading whether Seasonal is available.
@@ -141,10 +139,8 @@ for (const viewport of [
       const seasonalOffered = await modes
         .getByRole('button', { name: 'Seasonal', exact: true, disabled: false })
         .isVisible();
-      await profileMenu.press('Escape');
-      await expect(modes).toBeHidden();
       await page.getByRole('button', { name: 'Close menu', exact: true }).press('Escape');
-      await expect(page.getByRole('button', { name: 'Close menu', exact: true })).toBeHidden();
+      await expect(modes).toBeHidden();
       await page.evaluate(() => {
         document
           .querySelector('#__nuxt')
