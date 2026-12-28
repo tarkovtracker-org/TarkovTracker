@@ -33,7 +33,7 @@
     <TaskMapResizeHandle v-if="view.map" :resize="resize" class="mt-1" />
     <MapRequiredItemsSummary
       v-if="view.map"
-      v-show="expanded || !view.map"
+      v-show="expanded"
       :map-id="view.map.id"
       :objective-visibility="objectiveVisibility"
       :tasks="summaryTasks"
