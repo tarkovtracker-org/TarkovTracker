@@ -1,6 +1,8 @@
-import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { testOverlayEditions } from '@/server/utils/__tests__/overlayFixtures';
+import {
+  signedNeutralOverlay,
+  testOverlayEditions,
+} from '@/server/utils/__tests__/overlayFixtures';
 const tasks = [{ id: 'task', objectives: [{ id: 'objective', count: 7 }], failConditions: [] }];
 let importTasks = tasks;
 vi.mock('@/server/utils/tarkov-json', async (importOriginal) => ({
@@ -16,20 +18,8 @@ const sourceOverlay = (sections: Record<string, unknown>) => ({
   ...sections,
 });
 const neutralOverlay = async (sections: Record<string, unknown>) => {
-  const source = sourceOverlay(sections);
-  const unsigned = {
-    ...source,
-    schemaVersion: 1,
-    $strings: { en: {} },
-    $localeTargets: {},
-    $source: source.$meta,
-    $meta: { version: '1', generated: '2026-11-06' },
-  };
-  const sha256 = createHash('sha256')
-    .update(JSON.stringify(unsigned, null, 2))
-    .digest('hex');
   const { parseNeutralOverlay } = await import('@/server/utils/neutralOverlay');
-  return parseNeutralOverlay({ ...unsigned, $meta: { ...unsigned.$meta, sha256 } });
+  return parseNeutralOverlay(signedNeutralOverlay(sections));
 };
 const stubOverlay = (sections: Record<string, unknown>) => {
   const fetch = vi.fn(async () => Response.json(sourceOverlay(sections)));
