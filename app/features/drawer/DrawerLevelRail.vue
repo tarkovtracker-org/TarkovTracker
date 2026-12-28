@@ -1,7 +1,7 @@
 <template>
   <UTooltip :text="summary" :content="{ side: 'right' }">
     <div
-      class="focus-visible:outline-primary mx-auto my-1 flex w-10 flex-col items-center gap-1 rounded-sm py-1 focus-visible:outline-2 focus-visible:outline-offset-2"
+      class="focus-visible:outline-primary mx-auto mb-1 flex w-10 flex-col items-center gap-1 rounded-sm py-1 focus-visible:outline-2 focus-visible:outline-offset-2"
       role="group"
       tabindex="0"
       :aria-label="summary"

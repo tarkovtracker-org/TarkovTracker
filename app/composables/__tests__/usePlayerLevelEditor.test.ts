@@ -3,7 +3,7 @@ import { defineStore } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { parsePlayerLevel } from '@/composables/usePlayerLevelEditor';
-import DrawerLevel from '@/features/drawer/DrawerLevel.vue';
+import DrawerLevelEditor from '@/features/drawer/DrawerLevelEditor.vue';
 import PlayerLevelField from '@/features/settings/PlayerLevelField.vue';
 import { actions, defaultState, getters, type UserState } from '@/stores/progressState';
 const { metadata, toastAdd } = vi.hoisted(() => ({
@@ -34,8 +34,7 @@ vi.mock('@/stores/useMetadata', () => ({ useMetadataStore: () => metadata }));
 mockNuxtImport('useToast', () => () => ({ add: toastAdd }));
 // Both mounts share one Nuxt app, so they must also share stubs for re-renders to match.
 const STUBS = { AppTooltip: { template: '<span><slot /></span>' }, UIcon: true };
-const mountDrawer = () =>
-  mountSuspended(DrawerLevel, { props: { isCollapsed: false }, global: { stubs: STUBS } });
+const mountDrawer = () => mountSuspended(DrawerLevelEditor, { global: { stubs: STUBS } });
 const mountCard = () => mountSuspended(PlayerLevelField, { global: { stubs: STUBS } });
 type Wrapper = Awaited<ReturnType<typeof mountCard>>;
 const cardInput = (wrapper: Wrapper) => wrapper.get<HTMLInputElement>('input[name="player-level"]');

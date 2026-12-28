@@ -2,7 +2,7 @@
   <NuxtLink
     to="/prestige"
     prefetch-on="interaction"
-    class="border-line text-surface-300 hover:bg-surface-800/60 hover:text-surface-50 focus-visible:outline-primary group/prestige flex items-center gap-2 border-t px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
+    class="text-muted hover:bg-surface-800 hover:text-highlighted focus-visible:outline-primary group/prestige flex min-h-10 items-center gap-2 rounded-sm px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 md:min-h-8"
     :aria-label="
       t(
         'navigation_drawer.prestige_link',

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <ul class="flex flex-col gap-0.5 px-1">
+    <ul class="flex flex-col gap-0.5 px-3">
       <DrawerItem
         v-for="item in primaryLinks"
         :key="item.to"
@@ -11,8 +11,8 @@
         :is-collapsed="props.isCollapsed"
       />
     </ul>
-    <div class="mx-3 my-2 h-px bg-(--border-default)" aria-hidden="true"></div>
-    <ul class="flex flex-col gap-0.5 px-1 pb-2">
+    <div class="mx-5 my-2.5 h-px bg-(--border-default)" aria-hidden="true"></div>
+    <ul class="flex flex-col gap-0.5 px-3 pb-2">
       <DrawerItem
         v-if="props.isCollapsed"
         icon="i-mdi-compass"
@@ -22,24 +22,24 @@
       />
       <li v-else>
         <div
-          class="group flex items-center rounded-sm border-l-2 transition-colors duration-150"
+          class="group flex items-center rounded-md transition-colors duration-150"
           :class="resourcesRowClass"
         >
           <NuxtLink
             to="/resources"
             :aria-label="t('navigation_drawer.resources')"
             :aria-current="resourcesAriaCurrent"
-            class="flex min-h-10 min-w-0 flex-1 items-center py-2 pr-1 pl-3 text-sm font-medium"
+            class="focus-visible:outline-primary flex min-h-11 min-w-0 flex-1 items-center rounded-md pr-1 pl-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 md:min-h-9"
           >
             <DrawerItemIcon icon="i-mdi-compass" :color-class="resourceIconClass" has-margin />
-            <span class="truncate leading-none">{{ t('navigation_drawer.resources') }}</span>
+            <span class="truncate">{{ t('navigation_drawer.resources') }}</span>
           </NuxtLink>
           <button
             type="button"
             :aria-expanded="isResourcesOpen"
             aria-controls="drawer-resources-sublinks"
             :aria-label="t('navigation_drawer.resources_toggle')"
-            class="text-surface-400 light:hover:text-surface-50 flex min-h-10 w-9 shrink-0 items-center justify-center rounded-r-sm transition-colors hover:text-white"
+            class="text-dimmed hover:text-highlighted focus-visible:outline-primary flex min-h-11 w-10 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 md:min-h-9"
             @click="toggleResourcesMenu"
           >
             <UIcon
@@ -53,16 +53,16 @@
         <ul
           v-show="isResourcesOpen"
           id="drawer-resources-sublinks"
-          class="border-surface-700/60 mt-0.5 ml-6 flex flex-col gap-0.5 border-l pl-2"
+          class="mt-0.5 flex flex-col gap-0.5 pl-8"
         >
           <li v-for="item in resourceSubLinks" :key="item.to">
             <NuxtLink
               :to="item.to"
               :aria-current="getSubLinkAriaCurrent(item.to)"
-              class="flex min-h-8 items-center rounded-sm px-2.5 py-1.5 text-xs font-medium transition-colors duration-150"
-              :class="getSubLinkClass(item.to)"
+              class="focus-visible:outline-primary flex min-h-10 items-center rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 md:min-h-8"
+              :class="getDrawerRowClass(isSubLinkActive(item.to))"
             >
-              <span class="truncate leading-none">{{ item.label }}</span>
+              <span class="truncate">{{ item.label }}</span>
             </NuxtLink>
           </li>
         </ul>
@@ -86,7 +86,11 @@
 <script setup lang="ts">
   import DrawerItem from '@/features/drawer/DrawerItem.vue';
   import DrawerItemIcon from '@/features/drawer/DrawerItemIcon.vue';
-  import { getDrawerIconClass, isNavigationRouteActive } from '@/features/drawer/navigation';
+  import {
+    getDrawerIconClass,
+    getDrawerRowClass,
+    isNavigationRouteActive,
+  } from '@/features/drawer/navigation';
   import { useSystemStore, useSystemStoreWithSupabase } from '@/stores/useSystemStore';
   import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
   const props = defineProps({
@@ -146,16 +150,8 @@
     () => hasActiveResourceSubLink.value || isNavigationRouteActive('/resources', route.path)
   );
   const resourceIconClass = computed(() => getDrawerIconClass(isResourcesActive.value));
-  const resourcesRowClass = computed(() =>
-    isResourcesActive.value
-      ? 'border-primary-500 bg-surface-800/50 light:text-surface-50 text-white'
-      : 'text-surface-300 hover:bg-surface-800/30 light:hover:text-surface-50 border-transparent hover:text-white'
-  );
+  const resourcesRowClass = computed(() => getDrawerRowClass(isResourcesActive.value));
   const resourcesAriaCurrent = computed(() => (route.path === '/resources' ? 'page' : undefined));
   const chevronIconClass = computed(() => (isResourcesOpen.value ? 'rotate-180' : ''));
   const getSubLinkAriaCurrent = (path: string) => (isSubLinkActive(path) ? 'page' : undefined);
-  const getSubLinkClass = (path: string) =>
-    isSubLinkActive(path)
-      ? 'bg-surface-800/60 light:text-surface-50 text-white'
-      : 'text-surface-300 hover:bg-surface-800/30 light:hover:text-surface-50 hover:text-white';
 </script>
