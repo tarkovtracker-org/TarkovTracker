@@ -46,8 +46,11 @@ icon expands the search field. Account, Preferences, and Supporter popovers use 
 The main navigation drawer shows **Admin** after it confirms admin access for the signed-in
 account. This links to `/admin`, where route middleware independently checks access.
 
-The expanded drawer shows how long is left in the active season in every game mode, and hides the
-countdown while `ACTIVE_SEASON.endsAt` is null.
+The profile card at the top of the drawer shows the active game mode, faction and level. Its first
+row opens a menu that changes the mode or faction, and stays available in the collapsed drawer. The
+expanded card also shows how long is left in the active season in every game mode, and hides the
+countdown while `ACTIVE_SEASON.endsAt` is null. Navigation rows share `getDrawerRowClass`: a fill
+marks the current page and only keyboard focus draws an outline.
 
 ## Language selection
 
@@ -410,7 +413,7 @@ is device-local: a dedicated `tt_theme` localStorage key (not the user-scoped pr
 so the pre-paint boot script and the in-app `useTheme` composable read the same source.
 
 Winter decorations are enabled by default, independently of the color scheme. The snowflake
-switch in the navigation drawer and Settings > Preferences both update `useAppStore.winterEnabled`.
+row at the bottom of the navigation drawer and Settings > Preferences both update `useAppStore.winterEnabled`.
 The device remembers the choice in `tt_winter` across reloads and sign-ins. Reduced motion keeps
 the static lights and logo artwork while hiding the snowfall. The task map view does the same,
 because snow repaints the viewport every frame. Flakes fade out inside the `winter-snow` keyframes;

@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
-import DrawerLevel from '@/features/drawer/DrawerLevel.vue';
+import DrawerProfile from '@/features/drawer/DrawerProfile.vue';
 // Reactive so the editor's computed level follows setLevel like the real store; the mock factory
 // reads it only when a component calls useTarkovStore.
 const progress = reactive({ level: 37, mode: 'pvp', prestigeLevel: 0 });
@@ -30,6 +30,7 @@ vi.mock('@/stores/useMetadata', () => ({
   }),
 }));
 const stubs = {
+  DrawerProfileSwitcher: true,
   AppTooltip: { template: '<span><slot /></span>' },
   NuxtImg: { props: ['src'], template: '<img :src="src" />' },
   NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
@@ -37,7 +38,7 @@ const stubs = {
   UTooltip: { props: ['text'], template: '<div :data-tooltip="text"><slot /></div>' },
 };
 const mountLevel = (isCollapsed = false) =>
-  mountSuspended(DrawerLevel, {
+  mountSuspended(DrawerProfile, {
     attachTo: document.body,
     props: { isCollapsed },
     global: { stubs },
@@ -93,6 +94,11 @@ describe('manual drawer level', () => {
     const link = wrapper.get('a[href="/prestige"]');
     expect(link.text()).toContain('No Prestige');
     expect(link.find('img').exists()).toBe(false);
+  });
+  it.each(['pvp', 'pve', 'seasonal'])('shows the season countdown in %s mode', async (mode) => {
+    progress.mode = mode;
+    const wrapper = await mountLevel();
+    expect(wrapper.get('time').text()).toMatch(/^Season \d+ (ends in|has ended)/);
   });
   it('hides prestige in Seasonal mode, which has none', async () => {
     progress.mode = 'seasonal';

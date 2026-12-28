@@ -1,8 +1,8 @@
 <template>
   <svg
     aria-hidden="true"
-    viewBox="0 0 224 146"
-    class="pointer-events-none absolute inset-x-0 -top-1 w-full mask-b-from-75% print:hidden"
+    viewBox="0 36 224 110"
+    class="pointer-events-none block w-full mask-t-from-50% print:hidden"
   >
     <defs>
       <linearGradient id="winter-sky" x2="0" y2="1">
@@ -54,7 +54,6 @@
       d="M9 9h0m9 17h0m13-10h0m15 21h0m14-27h0m14 15h0m-13 29h0m90-42h0m16 20h0m-12 18h0m61-39h0m-6 23h0m-30 23h0m32 2h0M6 49h0m76-44h0"
     />
     <path class="fill-sky-900" d="M0 101L34 82L60 96L100 75L190 102L224 70V146H0Z" />
-    <circle cx="112" cy="75" r="37" class="fill-slate-950/65" />
     <use href="#winter-grove" />
     <use href="#winter-grove" transform="translate(224 12) scale(-1 .92)" />
     <path class="fill-slate-950" d="M0 117Q53 124 102 140Q151 120 224 115V146H0Z" />

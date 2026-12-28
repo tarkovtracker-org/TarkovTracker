@@ -186,7 +186,8 @@ light themes. That palette is for status fills and icons: text links use `text-l
 ## Typography
 
 The app uses a monospace stack for both interface and display text, with `font-ui` reserved for
-explicit proportional-UI surfaces such as app-bar popovers and operator profiles. Keep text compact
+explicit proportional-UI surfaces such as the navigation drawer, app-bar popovers and operator
+profiles. Keep text compact
 and readable: use `text-xs` (12px) as the minimum size for interactive labels, badges, counts, and
 card metadata. Let `app/app.config.ts` govern `UBadge` and `UButton` sizes instead of adding inline
 `text-[10px]` or `text-[11px]` overrides. Reserve large headings for page-level hierarchy; controls,
@@ -235,7 +236,8 @@ the app bar does not repeat the page title.
 
 Use the shared switch colors for binary preferences. Green (`bg-switch-on`) means on, muted red
 (`bg-switch-off`) means off, and gray (`bg-switch-disabled`) means unavailable or saving. Keep the thumb
-position or an equivalent non-color cue visible. Let `USwitch` inherit its default color.
+position or an equivalent non-color cue visible. Let `USwitch` inherit its default color. The navigation
+drawer's Winter theme row is the exception: it stays neutral and spells out On or Off.
 
 For icon-only actions, use an icon and an accessible label. Do not use text-only rounded rectangles
 when a standard icon button is clearer.

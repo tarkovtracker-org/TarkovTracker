@@ -734,6 +734,8 @@
     }
   },
   "common": {
+    "on": "On",
+    "off": "Off",
     "game_reference": "Game reference",
     "pvp_reference_hint": "This list shows PvP requirements regardless of your selected mode. It doesn’t reflect your progress.",
     "cancel": "Cancel",
@@ -3224,6 +3226,7 @@
     "logout": "Log Out",
     "resources": "Resources",
     "profile": "Profile",
+    "profile_switcher": "{mode}, {faction}. Change game mode or faction",
     "account_menu": "Account menu",
     "level_display_editable": "Level {level}, click or press Enter to edit",
     "increment_level": "Increase level",
@@ -4236,6 +4239,7 @@
     "seasonal_paused": "Seasonal unlocks once the new season is live",
     "select_game_mode_label": "Select game mode",
     "select_faction_label": "Select faction",
+    "season_ends_in_days": "Season {season} ends in {days}d {hours}h",
     "season_ends_in": "Season {season} ends in {days}d {hours}h {minutes}m",
     "season_ended": "Season {season} has ended"
   },

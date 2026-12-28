@@ -29,9 +29,8 @@ describe('winter decorations', () => {
       global: {
         stubs: {
           AppTooltip: { inheritAttrs: false, template: '<slot />' },
-          DrawerGameSettings: true,
-          DrawerLevel: true,
           DrawerLinks: true,
+          DrawerProfile: true,
           NuxtImg: true,
           NuxtLink: { template: '<a><slot /></a>' },
           UIcon: true,
@@ -40,11 +39,11 @@ describe('winter decorations', () => {
     });
     const toggle = drawer.get('button[role="switch"]');
     expect(toggle.text()).toContain('settings.appearance.winter');
-    expect(toggle.find('.bg-switch-on').exists()).toBe(true);
+    expect(toggle.text()).toContain('common.on');
     expect(drawer.findComponent(WinterForest).exists()).toBe(true);
     await toggle.trigger('click');
     expect(app.winterEnabled).toBe(false);
-    expect(toggle.find('.bg-switch-off').exists()).toBe(true);
+    expect(toggle.text()).toContain('common.off');
     expect(drawer.findComponent(WinterForest).exists()).toBe(false);
     expect(drawer.findComponent(WinterHat).exists()).toBe(false);
     app.toggleDrawerRail();
@@ -53,7 +52,7 @@ describe('winter decorations', () => {
     expect(toggle.attributes('aria-checked')).toBe('false');
     await toggle.trigger('click');
     expect(toggle.attributes('aria-checked')).toBe('true');
-    expect(drawer.getComponent(WinterHat).props('compact')).toBe(true);
+    expect(drawer.findComponent(WinterHat).exists()).toBe(true);
     expect(drawer.findComponent(WinterForest).exists()).toBe(false);
     drawer.unmount();
   });

@@ -53,10 +53,10 @@ describe('DrawerItem', () => {
     (path) => {
       routeState.path = path;
       const wrapper = mountSettingsDrawerItem();
-      expect(wrapper.get('a').classes()).toContain('border-primary-500');
+      expect(wrapper.get('a').classes()).toContain('bg-surface-800');
       expect(wrapper.get('a').attributes('aria-current')).toBe('page');
       expect(wrapper.getComponent({ name: 'DrawerItemIcon' }).props('colorClass')).toBe(
-        'text-white transition-opacity light:text-surface-50'
+        'transition-opacity'
       );
     }
   );
@@ -68,10 +68,10 @@ describe('DrawerItem', () => {
   it('does not mark settings active outside the settings route group', () => {
     routeState.path = '/tasks';
     const wrapper = mountSettingsDrawerItem();
-    expect(wrapper.get('a').classes()).not.toContain('border-primary-500');
+    expect(wrapper.get('a').classes()).not.toContain('bg-surface-800');
     expect(wrapper.get('a').attributes('aria-current')).toBeUndefined();
     expect(wrapper.getComponent({ name: 'DrawerItemIcon' }).props('colorClass')).toBe(
-      'text-surface-300 opacity-75 transition-opacity group-hover:text-white group-hover:opacity-100 light:group-hover:text-surface-50'
+      'opacity-75 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100'
     );
   });
   it('translates the full locale key passed by the caller', () => {

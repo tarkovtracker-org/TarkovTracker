@@ -4,23 +4,23 @@
       v-if="avatar"
       :src="avatar"
       :alt="avatarAlt ?? ''"
-      class="h-6 w-6 rounded-full"
-      width="24"
-      height="24"
+      class="size-5 rounded-full"
+      width="20"
+      height="20"
     />
     <img
       v-else-if="iconSrc"
       :src="iconSrc"
       alt=""
-      width="24"
-      height="24"
-      class="light:invert size-6 object-contain"
+      width="20"
+      height="20"
+      class="light:invert size-5 object-contain"
       :class="colorClass"
     />
     <UIcon
       v-else-if="icon?.startsWith('i-')"
       :name="icon"
-      class="h-6 w-6 transition-colors"
+      class="size-5 transition-colors"
       :class="colorClass"
     />
     <span v-else :class="[iconClass, colorClass]" />
@@ -35,7 +35,7 @@
     colorClass?: string;
     hasMargin?: boolean;
   }>();
-  const sizeClass = computed(() => (props.hasMargin ? 'mr-3 w-6' : 'w-6'));
+  const sizeClass = computed(() => (props.hasMargin ? 'mr-3 w-5' : 'w-5'));
   const iconClass = computed(() => {
     if (!props.icon) {
       return ['mdi', 'mdi-help-circle', 'text-2xl'];
