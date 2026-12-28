@@ -64,6 +64,16 @@ const task = {
   traderLevelRequirements: [],
   normalizedTraderRequirements: [],
 };
+const HIDEOUT_LEVEL = {
+  id: itemId(98),
+  level: 1,
+  constructionTime: 0,
+  itemRequirements: [],
+  stationLevelRequirements: [],
+  skillRequirements: [],
+  traderRequirements: [],
+  crafts: [],
+};
 const CATALOG = {
   'tasks-core': () => ({
     tasks: [{ ...task, objectives: [], failConditions: [] }],
@@ -72,6 +82,14 @@ const CATALOG = {
   }),
   'tasks-objectives': () => ({ tasks: [{ id: TASK_ID, objectives, failConditions: [] }] }),
   'tasks-rewards': () => ({ tasks: [{ id: TASK_ID }] }),
+  // The app waits for one hideout station, and any key the string table lacks fails its dataset.
+  hideout: () => ({
+    hideoutStations: [
+      { id: itemId(99), name: 'Station', normalizedName: 'station', levels: [HIDEOUT_LEVEL] },
+    ],
+  }),
+  prestige: () => ({ prestige: [] }),
+  editions: () => ({ editions: [], storyChapters: [], seasonalPerks: [] }),
   'items-lite': () => ({ items }),
   items: () => ({ items }),
   strings: (language) => ({
@@ -124,7 +142,7 @@ for (const [language, names] of Object.entries(NAMES)) {
       const page = await context.newPage();
       await page.goto(`${APP_ORIGIN}/tasks?status=all`);
       const rows = page.locator('[data-objective-ids]');
-      await expect(rows).toHaveCount(objectives.length, { timeout: 60_000 });
+      await expect(rows).toHaveCount(objectives.length);
       await expect(rows.nth(1)).toContainText(names[1]);
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 });
