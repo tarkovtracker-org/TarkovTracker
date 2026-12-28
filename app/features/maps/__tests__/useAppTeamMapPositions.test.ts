@@ -19,7 +19,10 @@ interface PlayerContext {
 // Every simulated player runs the whole composable; this is whose stores it reads while it starts.
 const starting = vi.hoisted(() => ({ player: undefined as unknown }));
 const player = () => starting.player as PlayerContext;
-mockNuxtImport('useNuxtApp', () => () => ({ $supabase: player().supabase }));
+// Nuxt's own test setup reads the app before any player exists.
+mockNuxtImport('useNuxtApp', () => () => ({
+  $supabase: (starting.player as PlayerContext | undefined)?.supabase,
+}));
 vi.mock('@/utils/logger', () => ({ logger: { warn: vi.fn(), debug: vi.fn() } }));
 vi.mock('@/stores/utils/gameMode', () => ({ getCurrentGameMode: () => 'pvp' }));
 vi.mock('@/stores/useSystemStore', () => ({

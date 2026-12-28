@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(26);
+SELECT plan(27);
 
 CREATE TEMP TABLE client_progress_fixture AS
 SELECT
@@ -340,10 +340,12 @@ SELECT ok(
     FROM pg_policies
     WHERE schemaname = (SELECT policy_schema FROM client_progress_realtime_fixture)
       AND tablename = (SELECT policy_table FROM client_progress_realtime_fixture)
-      AND cmd = (SELECT write_command FROM client_progress_realtime_fixture)
+      AND cmd IN ((SELECT write_command FROM client_progress_realtime_fixture), 'ALL')
       AND (SELECT authenticated_role FROM client_progress_privilege_fixture) = ANY (roles)
+      -- Map positions have their own topic; the next check holds that rule to it.
+      AND policyname <> 'Supported team members can send map positions'
   ),
-  'clients cannot publish broadcasts on the private team topic'
+  'no other realtime write policy is open to clients'
 );
 
 SET LOCAL ROLE authenticated;
@@ -372,6 +374,10 @@ SELECT ok(
       ) = (SELECT realtime.topic())
   ),
   'a team member satisfies the realtime team topic predicate'
+);
+SELECT ok(
+  NOT private.can_use_team_map_topic((SELECT realtime.topic())),
+  'clients cannot publish broadcasts on the private team topic'
 );
 SELECT set_config(
   (SELECT request_claim_name FROM client_progress_privilege_fixture),
