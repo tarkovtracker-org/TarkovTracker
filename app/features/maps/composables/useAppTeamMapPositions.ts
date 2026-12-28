@@ -169,16 +169,22 @@ export function provideAppTeamMapPositions(raid: OwnPosition) {
     if (sent && sender) channel.send('clear', createTeamClearMessage(sender));
     sent = false;
   }
-  watch(outgoing, (point) => (point ? sendPosition() : withdrawPosition()));
   const channelKey = computed(() =>
     active.value ? [scope.scope.value, ...[...scope.roster.value].sort()].join() : null
   );
+  let openKey: string | null = null;
+  // Runs before the channel moves, so a changed roster waits for the new topic and its join.
+  watch(outgoing, (point) => {
+    if (!point) withdrawPosition();
+    else if (openKey === channelKey.value) sendPosition();
+  });
   watch(
     channelKey,
     (next) => {
+      openKey = next;
       if (next) {
         received.clock.resume();
-        void channel.refresh();
+        void channel.restart();
         return;
       }
       received.clock.pause();

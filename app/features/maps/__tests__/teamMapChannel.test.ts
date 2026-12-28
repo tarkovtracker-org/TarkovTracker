@@ -18,7 +18,7 @@ function setup(topics: (string | null | Error)[]) {
   const states: TeamMapChannelState[] = [];
   const events: [TeamMapEvent, unknown][] = [];
   const onJoined = vi.fn();
-  const removeChannel = vi.fn(async (_channel: unknown) => 'ok' as const);
+  const removeChannel = vi.fn(async (_channel: unknown): Promise<'ok' | 'timed out'> => 'ok');
   const readTopic = vi.fn(async () => {
     const next = topics.length > 1 ? topics.shift()! : topics[0]!;
     if (next instanceof Error) throw next;
@@ -106,6 +106,35 @@ describe('team map channel', () => {
     channels[0]!.report('CLOSED');
     expect(events).toEqual([]);
     expect(states.at(-1)).toBe('connecting');
+  });
+  it('sends nothing to the previous topic while a changed roster is checked', async () => {
+    const { channel, channels, states } = setup([
+      'team-map:one',
+      new Error('offline'),
+      'team-map:two',
+    ]);
+    await channel.refresh();
+    channels[0]!.report('SUBSCRIBED');
+    const pending = channel.restart();
+    channel.send('position', { x: 1 });
+    await pending;
+    channel.send('position', { x: 2 });
+    expect(channels[0]!.send).not.toHaveBeenCalled();
+    expect(states.at(-1)).toBe('error');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(channels[1]!.topic).toBe('team-map:two');
+  });
+  it('leaves an occupied topic again until it is free to rejoin', async () => {
+    const { channel, channels, removeChannel, states } = setup(['team-map:one']);
+    removeChannel.mockResolvedValueOnce('timed out');
+    await channel.refresh();
+    channels[0]!.report('CLOSED');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(channels).toHaveLength(1);
+    expect(states.at(-1)).toBe('error');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(removeChannel).toHaveBeenCalledTimes(2);
+    expect(channels).toHaveLength(2);
   });
   it('asks for the topic again after a refused join', async () => {
     const { channel, channels, states } = setup(['team-map:one', 'team-map:two']);

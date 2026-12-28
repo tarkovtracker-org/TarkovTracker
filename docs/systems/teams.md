@@ -111,9 +111,9 @@ path.
   client that skips the RPC is refused as well. One supporter unlocks it for the whole team, and the
   RPC never says who that is. The migration's policies are the gate; the client only explains it.
 - Realtime caches a join until the token refreshes (about an hour). Any join, leave or kick changes the
-  roster hash, so the remaining members move to a new topic at once and a removed member cannot
-  follow. When the last supporter's access lapses without a roster change, members lose the topic on
-  their next join or token refresh.
+  roster hash. A client that sees its roster change leaves the old topic before it asks for the new
+  one, so nothing more reaches a removed member. When the last supporter's access lapses without a
+  roster change, members lose the topic on their next join or token refresh.
 - Positions are client-authored and unverified. A receiver accepts one only when the sender ID is
   a current teammate and every field is in range, so a modified client can at most impersonate a
   teammate inside its own team. They are never written to a table, and names come from the team

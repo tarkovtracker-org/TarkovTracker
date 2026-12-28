@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,10 +20,7 @@ interface PlayerContext {
 // Every simulated player runs the whole composable; this is whose stores it reads while it starts.
 const starting = vi.hoisted(() => ({ player: undefined as unknown }));
 const player = () => starting.player as PlayerContext;
-// Nuxt's own test setup reads the app before any player exists.
-mockNuxtImport('useNuxtApp', () => () => ({
-  $supabase: (starting.player as PlayerContext | undefined)?.supabase,
-}));
+mockNuxtImport('useNuxtApp', () => () => ({ $supabase: player().supabase }));
 vi.mock('@/utils/logger', () => ({ logger: { warn: vi.fn(), debug: vi.fn() } }));
 vi.mock('@/stores/utils/gameMode', () => ({ getCurrentGameMode: () => 'pvp' }));
 vi.mock('@/stores/useSystemStore', () => ({
@@ -170,6 +168,26 @@ describe('team map positions', () => {
     ana.session.recheck();
     ben.session.recheck();
     await settle(1_000);
+    expect(ben.sees()).toEqual({ ana: 1 });
+  });
+  it('keeps a screenshot taken as a teammate is removed from reaching them', async () => {
+    const { players, server } = startTeam(['ana', 'ben', 'cy'], ['ana']);
+    const [ana, ben, cy] = players as [
+      (typeof players)[0],
+      (typeof players)[0],
+      (typeof players)[0],
+    ];
+    for (const { session } of players) session.watchFromMap();
+    ana.session.setSharing(true);
+    await settle();
+    ana.capture(1);
+    await settle();
+    expect(ben.sees()).toEqual({ ana: 1 });
+    server.rosters.set(TEAM, ['ana', 'cy']);
+    for (const { team } of [ana, cy]) team.members = ['ana', 'cy'];
+    ana.capture(2);
+    await settle(1_000);
+    expect(cy.sees()).toEqual({ ana: 2 });
     expect(ben.sees()).toEqual({ ana: 1 });
   });
   it('sends nothing for a player who has not turned sharing on', async () => {

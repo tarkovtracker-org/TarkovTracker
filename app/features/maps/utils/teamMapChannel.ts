@@ -33,6 +33,7 @@ const RETRY_DELAY_MS = 30_000;
 export function createTeamMapChannel(deps: TeamMapChannelDeps) {
   const release = createChannelReleaseLatch();
   let owned: OwnedTeamMapChannel | null = null;
+  let left: OwnedTeamMapChannel | null = null;
   let joined = false;
   let refused = false;
   let version = 0;
@@ -47,10 +48,17 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
   };
   const leave = () => {
     clearRetry();
-    const leaving = owned;
+    if (owned) {
+      left = owned;
+      release.hold(left, removeOwnedChannel(left, LABEL));
+    }
     owned = null;
     joined = false;
-    if (leaving) release.hold(leaving, removeOwnedChannel(leaving, LABEL));
+  };
+  /** A failed leave keeps its topic occupied, so it has to be left again before the next try. */
+  const leaveAgain = (topic: string) => {
+    if (left?.topic === topic) release.hold(left, removeOwnedChannel(left, LABEL));
+    fail();
   };
   const fail = () => {
     leave();
@@ -100,7 +108,7 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
     const free = await release.release(topic);
     if (request !== version) return;
     if (free) join(topic);
-    else fail();
+    else leaveAgain(topic);
   };
   const applyTopic = async (topic: string | null, request: number) => {
     if (!topic) {
@@ -125,6 +133,12 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
   }
   return {
     refresh,
+    /** For a changed roster: nothing may reach the previous topic while the new one is read. */
+    restart: () => {
+      leave();
+      deps.onState('connecting');
+      return refresh();
+    },
     stop: () => {
       version += 1;
       leave();

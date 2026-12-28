@@ -67,6 +67,22 @@ describe('Realtime background transport', () => {
       dispose();
     }
   });
+  it('follows holds that start and end while the tab is already hidden', async () => {
+    vi.useFakeTimers();
+    const { transport, dispose, visibility } = setup();
+    visibility('hidden');
+    const release = holdRealtimeInBackground();
+    try {
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(transport.disconnect).not.toHaveBeenCalled();
+      release();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(transport.disconnect).toHaveBeenCalledOnce();
+    } finally {
+      release();
+      dispose();
+    }
+  });
   it('returns to the short background limit once every hold is released', async () => {
     vi.useFakeTimers();
     const { transport, dispose, visibility } = setup();

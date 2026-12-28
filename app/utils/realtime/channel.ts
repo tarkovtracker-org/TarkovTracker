@@ -149,8 +149,6 @@ export const holdRealtimeInBackground = (): (() => void) => {
     held = false;
   };
 };
-const backgroundGraceMs = () =>
-  backgroundHolds > 0 ? REALTIME_HELD_GRACE_MS : REALTIME_BACKGROUND_GRACE_MS;
 type RealtimeTransport = Pick<SupabaseClient['realtime'], 'connect' | 'disconnect' | 'getChannels'>;
 type RealtimeSession = { accessToken: string; isCurrent: () => boolean };
 type SubscribeCallback = (status: `${REALTIME_SUBSCRIBE_STATES}`, error?: Error) => void;
@@ -281,6 +279,14 @@ export const installRealtimeVisibility = (
         if (leaving === pending) leaving = null;
       });
   };
+  /** Holds come and go while the tab is hidden, so they are read again every minute. */
+  const suspendWhenDue = (hiddenAt: number) => {
+    timer = setTimeout(() => {
+      const held = backgroundHolds > 0 && Date.now() - hiddenAt < REALTIME_HELD_GRACE_MS;
+      if (held) suspendWhenDue(hiddenAt);
+      else suspend();
+    }, REALTIME_BACKGROUND_GRACE_MS);
+  };
   const resumeIfSuspended = () => {
     if (suspendedTransports.has(transport)) requestResume();
   };
@@ -289,7 +295,7 @@ export const installRealtimeVisibility = (
     if (page.visibilityState === 'hidden') {
       generation += 1;
       clearTimeout(retryTimer);
-      if (!suspendedTransports.has(transport)) timer = setTimeout(suspend, backgroundGraceMs());
+      if (!suspendedTransports.has(transport)) suspendWhenDue(Date.now());
       return;
     }
     resumeIfSuspended();
