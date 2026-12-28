@@ -91,6 +91,18 @@ describe('neutral overlay retries', () => {
     expect(urls).toEqual([urls[0], mirror, urls[0], mirror]);
     expect(urls[0]).not.toBe(mirror);
   });
+  it('follows a redirect whose discarded body was already dropped', async () => {
+    const dropped = new ReadableStream({
+      start: (body) => body.error(new TypeError('terminated')),
+    });
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(dropped, { status: 302, headers: { location: 'https://mirror.example/' } })
+      )
+      .mockResolvedValueOnce(published());
+    await expect(settle(load())).resolves.toMatchObject({ meta: { sha256: 'release-sha' } });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
   it.each([
     ['HTTP 401', () => unavailable(401), 'Neutral overlay unavailable (401)'],
     ['HTTP 403', () => unavailable(403), 'Neutral overlay unavailable (403)'],

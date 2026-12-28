@@ -99,8 +99,10 @@ const neutralUrl = (): string => {
 };
 const isTransientStatus = (status: number): boolean =>
   status === 408 || status === 429 || status >= 500;
+/** Releases an unread body. A connection that already dropped rejects, which changes nothing. */
+const discardBody = (response: Response): void => void response.body?.cancel().catch(() => {});
 function overlayStatusError(response: Response): Error {
-  void response.body?.cancel().catch(() => {});
+  discardBody(response);
   const message = `Neutral overlay unavailable (${response.status})`;
   return isTransientStatus(response.status)
     ? new TransientOverlayError(message)
@@ -128,10 +130,10 @@ const requestNeutralOverlay = (url: string): Promise<Response> =>
       },
     })
   );
-async function redirectTarget(response: Response, url: string): Promise<string | undefined> {
+function redirectTarget(response: Response, url: string): string | undefined {
   if (![301, 302, 303, 307, 308].includes(response.status)) return undefined;
   const target = new URL(response.headers.get('location') ?? '', url);
-  await response.body?.cancel();
+  discardBody(response);
   if (target.protocol !== 'https:') throw new Error('Insecure neutral overlay redirect');
   return target.href;
 }
@@ -143,7 +145,7 @@ async function downloadNeutralOverlay(): Promise<NeutralOverlaySnapshot> {
   let url = neutralUrl();
   for (let redirects = 0; redirects <= 3; redirects++) {
     const response = await requestNeutralOverlay(url);
-    const target = await redirectTarget(response, url);
+    const target = redirectTarget(response, url);
     if (!target) return readNeutralOverlay(response, url);
     url = target;
   }
