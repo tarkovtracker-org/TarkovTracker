@@ -301,6 +301,24 @@ export type Database = {
         }
         Relationships: []
       }
+      season_modifier_picks: {
+        Row: {
+          modifier_ids: string[]
+          season: number
+          user_id: string
+        }
+        Insert: {
+          modifier_ids: string[]
+          season: number
+          user_id: string
+        }
+        Update: {
+          modifier_ids?: string[]
+          season?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       season_two_modifier_plans: {
         Row: {
           modifier_ids: string[]

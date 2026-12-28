@@ -111,6 +111,16 @@ describe('parseTarkovDevProfile', () => {
       expect(result.ok && result.data.achievementIds).toBeUndefined();
     }
   });
+  it('reads Seasonal modifiers and tells a missing list from an empty one', () => {
+    const modifier = 'a'.repeat(24);
+    const parse = (selectedSeasonalPerkIds: unknown) => {
+      const result = parseTarkovDevProfile(buildValidProfile({ selectedSeasonalPerkIds }));
+      return result.ok ? result.data.seasonalModifierIds : 'rejected';
+    };
+    expect(parse([modifier, modifier, 'invalid', 7])).toEqual([modifier]);
+    expect(parse([])).toEqual([]);
+    for (const missing of [undefined, null, 'invalid']) expect(parse(missing)).toBeUndefined();
+  });
   it('extracts the updated timestamp when present', () => {
     const result = parseTarkovDevProfile(buildValidProfile({ updated: 1785524290902 }));
     expect(result.ok).toBe(true);

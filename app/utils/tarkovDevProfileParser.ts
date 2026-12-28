@@ -2,6 +2,7 @@ import { isAchievementId } from '@/utils/achievementProgress';
 import { normalizePMCFaction, type PMCFaction, GAME_MODES, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { isRecord as isProgressRecord } from '@/utils/progressSanitizers';
+import { readModifierIds } from '@/utils/seasonPicks';
 const BOT_SKILLS = new Set(['BotReload', 'BotSound']);
 export interface TarkovDevImportResult {
   tarkovUid: number;
@@ -11,6 +12,8 @@ export interface TarkovDevImportResult {
   prestigeLevel: number;
   skills: Record<string, number>;
   achievementIds?: string[];
+  /** Only Seasonal snapshots list modifiers. Includes the season's rules for everyone. */
+  seasonalModifierIds?: string[];
   gameEditionGuess: number | null;
   updatedAt: number | null;
 }
@@ -25,6 +28,7 @@ function isValidTotalXP(value: unknown): value is number {
 export function validateTarkovDevProfile(data: unknown): data is {
   aid: number;
   achievements?: unknown;
+  selectedSeasonalPerkIds?: unknown;
   info: {
     nickname: string;
     side: string;
@@ -106,6 +110,7 @@ export function parseTarkovDevProfile(data: unknown): ParseResult {
       prestigeLevel,
       skills,
       achievementIds: readAchievementIds(data.achievements),
+      seasonalModifierIds: readModifierIds(data.selectedSeasonalPerkIds),
       gameEditionGuess: mapMemberCategoryToEdition(data.info.memberCategory),
       updatedAt: readUpdatedAt(data),
     },

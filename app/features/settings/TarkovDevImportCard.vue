@@ -121,6 +121,15 @@
           @retry-fresh="handleTarkovDevStaleRetry"
           @allow-stale="handleTarkovDevAllowStale"
         />
+        <TarkovDevSeasonModifiers
+          :outcome="modifiersOutcome"
+          :other-season="offersOtherSeasonModifiers"
+          :importing="modifiersImporting"
+          :replacing="modifiersReplacing"
+          :disabled="modifiersImportDisabled"
+          @import-other-season="handleOtherSeasonModifiers"
+          @replace-build="replacePlannerBuild"
+        />
       </div>
     </template>
   </GenericCard>
@@ -138,6 +147,7 @@
   import TarkovDevImportOutcome from '@/features/settings/TarkovDevImportOutcome.vue';
   import TarkovDevModeMultiPreview from '@/features/settings/TarkovDevModeMultiPreview.vue';
   import TarkovDevProfileSource from '@/features/settings/TarkovDevProfileSource.vue';
+  import TarkovDevSeasonModifiers from '@/features/settings/TarkovDevSeasonModifiers.vue';
   import TarkovDevSinglePreview from '@/features/settings/TarkovDevSinglePreview.vue';
   import { useMetadataStore, type MetadataStore } from '@/stores/useMetadata';
   import { useTarkovStore } from '@/stores/useTarkov';
@@ -196,8 +206,16 @@
     prestigeChoices: tarkovDevPrestigeChoices,
     setPrestigeChoice: setTarkovDevPrestigeChoice,
     hasUnresolvedPrestige: hasUnresolvedTarkovDevPrestige,
+    seasonModifiers,
     reset: resetTarkovDevImportState,
   } = dataManagementSession.tarkovDev;
+  const {
+    outcome: modifiersOutcome,
+    importing: modifiersImporting,
+    replacing: modifiersReplacing,
+    otherSeasonSource,
+    replacePlannerBuild,
+  } = seasonModifiers;
   const isSignedIn = computed(() => Boolean($supabase?.user?.loggedIn && $supabase?.user?.id));
   const trackerPrestigeLevels = useTrackerPrestigeLevels();
   const turnstileContainerRef = ref<HTMLElement | null>(null);
@@ -241,6 +259,19 @@
     () =>
       isTarkovDevProfileUrlBlank.value ||
       isAnyImportActive.value ||
+      !isTurnstileReady.value ||
+      !isTurnstileSolved.value
+  );
+  // The human check is gone once an import succeeds, so the offer could no longer be verified.
+  const offersOtherSeasonModifiers = computed(
+    () => otherSeasonSource.value !== null && tarkovDevImportState.value !== 'success'
+  );
+  // Available beside a preview of the other modes, so an open preview must not disable it.
+  const modifiersImportDisabled = computed(
+    () =>
+      tarkovDevIsImporting.value ||
+      isTarkovDevProfileUrlLoading.value ||
+      tarkovDevRefreshingMode.value !== null ||
       !isTurnstileReady.value ||
       !isTurnstileSolved.value
   );
@@ -657,6 +688,23 @@
       updateTarkovDevImportTarget(source?.mode);
     } catch (err) {
       handleTarkovDevUnexpectedError('profile_allow_stale', err);
+    }
+  }
+  async function handleOtherSeasonModifiers() {
+    if (modifiersImporting.value) return;
+    const requestGeneration = tarkovDevRequestGeneration.value;
+    try {
+      const verification = await verifyTurnstileToken();
+      if (requestGeneration !== tarkovDevRequestGeneration.value) return;
+      if (verification.status === 'failed') {
+        seasonModifiers.fail('Human verification failed');
+        return;
+      }
+      await seasonModifiers.importOtherSeason(verification.token);
+    } catch (error) {
+      seasonModifiers.fail(error);
+    } finally {
+      resetTurnstile();
     }
   }
   function handleTarkovDevUnexpectedError(action: string, err: unknown) {

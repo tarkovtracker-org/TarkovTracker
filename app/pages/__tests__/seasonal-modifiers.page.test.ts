@@ -84,6 +84,23 @@ it('reports an unavailable catalog', async () => {
     wrapper.unmount();
   }
 });
+it('opens a shared Season 1 link in the archive with only its picks', async () => {
+  const picks = archive.filter((row) => row.points !== null).slice(0, 2);
+  const kord = picks.map((row) => row.id).join(',');
+  const wrapper = await mountSuspended(SeasonalModifiersPage, {
+    route: `/resources/seasonal-modifiers?kord=${kord},unknown`,
+  });
+  try {
+    await flushPromises();
+    const boards = wrapper.findComponent(ModifierBoards);
+    const { perks, drawbacks } = boards.props('visible');
+    expect(boards.props('selected')).toEqual(new Set(picks.map((row) => row.id)));
+    expect([...perks, ...drawbacks]).toHaveLength(2);
+    expect(wrapper.text()).toContain('Shared Season 1 modifiers');
+  } finally {
+    wrapper.unmount();
+  }
+});
 it('keeps the Season 1 list full when navigation opens an unknown shared build', async () => {
   const wrapper = await mountSuspended(SeasonalModifiersPage, {
     route: '/resources/seasonal-modifiers',

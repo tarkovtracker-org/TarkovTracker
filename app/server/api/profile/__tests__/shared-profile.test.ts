@@ -86,6 +86,7 @@ type CachedProfileState = {
   modeLookups: number;
   profilePublic: boolean;
   profileReads: number;
+  seasonPicks?: unknown[];
   streamerMode: boolean;
 };
 const createCachedProfileState = (
@@ -124,6 +125,10 @@ const createCachedProfileFetch =
     }
     if (url.includes('/rest/v1/user_progress?')) return progressResponse();
     if (url.includes('/rest/v1/user_preferences?')) return preferencesResponse(state.streamerMode);
+    if (url.includes('/rpc/')) return { ok: true, json: async () => 2 };
+    if (url.includes('/rest/v1/season_modifier_picks?')) {
+      return { ok: true, json: async () => state.seasonPicks ?? [] };
+    }
     if (url.includes('/rest/v1/user_profile_appearance?')) {
       return { ok: true, json: async () => (state.appearance ? [state.appearance] : []) };
     }
@@ -274,6 +279,31 @@ describe('Shared Profile API', () => {
       state.appearance = undefined;
       expect(await handler(event)).not.toHaveProperty('appearance');
       expect(state.profileReads).toBe(1);
+    });
+  });
+  it('shares imported modifiers only on a public Seasonal profile that shows them', async () => {
+    await withSharedProfileCache(async () => {
+      const id = 'a'.repeat(24);
+      const state = createCachedProfileState({
+        seasonPicks: [{ season: 1, modifier_ids: [id, 'invalid'] }],
+      });
+      vi.stubGlobal('fetch', createCachedProfileFetch(state));
+      const openAs = (mode: string) =>
+        mockGetRouterParam.mockImplementation((_, key: string) =>
+          key === 'userId' ? PROFILE_ID : mode
+        );
+      const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+      const event = mockEvent as H3Event;
+      openAs('seasonal');
+      expect(await handler(event)).toHaveProperty('seasonPicks', { 1: [id] });
+      state.appearance = { appearance: { hiddenModules: ['modifiers'] }, tarkov_uid: null };
+      expect(await handler(event)).not.toHaveProperty('seasonPicks');
+      state.appearance = undefined;
+      state.streamerMode = true;
+      expect(await handler(event)).not.toHaveProperty('seasonPicks');
+      state.streamerMode = false;
+      openAs('pvp');
+      expect(await handler(event)).not.toHaveProperty('seasonPicks');
     });
   });
   it('suppresses published appearance for anonymous ID links in Streamer Mode', async () => {

@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { computed, ref } from 'vue';
 import TarkovDevImportCard from '@/features/settings/TarkovDevImportCard.vue';
+import TarkovDevSeasonModifiers from '@/features/settings/TarkovDevSeasonModifiers.vue';
 import { useTarkovDevImport } from '@/features/settings/useTarkovDevImport';
 import { ACTIVE_SEASON } from '@/utils/constants';
 import type { DataManagementSession } from '@/features/settings/useDataManagementSession';
@@ -153,6 +154,8 @@ it.each(otherSeasonResponses)(
     solve.token('second');
     await flushPromises();
     expect(recheck().attributes('disabled')).toBeUndefined();
+    const modifiers = wrapper.findComponent(TarkovDevSeasonModifiers);
+    expect(modifiers.props()).toMatchObject({ otherSeason: true, disabled: false });
     fetchMock.mockResolvedValueOnce(profile(now));
     await recheck().trigger('click');
     await flushPromises();
@@ -166,6 +169,7 @@ it.each(otherSeasonResponses)(
       },
     ]);
     expect(wrapper.text()).not.toContain('settings.tarkov_dev_import.mode_status_other_season');
+    expect(modifiers.props('otherSeason')).toBe(false);
     wrapper.unmount();
   }
 );
