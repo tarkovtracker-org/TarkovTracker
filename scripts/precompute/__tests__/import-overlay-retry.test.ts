@@ -71,6 +71,7 @@ describe('English import overlay retries', () => {
   it.each([
     ['HTTP 404', () => unavailable(404), 'HTTP 404'],
     ['invalid content', () => Response.json({}), 'validation_failed'],
+    ['malformed JSON', () => new Response('{'), 'validation_failed'],
     ['an insecure redirect', () => redirect('http://mirror.example'), 'overlay_redirect_insecure'],
   ])('fails immediately on %s', async (_reason, respond, reason) => {
     fetchMock.mockImplementation(async () => respond());

@@ -174,6 +174,8 @@ async function refreshOverlay(
     return await processOverlayResponse(await request.response, now, options.purgedAt ?? 0);
   } catch (error) {
     logOverlayFetchError(error, options.timeoutMs);
+    // Malformed JSON is a validation failure, not a transient transport failure.
+    if (error instanceof SyntaxError) return buildOverlayFailure('validation_failed');
     return buildOverlayFailure(error instanceof Error ? error.message : String(error));
   } finally {
     request.clearTimeout();
