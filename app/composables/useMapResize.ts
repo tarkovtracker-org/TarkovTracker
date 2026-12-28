@@ -3,16 +3,23 @@ export type UseMapResizeOptions = {
   storageKey?: string;
   /** Fixed height used until resized; omit to size from the window via `autoHeightRatio`. */
   defaultHeight?: number;
-  autoHeightRatio?: number;
+  autoHeightRatio?: MaybeRefOrGetter<number>;
   minHeight?: number;
-  maxHeightRatio?: number;
+  maxHeightRatio?: MaybeRefOrGetter<number>;
   step?: number;
+  /**
+   * Whether the panel is shown at all. When given, resizing below the minimum hides the panel and
+   * keeps its last height for when it is shown again.
+   */
+  expanded?: Ref<boolean>;
 };
 export interface UseMapResizeReturn {
   mapHeight: Ref<number>;
   mapHeightMax: Readonly<Ref<number>>;
+  /** Lowest height the bar can reach: 0 when the panel can be hidden. */
   mapHeightMin: number;
   isAutoHeight: Readonly<Ref<boolean>>;
+  isCollapsed: Readonly<Ref<boolean>>;
   resetHeight: () => void;
   resizeHandleRef: Ref<HTMLElement | null>;
   isResizing: Readonly<Ref<boolean>>;
@@ -63,6 +70,7 @@ function migrateLegacyHeight(legacyKey: string, choiceKey: string, untouchedHeig
 /**
  * Resizable panel height. Until the user resizes it, the height follows the window (or the fixed
  * `defaultHeight` when given); a chosen height persists, and `resetHeight` restores the default.
+ * With `expanded`, the smallest size is hidden, and any action that grows the panel shows it again.
  */
 export function useMapResize(options: UseMapResizeOptions = {}): UseMapResizeReturn {
   const {
@@ -72,6 +80,7 @@ export function useMapResize(options: UseMapResizeOptions = {}): UseMapResizeRet
     minHeight = MAP_HEIGHT_MIN,
     maxHeightRatio = 0.85,
     step = MAP_HEIGHT_STEP,
+    expanded,
   } = options;
   const { height: windowHeight } = useWindowSize();
   const choiceKey = `${storageKey}_choice`;
@@ -84,14 +93,14 @@ export function useMapResize(options: UseMapResizeOptions = {}): UseMapResizeRet
   );
   const mapHeightMax = computed(() => {
     if (measuredWindowHeight.value === null) return MAP_HEIGHT_MAX_FALLBACK;
-    return Math.max(minHeight, Math.round(measuredWindowHeight.value * maxHeightRatio));
+    return Math.max(minHeight, Math.round(measuredWindowHeight.value * toValue(maxHeightRatio)));
   });
   const clampHeight = (value: number) => Math.min(Math.max(value, minHeight), mapHeightMax.value);
   const autoHeight = computed(() => {
     if (defaultHeight !== undefined) return clampHeight(defaultHeight);
     const viewport = measuredWindowHeight.value;
     return clampHeight(
-      viewport === null ? MAP_HEIGHT_FALLBACK : Math.round(viewport * autoHeightRatio)
+      viewport === null ? MAP_HEIGHT_FALLBACK : Math.round(viewport * toValue(autoHeightRatio))
     );
   });
   const mapHeight = computed({
@@ -104,9 +113,16 @@ export function useMapResize(options: UseMapResizeOptions = {}): UseMapResizeRet
     },
   });
   const isAutoHeight = computed(() => typeof mapHeightStorage.value !== 'number');
+  const isCollapsed = computed(() => expanded?.value === false);
+  const setExpanded = (value: boolean) => {
+    if (expanded) expanded.value = value;
+  };
   const resetHeight = () => {
     mapHeightStorage.value = null;
+    setExpanded(true);
   };
+  /** Pulled at least halfway below the minimum, the panel hides instead of stopping there. */
+  const collapsesAt = (height: number) => expanded !== undefined && height < minHeight / 2;
   watch(mapHeightMax, (nextMax) => {
     const stored = mapHeightStorage.value;
     if (typeof stored === 'number' && stored > nextMax) {
@@ -117,6 +133,8 @@ export function useMapResize(options: UseMapResizeOptions = {}): UseMapResizeRet
   const resizeState = ref<{
     startY: number;
     startHeight: number;
+    /** The chosen height before this drag, restored if the drag ends up hiding the panel. */
+    startChoice: number | null;
     pointerId: number;
     dragging: boolean;
   } | null>(null);
@@ -129,7 +147,17 @@ export function useMapResize(options: UseMapResizeOptions = {}): UseMapResizeRet
     const delta = event.clientY - state.startY;
     if (!state.dragging && Math.abs(delta) < RESIZE_DRAG_THRESHOLD) return;
     state.dragging = true;
-    mapHeight.value = Math.round(state.startHeight + delta);
+    const height = Math.round(state.startHeight + delta);
+    const collapses = collapsesAt(height);
+    if (collapses) mapHeightStorage.value = state.startChoice;
+    else mapHeight.value = height;
+    setExpanded(!collapses);
+  };
+  /** A plain click or tap on the bar of a hidden panel shows it again at its last height. */
+  const onResizeRelease = (event: PointerEvent) => {
+    const state = resizeState.value;
+    if (state?.pointerId === event.pointerId && !state.dragging) setExpanded(true);
+    stopResize(event);
   };
   const stopResize = (event?: PointerEvent) => {
     const state = resizeState.value;
@@ -144,7 +172,7 @@ export function useMapResize(options: UseMapResizeOptions = {}): UseMapResizeRet
     document.body.style.userSelect = savedUserSelect.value;
     savedUserSelect.value = '';
     window.removeEventListener('pointermove', onResizeMove);
-    window.removeEventListener('pointerup', stopResize);
+    window.removeEventListener('pointerup', onResizeRelease);
     window.removeEventListener('pointercancel', stopResize);
     handle?.removeEventListener('lostpointercapture', stopResize);
   };
@@ -156,23 +184,40 @@ export function useMapResize(options: UseMapResizeOptions = {}): UseMapResizeRet
     handle.setPointerCapture(event.pointerId);
     resizeState.value = {
       startY: event.clientY,
-      startHeight: mapHeight.value,
+      startHeight: isCollapsed.value ? 0 : mapHeight.value,
+      startChoice: mapHeightStorage.value,
       pointerId: event.pointerId,
       dragging: false,
     };
     savedUserSelect.value = document.body.style.userSelect;
     document.body.style.userSelect = 'none';
     window.addEventListener('pointermove', onResizeMove);
-    window.addEventListener('pointerup', stopResize);
+    window.addEventListener('pointerup', onResizeRelease);
     window.addEventListener('pointercancel', stopResize);
     handle?.addEventListener?.('lostpointercapture', stopResize);
   };
+  const shrink = () => {
+    if (expanded && mapHeight.value <= minHeight) return setExpanded(false);
+    mapHeight.value = mapHeight.value - step;
+  };
+  const grow = () => {
+    if (isCollapsed.value) return setExpanded(true);
+    mapHeight.value = mapHeight.value + step;
+  };
+  const jumpToSmallest = () => {
+    if (expanded) return setExpanded(false);
+    mapHeight.value = minHeight;
+  };
+  const jumpToLargest = () => {
+    mapHeight.value = mapHeightMax.value;
+    setExpanded(true);
+  };
   // Arrows step, Home/End jump to the limits, and Enter returns to the automatic height.
   const keyActions: Record<string, () => void> = {
-    ArrowUp: () => (mapHeight.value = mapHeight.value - step),
-    ArrowDown: () => (mapHeight.value = mapHeight.value + step),
-    Home: () => (mapHeight.value = minHeight),
-    End: () => (mapHeight.value = mapHeightMax.value),
+    ArrowUp: shrink,
+    ArrowDown: grow,
+    Home: jumpToSmallest,
+    End: jumpToLargest,
     Enter: resetHeight,
   };
   const onResizeKeydown = (event: KeyboardEvent) => {
@@ -187,8 +232,9 @@ export function useMapResize(options: UseMapResizeOptions = {}): UseMapResizeRet
   return {
     mapHeight,
     mapHeightMax,
-    mapHeightMin: minHeight,
+    mapHeightMin: expanded ? 0 : minHeight,
     isAutoHeight,
+    isCollapsed,
     resetHeight,
     resizeHandleRef,
     isResizing,

@@ -50,7 +50,6 @@
                 :resize="mapResize"
                 :objective-visibility="mapObjectiveVisibility"
                 :summary-tasks="filteredTasks"
-                @toggle="toggleMapPanelVisibility"
                 @open-fullscreen="openMapFullscreen"
                 @highlight="setLegendMapTask"
                 @toggle-highlight-lock="toggleLockedMapTask"
@@ -168,7 +167,6 @@
   import { useInfiniteScroll } from '@/composables/useInfiniteScroll';
   import { useMapObjectiveMarks } from '@/composables/useMapObjectiveMarks';
   import { useMapObjectivePopup } from '@/composables/useMapObjectivePopup';
-  import { useMapResize } from '@/composables/useMapResize';
   import { useMapTime } from '@/composables/useMapTime';
   import { usePageHelpState } from '@/composables/usePageHelpState';
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
@@ -189,6 +187,7 @@
     useMapTaskExpansion,
   } from '@/features/tasks/composables/useMapTaskExpansion';
   import { useTaskFilters } from '@/features/tasks/composables/useTaskFilters';
+  import { useTaskMapResize } from '@/features/tasks/composables/useTaskMapResize';
   import {
     resolveEffectiveSecondaryView,
     useTaskSearchQuery,
@@ -377,19 +376,9 @@
       label: getMapTimeLabel(period),
     }))
   );
-  const mapResize = useMapResize();
-  const { stopResize } = mapResize;
   const isMapPanelExpanded = useStorage<boolean>(STORAGE_KEYS.tasksMapPanelExpanded, true);
-  const toggleMapPanelVisibility = () => {
-    if (isMapFullscreen.value) {
-      closeMapFullscreen();
-      return;
-    }
-    if (isMapPanelExpanded.value) {
-      stopResize();
-    }
-    isMapPanelExpanded.value = !isMapPanelExpanded.value;
-  };
+  const mapResize = useTaskMapResize(isMapPanelExpanded);
+  const { stopResize } = mapResize;
   // Set from the deep-link pin below; the map shows exactly the tasks the list shows.
   const mapFocusTaskId = ref<string | null>(null);
   const minimumMapReputation = ref<number | null>(null);
