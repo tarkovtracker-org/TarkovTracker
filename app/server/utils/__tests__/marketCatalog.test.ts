@@ -263,6 +263,18 @@ describe('market catalog', () => {
     const data = payload.data as unknown as MarketSnapshot;
     expect(data.barters.map(({ id }) => id)).toEqual(['barter']);
   });
+  it('refuses an empty item source that the overlay adds items to', async () => {
+    const map = responses('regular');
+    const url = 'https://json.tarkov.dev/regular/items';
+    const { options } = upstream({ ...map, [url]: { data: { ...map[url]!.data, items: {} } } });
+    const overlay = { ...snapshot.overlay, itemsAdd: { added: { id: 'added', name: 'Added' } } };
+    await expect(
+      buildNeutralCatalog('market', 'regular', {
+        snapshot: { ...snapshot, overlay },
+        upstream: options,
+      })
+    ).rejects.toThrow('Invalid or empty market source catalog');
+  });
   it('refuses to publish an empty source so the previous release stays active', async () => {
     const { options } = upstream(responses('regular', []));
     await expect(

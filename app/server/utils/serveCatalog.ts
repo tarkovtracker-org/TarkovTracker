@@ -21,6 +21,7 @@ import {
   openCatalogBody,
   validateCatalogBytes,
 } from '@/server/utils/catalogStream';
+import { isPlainObject } from '@/server/utils/deepMerge';
 import { createLogger } from '@/server/utils/logger';
 import { getPrecomputedStore, type CatalogKvReader } from '@/server/utils/precomputedTarkov';
 import { validateGameMode } from '@/server/utils/tarkov-cache-config';
@@ -67,7 +68,7 @@ class CatalogNotPublished extends Error {}
 function assertPublished(manifest: CatalogRelease | null, scope: string) {
   const { completedAt, entries } = manifest ?? {};
   if (!isOptionalCatalog(scope.split('/')[0]!) || !Number.isSafeInteger(completedAt)) return;
-  if (entries && !Object.hasOwn(entries, scope))
+  if (isPlainObject(entries) && !Object.hasOwn(entries, scope))
     throw new CatalogNotPublished(`${scope} is not in the active release`);
 }
 function catalogEntry(manifest: CatalogRelease | null, scope: string) {

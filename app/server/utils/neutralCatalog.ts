@@ -129,9 +129,12 @@ async function marketCatalog(
     builtHideout ?? buildNeutralCatalog('hideout', gameMode, { snapshot, upstream: options }),
   ]);
   const { hideoutStations } = hideout.data as { hideoutStations?: unknown };
+  // Upstream keys items by ID, and the overlay only applies to an array.
+  const upstreamItems = toRecordArray(sources.items) as unknown as TarkovItem[];
+  // Overlay additions must not make an empty source look complete.
+  if (!upstreamItems.length) throw new Error('Invalid or empty market source catalog');
   const items = await applyOverlay(
-    // Upstream keys items by ID, and the overlay only applies to an array.
-    { data: { items: toRecordArray(sources.items) as unknown as TarkovItem[] } },
+    { data: { items: upstreamItems } },
     { gameMode, locale: 'en', snapshot }
   );
   return {

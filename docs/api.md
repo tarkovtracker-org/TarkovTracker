@@ -357,8 +357,8 @@ manifest. Responses follow the shared neutral snapshot policy.
 ### GET /api/tarkov/overlay-status
 
 Returns the activated neutral release manifest with `completedAt`, `overlaySha`,
-and exactly 52 entries covering 36 mode catalogs, 3 objective count views, and
-13 language bundles. Each entry records its immutable object key, uncompressed
+and `entries`. A complete release has exactly 52 entries covering 36 mode catalogs, 3 objective count views, and
+13 language bundles. A mode whose optional `market` could not be built is left out. Each entry records its immutable object key, uncompressed
 byte length, and overlay response headers. `verify:overlay` compares every served response against this
 manifest and the freshly published overlay, then checks English imports separately.
 

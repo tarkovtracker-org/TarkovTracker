@@ -320,7 +320,10 @@ describe('catalog snapshot routes', () => {
     expect(pending.status).toBe(404);
     expect(pending.headers.get('Cache-Control')).toBe('no-store');
     // An unusable manifest is still an outage, not an unpublished catalog.
-    manifest.completedAt = Number.NaN;
+    const { entries } = manifest;
+    Object.assign(manifest, { entries: [] });
+    expect((await request(new Request('https://example.test/'))).status).toBe(503);
+    Object.assign(manifest, { completedAt: Number.NaN, entries });
     expect((await request(new Request('https://example.test/'))).status).toBe(503);
   });
   it('keeps 503 when the active release lacks a required catalog', async () => {

@@ -39,3 +39,28 @@ it('never shows one mode prices for another, including when a load fails', async
     wrapper.unmount();
   }
 });
+it('keeps the current prices while the same mode refreshes', async () => {
+  const next = Promise.withResolvers<ReturnType<typeof response>>();
+  vi.mocked(tarkovApiFetch).mockResolvedValueOnce(response(100)).mockReturnValueOnce(next.promise);
+  let reload = async () => {};
+  const wrapper = await mountSuspended(
+    defineComponent({
+      setup() {
+        const { snapshot, status, refresh } = useMarketSnapshot(() => 'pvp');
+        reload = refresh;
+        return () => h('div', `${status.value} ${snapshot.value?.items[0]?.avg24hPrice ?? 'none'}`);
+      },
+    })
+  );
+  try {
+    await vi.waitFor(() => expect(wrapper.text()).toBe('success 100'));
+    const reloading = reload();
+    await nextTick();
+    expect(wrapper.text()).toBe('pending 100');
+    next.resolve(response(200));
+    await reloading;
+    await vi.waitFor(() => expect(wrapper.text()).toBe('success 200'));
+  } finally {
+    wrapper.unmount();
+  }
+});
