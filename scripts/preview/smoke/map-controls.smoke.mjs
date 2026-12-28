@@ -32,21 +32,30 @@ async function expectHitTarget(control) {
     )
     .toBe(true);
 }
+// The rail layout puts Quests and Layers beside the map and hides the map from the bar under it.
+// Older builds have a collapsible map header instead; one smoke copy covers both while they coexist.
+async function hasRailLayout(page) {
+  await expect(page.getByTestId('map-toolbar').first()).toBeVisible();
+  return (await page.getByTestId('map-options-toggle').count()) > 0;
+}
+async function checkRaidTimes(clock) {
+  await expectHitTarget(clock);
+  const times = clock.getByText(/^\d{2}:\d{2}:\d{2}$/);
+  await expect(times).toHaveCount(2);
+  for (const time of await times.all()) await expect(time).toBeVisible();
+}
 async function checkMapHeader(page) {
   const title = page.getByTestId('map-panel-toggle');
   const chevron = page.getByTestId('map-collapse-toggle');
   const clock = page.getByTestId('map-raid-clock');
   await expectHitTarget(title);
   await expectHitTarget(chevron);
-  await expectHitTarget(clock);
+  await checkRaidTimes(clock);
   // Read both rectangles in one frame while the map is still loading and scrolling.
   const [titleBox, clockBox] = await title
     .or(clock)
     .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON()));
   expect(areSeparate(titleBox, clockBox)).toBe(true);
-  const times = clock.getByText(/^\d{2}:\d{2}:\d{2}$/);
-  await expect(times).toHaveCount(2);
-  for (const time of await times.all()) await expect(time).toBeVisible();
   await title.click();
   await expect(chevron).toHaveAttribute('aria-expanded', 'false');
   await expectHitTarget(title);
@@ -57,20 +66,41 @@ async function checkMapHeader(page) {
   await chevron.click();
   await expect(title).toHaveAttribute('aria-expanded', 'true');
 }
-test('The map title and both raid times stay reachable at phone and desktop widths', async ({
-  page,
-}) => {
+// Hiding the map must leave the raid times and the bar that brings it back.
+async function checkMapBar(page) {
+  const clock = page.getByTestId('map-raid-clock');
+  const bar = page.getByTestId('map-resize-handle');
+  const canvas = page.getByTestId('map-canvas').first();
+  await checkRaidTimes(clock);
+  await expectHitTarget(bar);
+  await bar.press('Home');
+  await expect(canvas).toBeHidden();
+  await expect(bar).toHaveAttribute('aria-valuenow', '0');
+  await checkRaidTimes(clock);
+  await expectHitTarget(bar);
+  await bar.press('ArrowDown');
+  await expect(canvas).toBeVisible();
+}
+async function mapLayout(page) {
+  // The rail layout names the map once, as the selected choice in the picker.
+  if (await hasRailLayout(page))
+    return {
+      title: page.getByTestId('task-map-picker').locator('[aria-pressed="true"]'),
+      check: checkMapBar,
+    };
+  return { title: page.getByTestId('map-panel-toggle'), check: checkMapHeader };
+}
+test('The map and both raid times stay reachable at phone and desktop widths', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${origin}/tasks/maps`);
   await dismissFirstUseHint(page);
+  const layout = await mapLayout(page);
   for (const name of ['Ground Zero', 'Streets of Tarkov']) {
-    const title = page.getByTestId('map-panel-toggle');
-    if (name !== 'Ground Zero')
-      await page.getByTestId('task-map-picker').getByText(name, { exact: true }).click();
-    await expect(title).toHaveText(name);
+    if (name !== 'Ground Zero') await pickMap(page, name);
+    await expect(layout.title).toContainText(name);
     for (const width of [390, 320, 1280]) {
       await page.setViewportSize({ width, height: 844 });
-      await checkMapHeader(page);
+      await layout.check(page);
     }
   }
 });
@@ -119,7 +149,7 @@ test('Transit locations toggle independently in inline and fullscreen maps', asy
   await expect(fullscreen.locator('.leaflet-image-layer')).toBeVisible();
   await assertTransits(fullscreen);
   await fullscreen.getByTestId('map-fullscreen-exit').click();
-  await page.getByRole('button', { name: /^Customs(?:\s*\d+)?$/ }).click();
+  await pickMap(page, 'Customs');
   await expect(
     inline.locator('.transit-marker').filter({ hasText: 'Transit to Reserve' })
   ).toHaveCount(1);
@@ -166,6 +196,11 @@ test('Map input preferences take effect immediately and survive reload', async (
     }, modifiers);
   const hint = page.getByTestId('map-scroll-hint');
   const openView = async () => {
+    if (await hasRailLayout(page)) {
+      await page.getByTestId('map-options-toggle').first().click();
+      const panel = page.getByTestId('map-options-panel');
+      return panel.getByRole('tab', { name: 'Settings' }).click();
+    }
     const options = page.getByTestId('map-layers-toggle').first();
     if ((await options.getAttribute('aria-expanded')) !== 'true') await options.click();
     await page.getByTestId('map-layers-panel').getByRole('tab', { name: 'View' }).click();
@@ -196,11 +231,15 @@ function areSeparate(first, second) {
     second.y + second.height <= first.y
   );
 }
+// Builds word the button's accessible name and count differently; the visible map name stays.
+const pickMap = (page, name) =>
+  page.getByTestId('task-map-picker').getByText(name, { exact: true }).click();
 const flip = (value) => (value === 'true' ? 'false' : 'true');
-// Builds with the Map options card have no first-visit popup; older builds still need it dismissed.
+// Builds with the Map options card or the rail layout have no first-visit popup; older builds still need it dismissed.
 async function dismissFirstUseHint(page) {
   await expect(page.getByTestId('map-toolbar').first()).toBeVisible();
   if (await page.getByTestId('map-options').count()) return;
+  if (await hasRailLayout(page)) return;
   await page.getByTestId('map-hint-dismiss').click();
 }
 // Layer rows are checkboxes in the Map options panel and pressed buttons in older builds.
@@ -212,7 +251,7 @@ async function checkPopover(page, control) {
   await page.keyboard.press('Escape');
   await expect(control).toHaveAttribute('data-state', 'closed');
 }
-// The Layers disclosure toggles in place; restore it so later controls keep their layout.
+// The Layers and Map options disclosures toggle in place; restore it so later controls keep their layout.
 async function checkDisclosure(control, expanded) {
   await expect(control).toHaveAttribute('aria-expanded', flip(expanded));
   await control.click();
@@ -222,10 +261,12 @@ async function checkToolbarControl(page, control) {
   await expectHitTarget(control);
   const pressed = await control.getAttribute('aria-pressed');
   const expanded = await control.getAttribute('aria-expanded');
-  const isLayersToggle = (await control.getAttribute('data-testid')) === 'map-layers-toggle';
+  const isDisclosure = ['map-layers-toggle', 'map-options-toggle'].includes(
+    await control.getAttribute('data-testid')
+  );
   await control.click();
   if (pressed !== null) return expect(control).toHaveAttribute('aria-pressed', flip(pressed));
-  if (isLayersToggle) return checkDisclosure(control, expanded);
+  if (isDisclosure) return checkDisclosure(control, expanded);
   return checkPopover(page, control);
 }
 async function checkLayerRow(row) {
@@ -325,7 +366,7 @@ test('Ground Zero floors and toolbar remain operable in normal and fullscreen ma
     await fullscreen.getByTestId('map-fullscreen-exit').click();
     await expect(fullscreen).toBeHidden();
   }
-  await page.getByRole('button', { name: /^Woods(?:\s*\d+)?$/ }).click();
+  await pickMap(page, 'Woods');
   await expect(inline.getByRole('button', { name: 'Garage', exact: true })).toHaveCount(0);
   await expect(inline.locator('.leaflet-image-layer')).toBeVisible();
   for (const [width, height] of [
