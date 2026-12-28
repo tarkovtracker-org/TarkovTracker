@@ -331,7 +331,10 @@ async function shareScreenshots(page) {
   await expect(page.getByTestId('map-team-positions-own-color')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByTestId('map-raid-position-toggle').click();
-  await page.getByRole('button', { name: 'Choose screenshots folder' }).click();
+  const choose = page.getByRole('button', { name: 'Choose screenshots folder' });
+  await choose.scrollIntoViewIfNeeded();
+  await expect(choose).toBeInViewport({ ratio: 0.9 });
+  await choose.click();
   await expect(page.getByTestId('map-raid-position-status')).toBeVisible();
 }
 async function setSupport(admin, userId, status) {
@@ -364,6 +367,7 @@ testWithTeam(
       await expect(page.getByTestId('map-team-positions-list')).toBeVisible();
       await expect(locked(page)).toHaveCount(0);
     }
+    await owner.page.setViewportSize({ width: 1280, height: 480 });
     await shareScreenshots(owner.page);
     await takeScreenshot(
       owner.page,

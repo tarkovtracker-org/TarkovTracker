@@ -26,7 +26,9 @@
       </span>
     </button>
     <template #content>
-      <div class="w-72 max-w-[calc(100vw-2rem)] space-y-3 p-3">
+      <div
+        class="max-h-(--reka-popover-content-available-height) w-72 max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto overscroll-contain p-3"
+      >
         <p class="text-surface-100 text-sm font-semibold">
           {{ t('maps.raid_position.screenshot_title') }}
         </p>
