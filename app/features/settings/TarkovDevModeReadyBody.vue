@@ -63,6 +63,14 @@
             {{ achievementCount }}
           </dd>
         </div>
+        <div v-if="modifierCount !== undefined">
+          <dt class="text-surface-400 text-xs">
+            {{ $t('settings.tarkov_dev_import.modifiers_label') }}
+          </dt>
+          <dd class="text-surface-100 text-sm font-semibold tabular-nums">
+            {{ modifierCount }}
+          </dd>
+        </div>
       </dl>
     </div>
     <TarkovDevSkillsList
@@ -126,6 +134,7 @@
     isAging: boolean;
     skills: ReadonlyArray<{ id: string; value: number }>;
     achievementCount?: number;
+    modifierCount?: number;
     profileUrl?: string;
     refreshing: boolean;
     refreshDisabled: boolean;

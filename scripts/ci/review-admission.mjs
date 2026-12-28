@@ -21,12 +21,9 @@ import {
 } from './review-admission-coderabbit.mjs';
 import { crowdinEligibility } from './review-admission-crowdin.mjs';
 import { dependencyEligibility } from './review-admission-dependencies.mjs';
+import { unlinkedReviewTarget } from './review-admission-fork-review.mjs';
 import { requireQueueIssuer, requireReceiptIssuer } from './review-admission-issuer.mjs';
-import {
-  linkedReviewTarget,
-  recoverMergedReview,
-  unlinkedReview,
-} from './review-admission-merged-review.mjs';
+import { linkedReviewTarget, unlinkedReview } from './review-admission-merged-review.mjs';
 import {
   admissionDecision,
   AdmissionHeld,
@@ -273,7 +270,7 @@ async function targets(github, context, signal) {
 async function signalTargets(github, context, signal) {
   const run = signal ?? (await validatedSignalRun(github, context));
   if (run.event === 'check_suite') return suiteTargets(github, context.repo, run);
-  if (unlinkedReview(run)) return [await recoverMergedReview(github, context, run)];
+  if (unlinkedReview(run)) return [await unlinkedReviewTarget(github, context, run)];
   const [target] = linkedPullTarget(run.pull_requests, context.repo);
   return [await linkedReviewTarget(github, context, run, target)];
 }

@@ -1,10 +1,27 @@
 <template>
-  <AppTooltip :text="t('maps.help.actions.floor')" :content="{ side: 'right' }">
+  <AppTooltip
+    :text="currentFloorOnly ? t('maps.layers.off_floor_hidden') : t('maps.help.actions.floor')"
+    :content="{ side: 'right' }"
+  >
     <div
       class="bg-surface-850/95 border-line-subtle pointer-events-auto flex max-h-full min-h-0 shrink-0 flex-col gap-1 rounded-lg border p-1.5 shadow-lg @max-[30rem]:w-full"
-      :class="{ '@max-[30rem]:flex-row @max-[30rem]:items-center': !activeGroup }"
+      :class="{
+        '@max-[30rem]:flex-row @max-[30rem]:items-center': !activeGroup && !currentFloorOnly,
+      }"
     >
-      <span class="text-surface-300 px-1 text-[11px] font-semibold tracking-wide uppercase">
+      <button
+        v-if="currentFloorOnly"
+        type="button"
+        data-testid="map-floor-filter"
+        :aria-label="t('maps.layers.clear_floor_filter')"
+        class="bg-warning-500/15 text-warning-200 hover:bg-warning-500/25 focus-visible:ring-warning-300 flex min-h-8 shrink-0 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none"
+        @click="clearFloorFilter"
+      >
+        <UIcon name="i-mdi-eye-off-outline" class="size-4 shrink-0" aria-hidden="true" />
+        {{ t('maps.layers.this_floor_only') }}
+        <UIcon name="i-mdi-close" class="size-4 shrink-0" aria-hidden="true" />
+      </button>
+      <span v-else class="text-surface-300 px-1 text-[11px] font-semibold tracking-wide uppercase">
         {{ t('maps.floors') }}
       </span>
       <div
@@ -64,6 +81,7 @@
     selectedFloor: string;
     groups?: MapFloorGroup[];
   }>();
+  const currentFloorOnly = defineModel<boolean>('currentFloorOnly', { default: false });
   const emit = defineEmits<{ select: [floor: string] }>();
   const { t } = useI18n();
   const activeGroup = computed(() =>
@@ -76,13 +94,17 @@
   // The list scrolls on decks with many floors; keep a floor chosen elsewhere (raid follow,
   // wheel shortcut) in view.
   const floorList = useTemplateRef<HTMLElement>('floorList');
+  const selectedButton = () => floorList.value?.querySelector<HTMLElement>('[aria-pressed="true"]');
+  async function clearFloorFilter() {
+    currentFloorOnly.value = false;
+    await nextTick();
+    selectedButton()?.focus({ preventScroll: true });
+  }
   watch(
     () => props.selectedFloor,
     async () => {
       await nextTick();
-      floorList.value
-        ?.querySelector<HTMLElement>('[aria-pressed="true"]')
-        ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      selectedButton()?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
   );
 </script>

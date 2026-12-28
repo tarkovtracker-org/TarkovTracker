@@ -397,6 +397,24 @@ through the Nitro proxy `/api/tarkov-dev/profile`, which layers cost and abuse c
   PvP and PvE imports ignore the window.
   Seasonal EFT-log imports use the event and active-season safeguards specified in [EFT log import](#eft-log-import).
 
+### Seasonal modifiers
+
+A Seasonal snapshot lists the player's modifiers in `selectedSeasonalPerkIds`, mixed with the
+season's rules for everyone. It holds one season only: once Tarkov.dev refreshes the profile in a
+new season, the earlier picks are gone from it. `app/utils/seasonPicks.ts` removes the rules and
+finds the season from them, because each season had rules the other did not. Without such a rule,
+the snapshot's `updated` time must fall inside the active season, or nothing is imported.
+
+- After a Seasonal import saves, its picks are saved separately. A failure there is reported beside
+  the import and never fails or delays it. A profile without personal picks changes nothing.
+- A profile from another season still offers **Import modifiers only**, which fetches the snapshot
+  with `allowStale`. It never touches progress, and it is how Season 1 picks are imported.
+- Importing a season again replaces that season's imported picks.
+- Season 2 picks also fill the planner's saved build when that build is empty. A different saved
+  build is kept until the player chooses **Replace my build**. For accounts, inserts ignore
+  conflicts and updates require an empty plan at write time, so another tab's saved build
+  survives the import. Season 1 picks never enter the planner.
+
 ## EFT log import
 
 EFT log import restores explicit quest notification states in PvP, PvE, and active Seasonal

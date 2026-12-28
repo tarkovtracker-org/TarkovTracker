@@ -12,6 +12,7 @@
     </div>
     <template v-else>
       <section class="border-line bg-surface-900/60 space-y-4 rounded-2xl border p-3 sm:p-5">
+        <AmmoSearch v-model="filters.search" />
         <AmmoScatterPlot v-model="filters.caliber" :rows="filtered" :legend="legend" />
         <div class="border-line flex flex-wrap items-center gap-x-5 gap-y-3 border-t pt-4 text-sm">
           <label class="flex items-center gap-2">
@@ -71,11 +72,12 @@
   import PageHeader from '@/components/ui/PageHeader.vue';
   import { resolveTraderUnlock } from '@/features/dashboard/traderLockStatus';
   import { useTraderLockDeps } from '@/features/dashboard/useTraderLockDeps';
-  import { ammoSummary } from '@/features/resources/ammoAvailability';
+  import { ammoSummary, matchesRound } from '@/features/resources/ammoAvailability';
   import AmmoLevelPreview from '@/features/resources/AmmoLevelPreview.vue';
   import AmmoOfferSummary from '@/features/resources/AmmoOfferSummary.vue';
   import { ammoLegend, damageMode } from '@/features/resources/ammoPlot';
   import AmmoScatterPlot from '@/features/resources/AmmoScatterPlot.vue';
+  import AmmoSearch from '@/features/resources/AmmoSearch.vue';
   import AmmoStatsTable from '@/features/resources/AmmoStatsTable.vue';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { useTarkovStore } from '@/stores/useTarkov';
@@ -110,6 +112,7 @@
     max_price: t('page.ammo.max_price'),
   }));
   const defaults = () => ({
+    search: '',
     caliber: '',
     ready: false,
     total: false,
@@ -122,8 +125,9 @@
     if (!next.has(filters.value.caliber)) filters.value.caliber = '';
   });
   const filtered = computed(() => {
-    const { caliber, ready, total, min_damage, min_penetration, max_price } = filters.value;
+    const { search, caliber, ready, total, min_damage, min_penetration, max_price } = filters.value;
     return summary.value.stats
+      .filter((row) => matchesRound(row, search))
       .filter((row) => !caliber || row.caliber === caliber)
       .filter((row) => !ready || row.offer?.status === 'ready')
       .map((row) => damageMode(row, total))

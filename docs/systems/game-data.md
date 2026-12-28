@@ -43,6 +43,13 @@ Plans and shared links from before launch store `preview:untar-control:*` IDs or
 migrated; a plan is rewritten with live IDs the next time the user changes it. Keep every entry in
 that map. A saved plan whose picks are now incompatible stays intact, and the planner names the pairs to fix.
 
+Imported in-game picks are separate from the plan (`seasonPicksStore.ts`). `season_modifier_picks`
+keeps one row per account and season; guests keep theirs in the current browser, and they are not
+copied to an account on sign-in. The Season 1 tab highlights the viewer's own picks. `?kord=` opens
+that tab with a shared set of Season 1 modifier IDs, and `?untar=` opens a shared Season 2 set.
+Opening either link saves nothing. How picks are imported is covered in
+[Tarkov.dev profile import](imports.md#seasonal-modifiers).
+
 Collapsed modifier groups are a display preference saved only in the current browser.
 Search and filters show matches from collapsed groups.
 

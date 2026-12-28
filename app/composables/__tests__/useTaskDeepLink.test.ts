@@ -196,7 +196,6 @@ describe('useTaskDeepLink', () => {
     const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
     const taskDeepLink = useTaskDeepLink({
       filteredTasks: ref([]),
-      leafletMapRef: ref(null),
     });
     await taskDeepLink.handleTaskQueryParam();
     expect(setOnlyTasksWithRequiredKeys).not.toHaveBeenCalled();
@@ -215,7 +214,6 @@ describe('useTaskDeepLink', () => {
     const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
     const taskDeepLink = useTaskDeepLink({
       filteredTasks: ref([]),
-      leafletMapRef: ref(null),
     });
     await taskDeepLink.handleTaskQueryParam();
     expect(setOnlyTasksWithRequiredKeys).toHaveBeenCalledWith(false);
@@ -239,7 +237,6 @@ describe('useTaskDeepLink', () => {
         const link = useTaskDeepLink({
           filteredTasks: ref(isVisible ? metadataTasks.value : []),
           expandMapPanel,
-          leafletMapRef: ref(null),
         });
         await link.handleTaskQueryParam();
         expect(link.pinnedTaskId.value).toBe(task.id);
@@ -280,7 +277,7 @@ describe('useTaskDeepLink', () => {
       defineComponent({
         setup() {
           useTaskRouteSync({ maps, traders: ref([]) });
-          const link = useTaskDeepLink({ filteredTasks, leafletMapRef: ref(null), expandMapPanel });
+          const link = useTaskDeepLink({ filteredTasks, expandMapPanel });
           watch(
             tasksLoading,
             (loading) => {
@@ -325,7 +322,6 @@ describe('useTaskDeepLink', () => {
     const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
     const link = useTaskDeepLink({
       filteredTasks: ref(metadataTasks.value),
-      leafletMapRef: ref(null),
     });
     const element = document.createElement('div');
     element.id = `task-${task.id}`;
@@ -351,7 +347,6 @@ describe('useTaskDeepLink', () => {
     const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
     const taskDeepLink = useTaskDeepLink({
       filteredTasks: ref(metadataTasks.value),
-      leafletMapRef: ref(null),
     });
     await taskDeepLink.handleTaskQueryParam();
     expect(replace).toHaveBeenCalledWith({
@@ -367,7 +362,6 @@ describe('useTaskDeepLink', () => {
     const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
     const taskDeepLink = useTaskDeepLink({
       filteredTasks: ref(metadataTasks.value),
-      leafletMapRef: ref(null),
     });
     await taskDeepLink.handleTaskQueryParam();
     expect(replace).toHaveBeenNthCalledWith(1, { query: { task: 'task-on-map', q: undefined } });
@@ -389,7 +383,6 @@ describe('useTaskDeepLink', () => {
     const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
     const taskDeepLink = useTaskDeepLink({
       filteredTasks: ref(metadataTasks.value),
-      leafletMapRef: ref(null),
     });
     const deepLink = taskDeepLink.handleTaskQueryParam();
     landEarlierWrite();
@@ -410,7 +403,6 @@ describe('useTaskDeepLink', () => {
     const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
     const taskDeepLink = useTaskDeepLink({
       filteredTasks: ref(metadataTasks.value),
-      leafletMapRef: ref(null),
     });
     const deepLink = taskDeepLink.handleTaskQueryParam();
     routeState.path = '/hideout';
@@ -434,7 +426,6 @@ describe('useTaskDeepLink', () => {
     const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
     const taskDeepLink = useTaskDeepLink({
       filteredTasks: ref(metadataTasks.value),
-      leafletMapRef: ref(null),
     });
     await taskDeepLink.handleTaskQueryParam();
     expect(taskDeepLink.pinnedTaskId.value).toBe('task-visible');
@@ -461,7 +452,6 @@ describe('useTaskDeepLink', () => {
         filteredTasks: computed(() =>
           preferenceState.taskSecondaryView === expected ? metadataTasks.value : []
         ),
-        leafletMapRef: ref(null),
       });
       await link.handleTaskQueryParam();
       expect(setTaskSecondaryView).toHaveBeenCalledWith(expected);
@@ -493,7 +483,7 @@ describe('useTaskDeepLink', () => {
         element.scrollIntoView = vi.fn();
         document.body.appendChild(element);
         const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
-        const link = useTaskDeepLink({ filteredTasks, leafletMapRef: ref(null) });
+        const link = useTaskDeepLink({ filteredTasks });
         await link.handleTaskQueryParam();
         expect(link.pinnedTask.value?.id).toBe(task.id);
         expect(routeState.query.task).toBeUndefined();
@@ -518,7 +508,6 @@ describe('useTaskDeepLink', () => {
       const filteredTasks = ref<Task[]>(metadataTasks.value);
       const taskDeepLink = useTaskDeepLink({
         filteredTasks,
-        leafletMapRef: ref(null),
       });
       const handleTaskQueryParamPromise = taskDeepLink.handleTaskQueryParam();
       await vi.advanceTimersByTimeAsync(50);
@@ -551,7 +540,6 @@ describe('useTaskDeepLink', () => {
       const filteredTasks = ref<Task[]>([]);
       const taskDeepLink = useTaskDeepLink({
         filteredTasks,
-        leafletMapRef: ref(null),
       });
       const taskElement = document.createElement('div');
       taskElement.id = 'task-task-filter-delay';
@@ -580,7 +568,7 @@ describe('useTaskDeepLink', () => {
   it('ignores links to unknown tasks', async () => {
     applyRouteQuery({ task: 'missing-task', q: 'mole' });
     const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
-    const link = useTaskDeepLink({ filteredTasks: ref([]), leafletMapRef: ref(null) });
+    const link = useTaskDeepLink({ filteredTasks: ref([]) });
     await link.handleTaskQueryParam();
     expect(replace).not.toHaveBeenCalled();
     expect(setTaskPrimaryView).not.toHaveBeenCalled();
@@ -630,7 +618,7 @@ describe('useTaskDeepLink', () => {
     applyRouteQuery({ task: linked.id });
     appendTaskElement(linked.id);
     const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
-    const link = useTaskDeepLink({ filteredTasks: ref([linked]), leafletMapRef: ref(null) });
+    const link = useTaskDeepLink({ filteredTasks: ref([linked]) });
     await link.handleTaskQueryParam();
     const setters = { setShowLightkeeperTasks, setHideNonKappaTasks, setShowNonSpecialTasks };
     for (const [setterName, setter] of Object.entries(setters)) {
@@ -695,7 +683,7 @@ describe('useTaskDeepLink', () => {
         })
       );
       const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
-      const link = useTaskDeepLink({ filteredTasks, leafletMapRef: ref(null) });
+      const link = useTaskDeepLink({ filteredTasks });
       await link.handleTaskQueryParam();
       expect(filteredTasks.value.map(({ id }) => id)).toEqual([linked.id]);
       expect({
@@ -719,38 +707,45 @@ describe('useTaskDeepLink', () => {
     applyRouteQuery({ task: linked.id });
     appendTaskElement(linked.id);
     const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
-    const link = useTaskDeepLink({ filteredTasks: ref([linked]), leafletMapRef: ref(null) });
+    const link = useTaskDeepLink({ filteredTasks: ref([linked]) });
     await link.handleTaskQueryParam();
     expect(setOnlyTasksWithRequiredKeys).not.toHaveBeenCalled();
     expect(preferenceState.onlyTasksWithRequiredKeys).toBe(true);
     link.cleanup();
   });
-  it('leaves task filters alone for an objective link and opens its map popup', async () => {
-    preferenceState.showNonSpecialTasks = false;
-    preferenceState.taskSecondaryView = 'available';
-    const linked = { id: 'objective-task', name: 'Objective task', requiredKeys: [] } as Task;
-    metadataTasks.value = [linked];
-    applyRouteQuery({ task: linked.id, highlightObjective: 'objective-1' });
-    appendTaskElement(linked.id);
-    const objective = document.createElement('div');
-    objective.id = 'objective-objective-1';
-    objective.scrollIntoView = vi.fn();
-    document.body.appendChild(objective);
-    const activateObjectivePopup = vi.fn(() => true);
-    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
-    const link = useTaskDeepLink({
-      filteredTasks: ref([linked]),
-      leafletMapRef: ref({ activateObjectivePopup, closeActivePopup: vi.fn() }),
-    });
-    await link.handleTaskQueryParam();
-    expect(setShowNonSpecialTasks).not.toHaveBeenCalled();
-    expect(setTaskSecondaryView).not.toHaveBeenCalled();
-    expect(setTaskPrimaryView).not.toHaveBeenCalled();
-    expect(objective.scrollIntoView).toHaveBeenCalled();
-    expect(objective.classList.contains('objective-highlight')).toBe(true);
-    expect(activateObjectivePopup).toHaveBeenCalledWith('objective-1');
-    expect(trackFocusedTaskVisible).toHaveBeenCalledWith(linked.id);
-    expect(replace).toHaveBeenLastCalledWith({ query: { status: 'available' } });
-    link.cleanup();
-  });
+  it.each([
+    { path: '/tasks/maps', opens: [['objective-1']] },
+    { path: '/tasks', opens: [] },
+  ])(
+    'leaves filters alone for an objective link; popups on $path: $opens',
+    async ({ path, opens }) => {
+      routeState.path = path;
+      preferenceState.showNonSpecialTasks = false;
+      preferenceState.taskSecondaryView = 'available';
+      const linked = { id: 'objective-task', name: 'Objective task', requiredKeys: [] } as Task;
+      metadataTasks.value = [linked];
+      applyRouteQuery({ task: linked.id, highlightObjective: 'objective-1' });
+      appendTaskElement(linked.id);
+      const objective = document.createElement('div');
+      objective.id = 'objective-objective-1';
+      objective.scrollIntoView = vi.fn();
+      document.body.appendChild(objective);
+      const openObjectivePopup = vi.fn();
+      const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+      const link = useTaskDeepLink({
+        filteredTasks: ref([linked]),
+        openObjectivePopup,
+      });
+      await link.handleTaskQueryParam();
+      expect(setShowNonSpecialTasks).not.toHaveBeenCalled();
+      expect(setTaskSecondaryView).not.toHaveBeenCalled();
+      expect(setTaskPrimaryView).not.toHaveBeenCalled();
+      expect(objective.scrollIntoView).toHaveBeenCalled();
+      expect(objective.classList.contains('objective-highlight')).toBe(true);
+      expect(openObjectivePopup.mock.calls).toEqual(opens);
+      expect(trackFocusedTaskVisible).toHaveBeenCalledWith(linked.id);
+      expect(replace).toHaveBeenLastCalledWith({ query: { status: 'available' } });
+      link.cleanup();
+    }
+  );
 });

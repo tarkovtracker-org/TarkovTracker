@@ -26,6 +26,7 @@
       </div>
     </div>
     <ProfileTraderStrip v-if="showTraders" :standings="traderStandings" />
+    <ProfileModifiersCard v-if="showModifiers" :picks="seasonPicks" :can-import="canImportPicks" />
     <ProfileActivityCard
       v-if="showActivity"
       :heatmap="heatmap"
@@ -43,6 +44,7 @@
 <script setup lang="ts">
   import ProfileActivityCard from '@/features/profile/ProfileActivityCard.vue';
   import ProfileEndgameCard from '@/features/profile/ProfileEndgameCard.vue';
+  import ProfileModifiersCard from '@/features/profile/ProfileModifiersCard.vue';
   import ProfileProgressStrip, {
     type ProgressStripTile,
   } from '@/features/profile/ProfileProgressStrip.vue';
@@ -60,12 +62,16 @@
     ProfileDetailTab,
     TimelineTone,
   } from '@/features/profile/profileTypes';
+  import type { PicksBySeason } from '@/utils/seasonPicks';
   interface Props {
     progressTiles: readonly ProgressStripTile[];
     showcaseAchievements: readonly ShowcaseAchievement[];
     earnedAchievementsCount: number;
     totalAchievementsCount: number;
     traderStandings: readonly TraderStanding[];
+    /** In-game modifiers by season. Empty outside the Seasonal profile. */
+    seasonPicks: PicksBySeason;
+    canImportPicks: boolean;
     heatmap: readonly (readonly HeatmapCell[])[];
     days: ReturnType<typeof dailyActivity>;
     hiddenModules: readonly ProfileModuleKey[];
@@ -92,6 +98,10 @@
   const showEndgame = computed(() => isVisible('endgame'));
   const showTrophies = computed(() => isVisible('trophies'));
   const showTraders = computed(() => isVisible('traders'));
+  const showModifiers = computed(
+    () =>
+      isVisible('modifiers') && (props.canImportPicks || Object.keys(props.seasonPicks).length > 0)
+  );
   const showActivity = computed(() => isVisible('activity'));
   const endgameColClass = computed(() => (showTrophies.value ? 'xl:col-span-5' : 'xl:col-span-12'));
   const rightColClass = computed(() => (showEndgame.value ? 'xl:col-span-7' : 'xl:col-span-12'));

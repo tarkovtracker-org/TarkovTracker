@@ -76,6 +76,8 @@
         :earned-achievements-count="earnedAchievements.length"
         :total-achievements-count="achievementsList.length"
         :trader-standings="traderStandings"
+        :season-picks="seasonPicks"
+        :can-import-picks="canImportPicks"
         :heatmap="activityHeatmap"
         :days="days"
         :hidden-modules="activeCustomization.hiddenModules"
@@ -195,6 +197,7 @@
   import { useAchievements } from '@/features/profile/useAchievements';
   import { useProfileTaskMetadata } from '@/features/profile/useProfileTaskMetadata';
   import { usePublishedProfileAppearance } from '@/features/profile/usePublishedProfileAppearance';
+  import { useOwnSeasonPicks } from '@/features/seasonal-modifiers/seasonPicksStore';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
@@ -249,6 +252,7 @@
   } from '@/features/profile/profileTypes';
   import type { UserProgressData } from '@/types/progress';
   import type { Task } from '@/types/tarkov';
+  import type { PicksBySeason } from '@/utils/seasonPicks';
   const TIMELINE_LIMIT = 24;
   const DEFAULT_PROGRESS_DATA: UserProgressData = {
     displayName: null,
@@ -272,6 +276,7 @@
     mode: GameMode;
     profilePublic?: boolean;
     appearance?: unknown;
+    seasonPicks?: PicksBySeason;
     tarkovDevProfileUrl?: string;
     publicModes?: GameMode[];
     supporterBadge?: unknown;
@@ -454,6 +459,7 @@
     (sharedPublicModes.value?.includes(mode) ?? !sharedProfileLoading.value);
   const sharedProfileError = ref<string | null>(null);
   const sharedAppearance = shallowRef(DEFAULT_PROFILE_CUSTOMIZATION);
+  const sharedSeasonPicks = shallowRef<PicksBySeason>({});
   const sharedTarkovDevProfileUrl = ref<string>();
   const sharedProfileEdition = ref<number | null>(null);
   const sharedProfileData = ref<UserProgressData | null>(null);
@@ -488,6 +494,7 @@
     sharedHoliday.value = false;
     sharedFounderHoliday.value = false;
     sharedAppearance.value = DEFAULT_PROFILE_CUSTOMIZATION;
+    sharedSeasonPicks.value = {};
     sharedTarkovDevProfileUrl.value = undefined;
     sharedProfileEdition.value = null;
   };
@@ -506,6 +513,7 @@
     sharedHoliday.value = response.christmas2026 === true;
     sharedFounderHoliday.value = response.founderChristmas2026 === true;
     sharedAppearance.value = sanitizeProfileCustomization(response.appearance);
+    sharedSeasonPicks.value = response.seasonPicks ?? {};
     sharedTarkovDevProfileUrl.value = response.tarkovDevProfileUrl;
     sharedProfilePublic.value = response.visibility === 'public' || response.profilePublic === true;
     if (mode === 'default') selectedMode.value = response.mode;
@@ -786,6 +794,13 @@
   const activeCustomization = computed(() =>
     isViewingSharedProfile.value ? sharedAppearance.value : customization.value
   );
+  const ownSeasonPicks = useOwnSeasonPicks();
+  const isSeasonalProfile = computed(() => selectedMode.value === GAME_MODES.SEASONAL);
+  const canImportPicks = computed(() => isSeasonalProfile.value && !isViewingSharedProfile.value);
+  const seasonPicks = computed(() => {
+    if (!isSeasonalProfile.value) return {};
+    return isViewingSharedProfile.value ? sharedSeasonPicks.value : ownSeasonPicks.value;
+  });
   const relevantTasks = computed<Task[]>(() => {
     const faction = modeFaction.value;
     const factionFiltered = profileTasks.value.filter((task) => {

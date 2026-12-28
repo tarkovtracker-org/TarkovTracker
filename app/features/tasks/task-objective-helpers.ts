@@ -35,8 +35,8 @@ function hasGpsFallback(target: TaskObjective, objective: TaskObjective): boolea
  * Used to determine if the "Jump To Map" button should be shown.
  *
  * Returns true when we have actual coordinate data to jump to:
- * - Zones with non-empty outline arrays
- * - PossibleLocations with non-empty positions arrays
+ * - Zones on a map with an outline of three or more points, or a position
+ * - PossibleLocations on a map with non-empty positions arrays
  * - GPS fallback coordinates from metadata store
  *
  * @param objective - The basic objective from props

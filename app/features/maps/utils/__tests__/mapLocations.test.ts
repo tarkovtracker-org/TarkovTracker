@@ -35,9 +35,9 @@ describe('hasObjectiveGpsPoint', () => {
       { objectiveID: 'no-coordinates' },
     ],
   };
-  it('needs an x or a y coordinate', () => {
-    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'x-only', taskId: 'task-1' })).toBe(true);
-    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'y-only', taskId: 'task-1' })).toBe(true);
+  it('needs both x and y coordinates', () => {
+    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'x-only', taskId: 'task-1' })).toBe(false);
+    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'y-only', taskId: 'task-1' })).toBe(false);
     expect(hasObjectiveGpsPoint(objectiveGps, { id: 'no-coordinates', taskId: 'task-1' })).toBe(
       false
     );
@@ -49,25 +49,33 @@ describe('hasObjectiveGpsPoint', () => {
   });
 });
 describe('hasObjectiveCoordinates', () => {
-  it('accepts zones with an outline or possible locations with positions', () => {
-    expect(hasObjectiveCoordinates({ id: 'o', zones: [{}, { outline: [point] }] })).toBe(true);
-    expect(hasObjectiveCoordinates({ id: 'o', possibleLocations: [{ positions: [point] }] })).toBe(
-      true
-    );
+  const map = { id: 'customs' };
+  it.each<[string, Partial<TaskObjective>, boolean]>([
+    ['an outline of three points', { zones: [{ map, outline: [point, point, point] }] }, true],
+    ['a position without an outline', { zones: [{ map, position: point }] }, true],
+    [
+      'a short outline with a position',
+      { zones: [{ map, outline: [point], position: point }] },
+      true,
+    ],
+    ['a possible location', { possibleLocations: [{ map, positions: [point] }] }, true],
+    ['a short outline alone', { zones: [{ map, outline: [point, point] }] }, false],
+    ['a zone without a map', { zones: [{ position: point }] }, false],
+    ['a location without a map', { possibleLocations: [{ positions: [point] }] }, false],
+    [
+      'empty lists',
+      { zones: [{ map, outline: [] }], possibleLocations: [{ map, positions: [] }] },
+      false,
+    ],
+    ['no location data', {}, false],
+  ])('%s', (_shape, places, drawable) => {
+    expect(hasObjectiveCoordinates({ id: 'o', ...places })).toBe(drawable);
   });
-  it('rejects empty, missing or malformed location data', () => {
-    expect(hasObjectiveCoordinates({ id: 'o' })).toBe(false);
-    expect(
-      hasObjectiveCoordinates({
-        id: 'o',
-        zones: [{ outline: [] }, { position: point }],
-        possibleLocations: [{ positions: [] }, {}],
-      })
-    ).toBe(false);
+  it('rejects malformed location data', () => {
     const malformed = {
       id: 'o',
       zones: [null],
-      possibleLocations: { positions: [point] },
+      possibleLocations: { map, positions: [point] },
     } as unknown as TaskObjective;
     expect(hasObjectiveCoordinates(malformed)).toBe(false);
   });
@@ -114,9 +122,12 @@ describe('getObjectiveMapIds', () => {
       'customs',
     ]);
   });
-  it('falls back to the maps listed for the objective', () => {
+  it('falls back to listed maps only with a complete GPS point for this objective', () => {
     const objective = { id: 'obj-1', taskId: 'task-1', possibleLocations: [{}] };
-    expect(getObjectiveMapIds(objective, objectiveMaps)).toEqual(['customs', 'shoreline']);
+    const gps = { 'task-1': [{ objectiveID: 'obj-1', x: 0, y: 0 }] };
+    expect(getObjectiveMapIds(objective, objectiveMaps)).toEqual([]);
+    expect(getObjectiveMapIds({ ...objective, id: 'obj-2' }, objectiveMaps, gps)).toEqual([]);
+    expect(getObjectiveMapIds(objective, objectiveMaps, gps)).toEqual(['customs', 'shoreline']);
   });
   it('has no map without a task, a known location or a listed map id', () => {
     expect(

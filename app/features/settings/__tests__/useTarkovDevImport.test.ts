@@ -100,6 +100,18 @@ vi.mock('@/utils/tarkovDevProfileParser', async (importOriginal) => ({
   recordImportCompletion: mockRecordImportCompletion,
   parseTarkovDevProfile: mockParseTarkovDevProfile,
 }));
+const importPicks = vi.fn();
+vi.mock('@/features/seasonal-modifiers/useSeasonPicksImport', () => ({
+  useSeasonPicksImport: () => ({
+    outcome: ref(null),
+    replacing: ref(false),
+    importPicks,
+    replaceBuild: vi.fn(),
+    fail: vi.fn(),
+    reset: vi.fn(),
+  }),
+}));
+const modifierPick = 'a'.repeat(24);
 const createImportData = (
   overrides: Partial<TarkovDevImportResult> = {}
 ): TarkovDevImportResult => ({
@@ -701,6 +713,56 @@ describe('useTarkovDevImport', () => {
     });
     afterEach(() => {
       tracking.seasonalOpen = false;
+    });
+    it('imports modifiers only after the Seasonal progress is saved', async () => {
+      mockParseTarkovDevProfile.mockReturnValue({
+        data: createImportData({ seasonalModifierIds: [modifierPick], updatedAt: IN_SEASON }),
+        ok: true,
+      });
+      const composable = await loadComposable();
+      await composable.parseProfileUrl(url);
+      tarkovStore.saveProgressNow.mockResolvedValueOnce(false);
+      await composable.confirmImport('seasonal');
+      expect(importPicks).not.toHaveBeenCalled();
+      await composable.parseProfileUrl(url);
+      await composable.confirmImport('seasonal');
+      expect(composable.importState.value).toBe('success');
+      expect(importPicks).toHaveBeenCalledWith(
+        { season: ACTIVE_SEASON.number, ids: [modifierPick] },
+        expect.any(Function)
+      );
+    });
+    it('imports only the modifiers from a profile of another season', async () => {
+      mockParseTarkovDevProfile.mockReturnValue({
+        data: createImportData({ tarkovUid: 8560316, updatedAt: SEASON_START - 1 }),
+        ok: true,
+      });
+      const composable = await loadComposable();
+      const { seasonModifiers } = composable;
+      expect(seasonModifiers.otherSeasonSource.value).toBeNull();
+      await composable.parseProfileUrl(url);
+      expect(composable.importErrorCode.value).toBe('profile_other_season');
+      expect(seasonModifiers.otherSeasonSource.value?.tarkovUid).toBe(8560316);
+      const seasonOneRule = '69c41a86383fc5c9ad03f3d5';
+      mockParseTarkovDevProfile.mockReturnValue({
+        data: createImportData({
+          seasonalModifierIds: [seasonOneRule, modifierPick],
+          updatedAt: SEASON_START - 1,
+        }),
+        ok: true,
+      });
+      await seasonModifiers.importOtherSeason('token');
+      expect(mockFetch.mock.lastCall?.[1]).toMatchObject({
+        query: { allowStale: '1' },
+        headers: { 'x-turnstile-token': 'token' },
+      });
+      expect(importPicks).toHaveBeenCalledWith(
+        { season: 1, ids: [modifierPick] },
+        expect.any(Function)
+      );
+      expectNothingApplied();
+      composable.reset();
+      expect(seasonModifiers.otherSeasonSource.value).toBeNull();
     });
     const outside: [string, number | null][] = [
       ['captured before the season', SEASON_START - 1],

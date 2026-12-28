@@ -577,10 +577,12 @@ would have on its own floor. [Zone styles](../../app/features/maps/utils/objecti
 apply this reduction after hover and task highlighting.
 
 On multi-floor maps, **Map options → View → Hide off-floor pins and zones** filters
-task points, zones and location markers before rendering and stacking. The option defaults to off and is saved locally as
-`map_current_floor_only`. Unknown heights remain visible. The filter follows the selected
-floor, including changes from raid Follow when the position resolves to one floor. The
-player marker stays visible so users can return to their position.
+task points, zones and location markers before rendering and stacking. While active, the floor picker
+shows **This floor only**. Select it to restore off-floor pins and zones without changing floors.
+The option defaults to off and is saved locally as `map_current_floor_only`. Unknown heights
+remain visible. The filter follows the selected floor, including changes from raid Follow
+when the position resolves to one floor. The player marker stays visible so users can return
+to their position.
 
 ## Extract requirement cues and details
 
@@ -707,9 +709,10 @@ to zoom instead of scrolling the page. The nonblocking hint appears once by defa
 when zoom needs a modifier. Help lists active shortcuts; floor buttons and zoom buttons stay
 available when their gestures are disabled.
 
-`app/features/maps/utils/markerGlyphs.ts` anchors pins at their tips. Over the first two zoom
-levels above the fitted view, doors grow from about 20 to 24 px wide and other location pins
-from 24 to about 29 px. The 30 × 36 px hit area and text size stay constant. PMC, Scav,
+[Map pins](../../app/features/maps/utils/markerGlyphs.ts) grow with [map zoom](../../app/features/maps/LeafletMap.vue)
+while their hit areas and text size stay constant. Extracts have smaller pins and compact labels.
+When an extract shares a spot with an objective, its head moves above the objective and its name below it.
+PMC, Scav,
 co-op and transit use distinct glyphs. Shared and unknown extracts share the exit glyph but
 keep their classification and colors. Names show on hover, tap, zoom or Always show names.
 Zoom and Always show names skip spawn pins (every one reads "PMC Spawn") and pins on other
@@ -733,6 +736,14 @@ objective from a task card or the required items summary scrolls the page only a
 whole map needs, centers the objective and zooms in until its marker
 stands alone. If another objective shares its spot, such as one directly above on another floor, the
 marker shows the jump target instead of the number while the popup is open.
+At most one jump or objective link is pending (`useMapObjectivePopup.ts`). Its popup opens when the
+finished map reports a marker draw through `objectiveDraw`, which stays 0 while the map or its
+artwork loads. A new jump replaces the pending one. Choosing another map, closing the map or leaving
+the page drops it, but the jump's own map switch does not. After 10 seconds it is dropped with a
+warning. A jump to a merged variant, such as Night Factory, selects the map that the picker lists.
+Task-card jump buttons, markers and jump targets share the drawable-location rules in
+[mapLocations.ts](../../app/utils/maps/mapLocations.ts), so a button appears only when the map can
+draw the objective.
 An objective with several places is framed with all of them in view and highlighted, clear of the
 popup and an open options panel (small maps close the panel). When a plant or
 mark objective needs one item and has several places, `objectiveSpots.ts` counts the choices, and the
