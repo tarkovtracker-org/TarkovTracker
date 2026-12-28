@@ -116,6 +116,8 @@ export interface PreferencesState {
     sharedOnly: boolean;
     status: TaskSecondaryView;
   } | null;
+  /** Whether the open Tasks page has teammates to show; not saved. */
+  taskTeammatesPresent: boolean;
   streamerMode: boolean;
   profileSharePvpPublic: boolean;
   profileSharePvePublic: boolean;
@@ -216,6 +218,7 @@ export interface PreferencesState {
 // Export the default state with type annotation
 export const preferencesDefaultState: PreferencesState = {
   mapRecommendation: null,
+  taskTeammatesPresent: false,
   streamerMode: false,
   profileSharePvpPublic: false,
   profileSharePvePublic: false,
@@ -339,9 +342,14 @@ const buildPreferencesState = (
   state.saving = { ...initialSavingState };
   return state;
 };
+/** Until someone picks who to show, a team's maps show everyone and other views show the player. */
+const defaultTaskUserView = (
+  state: Pick<PreferencesState, 'taskPrimaryView' | 'taskTeammatesPresent'>
+): string => (state.taskPrimaryView === 'maps' && state.taskTeammatesPresent ? 'all' : 'self');
 const replacePreferencesState = (state: PreferencesState, nextState: PreferencesState): void => {
   // Session hydration replaces account preferences, but the active link belongs to the route.
   nextState.mapRecommendation = state.mapRecommendation;
+  nextState.taskTeammatesPresent = state.taskTeammatesPresent;
   for (const key of Object.keys(state) as (keyof PreferencesState)[]) {
     Reflect.deleteProperty(state, key);
   }
@@ -557,7 +565,7 @@ export const usePreferencesStore = defineStore('preferences', {
       if (state.mapRecommendation) {
         return state.mapRecommendation.mode === 'squad' && !state.mapTeamHideAll ? 'all' : 'self';
       }
-      return normalizeOptionalStringSelection(state.taskUserView) ?? 'self';
+      return normalizeOptionalStringSelection(state.taskUserView) ?? defaultTaskUserView(state);
     },
     getTaskSortMode: (state) => {
       return normalizeSortMode(state.taskSortMode ?? 'impact');

@@ -174,6 +174,7 @@
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
   import { useStorylineChapters } from '@/composables/useStorylineChapters';
   import { useTarkovTime } from '@/composables/useTarkovTime';
+  import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
   import { useTaskDeepLink } from '@/composables/useTaskDeepLink';
   import { useTaskFiltering } from '@/composables/useTaskFiltering';
   import { useTaskNotification } from '@/composables/useTaskNotification';
@@ -285,6 +286,7 @@
     updateVisibleTasks,
     calculateFilteredTasksForOptions,
   } = useTaskFiltering();
+  const { shownMemberKey } = useTaskAccountScope();
   const {
     cleanup: cleanupTaskSearch,
     hasQuery: hasSearchQuery,
@@ -931,6 +933,7 @@
       tasksFailed,
       objectiveCompletions,
       teamMapAccounts,
+      shownMemberKey,
       userGameEdition,
       editions,
     ],
@@ -1030,6 +1033,7 @@
       getTaskPrimaryView.value,
       effectiveTaskSecondaryView.value,
       getTaskUserView.value,
+      shownMemberKey.value,
       getTaskMapView.value,
       getTaskTraderView.value,
       selectedTraderIds.value.join(','),

@@ -9,30 +9,13 @@
       class="flex max-w-full min-w-0 flex-1 items-center gap-1 sm:flex-none sm:flex-wrap @2xl:gap-1.5"
     >
       <template v-for="tab in orderedTabs" :key="tab.value">
-        <UButton
-          variant="ghost"
-          color="neutral"
-          size="sm"
-          :class="[
-            'min-w-0 flex-1 flex-col justify-center gap-1 px-0.5 py-1.5 sm:flex-none sm:flex-row sm:gap-1.5 sm:px-1.5 @2xl:px-2.5',
-            ...getTabClass(tab.tone, tab.value === modelValue),
-            { 'cursor-default!': inertWhenSelected && tab.value === modelValue },
-          ]"
-          :aria-pressed="tab.value === modelValue"
-          :data-help-target="tab.helpTarget"
-          @click="onTabClick(tab.value)"
-        >
-          <UIcon :name="tab.icon" class="h-4 w-4 shrink-0" />
-          <span class="sr-only text-xs uppercase sm:not-sr-only">{{ tab.label }}</span>
-          <span
-            :class="[
-              'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold text-white',
-              getStatusBadgeClass(tab.tone, tab.count),
-            ]"
-          >
-            {{ tab.countPending ? '—' : tab.count }}
-          </span>
-        </UButton>
+        <AppTooltip v-if="tab.description" :content="{ side: 'bottom' }" :ui="TOOLTIP_UI">
+          <StatusTabButton v-bind="tabProps(tab)" @click="onTabClick(tab.value)" />
+          <template #content>
+            <p v-for="line in tab.description" :key="line">{{ line }}</p>
+          </template>
+        </AppTooltip>
+        <StatusTabButton v-else v-bind="tabProps(tab)" @click="onTabClick(tab.value)" />
         <span
           v-if="tab.value === ALL_TAB && showDivider"
           aria-hidden="true"
@@ -51,7 +34,8 @@
   </div>
 </template>
 <script setup lang="ts" generic="T extends string">
-  import { getStatusBadgeClass, getTabClass } from '@/utils/statusTones';
+  import AppTooltip from '@/components/ui/AppTooltip.vue';
+  import StatusTabButton from '@/components/ui/StatusTabButton.vue';
   import type { StatusTabItem } from '@/utils/statusTones';
   const props = withDefaults(
     defineProps<{
@@ -75,8 +59,13 @@
     if (props.inertWhenSelected && value === props.modelValue) return;
     emit('update:modelValue', value);
   };
+  const tabProps = (tab: StatusTabItem<T>) => {
+    const selected = tab.value === props.modelValue;
+    return { tab, selected, inert: props.inertWhenSelected && selected };
+  };
   defineSlots<{ actions?: () => unknown }>();
   const ALL_TAB = 'all';
+  const TOOLTIP_UI = { content: 'h-auto max-w-72 flex-col items-start gap-1 py-2 text-xs' };
   // "All" always leads and is set apart from the narrowing tabs by a divider.
   const orderedTabs = computed(() => [
     ...props.tabs.filter((tab) => tab.value === ALL_TAB),

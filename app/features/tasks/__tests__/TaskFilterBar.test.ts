@@ -30,6 +30,8 @@ type SetupOptions = {
   traderCounts?: Record<string, number>;
   mapTaskTotals?: Record<string, number>;
   mapTaskTotalsHideCompleted?: Record<string, number>;
+  mapMembers?: Array<{ id: string; count: number }>;
+  mapStatusCounts?: Record<'all' | 'available' | 'locked' | 'completed' | 'failed', number>;
   statusCounts?: Partial<Record<'all' | 'available' | 'locked' | 'completed' | 'failed', number>>;
 };
 const setup = async (options: SetupOptions = {}) => {
@@ -79,14 +81,17 @@ const setup = async (options: SetupOptions = {}) => {
   vi.resetModules();
   vi.doMock('@/composables/useTaskFiltering', () => ({
     useTaskFiltering: () => ({
-      calculateMapTaskTotals: (
+      calculateMapTaskCounts: (
         _mergedMaps: unknown,
         _tasks: unknown,
-        _hideGlobalTasks: boolean,
-        _activeUserView: string,
-        _secondaryView: string,
-        hideCompletedMapObjectives = false
-      ) => (hideCompletedMapObjectives ? mapTaskTotalsHideCompleted : mapTaskTotals),
+        { hideCompleted }: { hideCompleted?: boolean }
+      ) =>
+        Object.fromEntries(
+          Object.entries(hideCompleted ? mapTaskTotalsHideCompleted : mapTaskTotals).map(
+            ([id, total]) => [id, { total, anyMap: 0, members: options.mapMembers ?? [] }]
+          )
+        ),
+      calculateMapStatusCounts: () => options.mapStatusCounts ?? statusCounts,
       calculateStatusCounts,
       calculateTraderCounts,
     }),
@@ -101,10 +106,14 @@ const setup = async (options: SetupOptions = {}) => {
   vi.doMock('@/stores/usePreferences', () => ({
     usePreferencesStore: () => preferencesStore,
   }));
+  vi.doMock('@/stores/useProgress', () => ({
+    useProgressStore: () => ({ getDisplayName: (id: string) => (id === 'mate' ? 'Dana' : '') }),
+  }));
   vi.doMock('vue-i18n', async () => ({
     ...(await vi.importActual<typeof import('vue-i18n')>('vue-i18n')),
     useI18n: () => ({
-      t: (key: string, fallback?: string) => fallback ?? key.split('.').pop() ?? key,
+      t: (key: string, fallback?: unknown) =>
+        typeof fallback === 'string' ? fallback : (key.split('.').pop() ?? key),
     }),
   }));
   const { default: TaskFilterBar } = await import('@/features/tasks/TaskFilterBar.vue');
@@ -277,6 +286,55 @@ describe('TaskFilterBar', () => {
       expect(button.attributes('aria-pressed')).toBe('false');
       expect(button.classes()).not.toContain('bg-primary-500/20');
     }
+  });
+  it('shows each member’s share beside the distinct total and spells it out', async () => {
+    const { TaskFilterBar } = await setup({
+      preferencesStore: {
+        getTaskPrimaryView: 'maps',
+        getTaskMapView: 'map-1',
+        getTaskUserView: 'all',
+      },
+      mapTaskTotals: { 'map-1': 3 },
+      mapMembers: [
+        { id: 'self', count: 2 },
+        { id: 'mate', count: 1 },
+      ],
+    });
+    const wrapper = mountTaskFilterBar(TaskFilterBar);
+    const button = wrapper.get('[data-testid="task-map-picker"] button');
+    expect(button.get('[data-testid="map-member-counts"]').text().replace(/\s+/g, ' ')).toBe(
+      'Y 2D 1'
+    );
+    expect(button.attributes('aria-label')).toBe('map_label');
+    expect(button.attributes('aria-description')).toContain('shared_once');
+    expect(wrapper.get('[data-testid="task-map-count-summary"]').classes()).not.toContain(
+      'sm:hidden'
+    );
+  });
+  it('counts statuses across the maps on Maps and keeps the broader totals elsewhere', async () => {
+    const mapStatusCounts = { all: 1, available: 1, locked: 0, completed: 0, failed: 0 };
+    const available = async (view: string, props = {}, isSearchActive = false) => {
+      const { TaskFilterBar } = await setup({
+        preferencesStore: { getTaskPrimaryView: view, getTaskMapView: 'map-1' },
+        statusCounts: { available: 17 },
+        mapStatusCounts,
+      });
+      const wrapper = mountTaskFilterBar(TaskFilterBar, isSearchActive, props);
+      const tab = wrapper
+        .findAll('button')
+        .find((button) => button.text().startsWith('available'))!;
+      return [tab.text(), tab.attributes('aria-description')];
+    };
+    expect(await available('maps')).toEqual([
+      'available1',
+      'status_label status_maps_hint status_unmapped',
+    ]);
+    expect(await available('all')).toEqual(['available17', undefined]);
+    const searchStatusCounts = { all: 4, available: 4, locked: 0, completed: 0, failed: 0 };
+    expect(await available('maps', { searchStatusCounts }, true)).toEqual([
+      'available4',
+      undefined,
+    ]);
   });
   it('re-centers the selected map when the scrolling picker is resized', async () => {
     const observers: Array<() => void> = [];

@@ -49,6 +49,28 @@ export const isGlobalTask = (task: Task): boolean => {
   const objectives = getTaskObjectives(task);
   return !objectives.some(hasObjectiveMaps) && objectives.some(isRaidRelevantObjective);
 };
+/** Tasks by the map their objectives name, plus the IDs of tasks that fit any map. */
+export const indexTasksByObjectiveMap = (tasks: Task[], hideGlobalTasks: boolean) => {
+  const byMap = new Map<string, Task[]>();
+  for (const task of tasks) {
+    const maps = getTaskObjectives(task).flatMap((objective) =>
+      hasObjectiveMaps(objective) ? objective.maps : []
+    );
+    for (const id of new Set(maps.map((map) => map.id))) {
+      const listed = byMap.get(id);
+      if (listed) listed.push(task);
+      else byMap.set(id, [task]);
+    }
+  }
+  const globals = hideGlobalTasks ? [] : tasks.filter(isGlobalTask);
+  return { byMap, globalIds: new Set(globals.map((task) => task.id)) };
+};
+const NO_IDS: ReadonlySet<string> = new Set();
+/** How many IDs both sets contain. */
+export const countShared = (
+  ids: ReadonlySet<string> = NO_IDS,
+  otherIds: ReadonlySet<string> = NO_IDS
+): number => [...ids].filter((id) => otherIds.has(id)).length;
 export const taskHasMap = (task: Task, mapIds: string[]): boolean =>
   getTaskObjectives(task).some((objective) => isObjectiveOnMap(objective, mapIds));
 /** The selected map with the maps merged into the same view, or just the selected map. */

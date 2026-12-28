@@ -16,6 +16,8 @@ const objectiveMaps = ref<Record<string, Array<{ objectiveID: string; mapID: str
 const objectiveGPS = ref<Record<string, ObjectiveGPSInfo[]>>({});
 const mapTeamAllHidden = ref(false);
 const pinnedTaskIds = ref<string[]>([]);
+const taskUserView = ref('all');
+const teamHide = ref<Record<string, boolean>>({});
 const mapHiddenTaskIds = ref<string[]>([]);
 const mapShowSelfObjectives = ref(true);
 const mapObjectiveColorMode = ref('category');
@@ -35,6 +37,8 @@ const setup = async (mapsWithSvg: { id: string; mergedIds: string[] }[] = []) =>
   objectiveGPS.value = {};
   mapTeamAllHidden.value = false;
   pinnedTaskIds.value = [];
+  taskUserView.value = 'all';
+  teamHide.value = {};
   mapHiddenTaskIds.value = [];
   mapShowSelfObjectives.value = true;
   mapObjectiveColorMode.value = 'category';
@@ -68,6 +72,12 @@ const setup = async (mapsWithSvg: { id: string; mergedIds: string[] }[] = []) =>
     usePreferencesStore: () => ({
       get mapTeamAllHidden() {
         return mapTeamAllHidden.value;
+      },
+      get getTaskUserView() {
+        return taskUserView.value;
+      },
+      get teamHide() {
+        return teamHide.value;
       },
       get getPinnedTaskIds() {
         return pinnedTaskIds.value;

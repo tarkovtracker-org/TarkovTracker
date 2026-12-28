@@ -192,6 +192,7 @@ vi.mock('@/utils/tarkovApiFetch', async (importOriginal) => ({
 }));
 const progressStoreMock = {
   visibleTeamStores: { self: {} } as Record<string, Record<string, unknown>>,
+  playerFaction: { self: 'USEC', mate: 'USEC', 'teammate-1': 'USEC' } as Record<string, string>,
   tasksCompletions: {} as Record<string, Record<string, boolean>>,
   tasksFailed: {} as Record<string, Record<string, boolean>>,
   unlockedTasks: {} as Record<string, Record<string, boolean>>,
@@ -273,6 +274,7 @@ vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
     currentGameMode: 'pvp',
     getCurrentGameMode: () => metadataStoreMock.currentGameMode,
+    getPrestigeLevel: () => 0,
     switchGameMode: switchGameModeMock,
     getCurrentProgressData: () => ({ taskCompletions: {} }),
     setTaskAcceptanceUnknown: setTaskAcceptanceUnknownMock,
@@ -560,6 +562,7 @@ describe('tasks page', () => {
     preferencesStoreMock.clearMapTaskVisibility.mockReset();
     preferencesStoreMock.mapTeamAllHidden = false;
     preferencesStoreMock.setHideCompletedMapObjectives.mockReset();
+    taskUserView.value = 'self';
     progressStoreMock.visibleTeamStores = { self: {} };
     progressStoreMock.tasksCompletions = {};
     progressStoreMock.tasksFailed = {};
@@ -930,6 +933,22 @@ describe('tasks page', () => {
       state.pvp.prestigeLevel = 2;
       await vi.waitFor(() => expect(updateVisibleTasksMock).toHaveBeenCalled());
     } finally {
+      taskUserView.value = 'self';
+    }
+  });
+  it('refreshes the settled team map when you hide only yourself', async () => {
+    progressStoreMock.visibleTeamStores = { self: {}, mate: {} };
+    taskUserView.value = 'all';
+    const preferences = preferencesStoreMock as { teamHide?: Record<string, boolean> };
+    const teamHide = reactive({ self: false });
+    preferences.teamHide = teamHide;
+    try {
+      await mountPage('/tasks/maps');
+      updateVisibleTasksMock.mockClear();
+      teamHide.self = true;
+      await vi.waitFor(() => expect(updateVisibleTasksMock).toHaveBeenCalled());
+    } finally {
+      delete preferences.teamHide;
       taskUserView.value = 'self';
     }
   });
@@ -2223,6 +2242,7 @@ describe('tasks page', () => {
     preferencesStoreMock.getTaskMapView = 'map-1';
     preferencesStoreMock.getTaskSecondaryView = 'all';
     metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
+    taskUserView.value = 'all';
     progressStoreMock.visibleTeamStores = { self: {}, 'teammate-1': {} };
     progressStoreMock.tasksCompletions = {
       [task.id]: { self: true, 'teammate-1': false },
@@ -2257,6 +2277,7 @@ describe('tasks page', () => {
     preferencesStoreMock.getTaskMapView = 'map-1';
     preferencesStoreMock.getTaskSecondaryView = 'all';
     metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
+    taskUserView.value = 'all';
     progressStoreMock.visibleTeamStores = { self: {}, 'teammate-1': {} };
     progressStoreMock.tasksCompletions = {
       [task.id]: { self: false, 'teammate-1': false },
@@ -2311,6 +2332,7 @@ describe('tasks page', () => {
     preferencesStoreMock.getTaskMapView = 'map-1';
     preferencesStoreMock.getTaskSecondaryView = 'all';
     metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
+    taskUserView.value = 'all';
     progressStoreMock.visibleTeamStores = { self: {}, 'teammate-1': {} };
     progressStoreMock.tasksCompletions = {
       [task.id]: { self: false, 'teammate-1': false },

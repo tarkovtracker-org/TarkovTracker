@@ -1801,11 +1801,28 @@
       "user_views": {
         "yourself": "Yourself"
       },
+      "counts": {
+        "map_label": "{map}: {count} quest | {map}: {count} quests",
+        "map_total": "{count} quest matching your filters here | {count} quests matching your filters here",
+        "map_any": "Includes {count} you can do on any map",
+        "member": "{name}: {count}",
+        "shared_once": "A quest several people share counts once in the total.",
+        "status_label": "{status}: {count} quest across all maps | {status}: {count} quests across all maps",
+        "status_maps_hint": "Each quest counts once, even when it spans several maps.",
+        "status_unmapped": "{count} more isn’t shown on any map: it has no raid objective, or your map filters hide it. See List. | {count} more aren’t shown on any map: they have no raid objective, or your map filters hide them. See List."
+      },
       "filters": {
-        "team_aria_label": "Show progress for {name}",
-        "whole_team": "Whole team",
+        "team_aria_label": "Quests shown for {name}",
+        "team_title": "Show quests for",
+        "team_hint": "Lists, counts and map markers combine everyone shown.",
+        "team_everyone": "Everyone",
+        "team_some": "{shown} of {total} shown",
+        "team_only": "Only",
+        "team_only_label": "Show only {name}",
+        "team_last_shown": "At least one person stays shown.",
+        "show_everyone": "Show everyone",
         "team_restricted": "Filters are hiding some team tasks or map objectives.",
-        "restore_team": "Show visible members’ tasks and map objectives, including tasks only one member needs",
+        "restore_team": "Show all their quests and markers",
         "title": "Filter tasks",
         "types": {
           "title": "Task types",

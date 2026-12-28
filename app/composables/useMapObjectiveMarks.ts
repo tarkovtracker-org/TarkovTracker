@@ -74,6 +74,8 @@ interface ObjectiveUsersOptions {
   taskId: string;
   objectiveId: string;
   teammateIds: string[];
+  /** Whether the player is one of the members the view shows. */
+  isSelfShown: boolean;
   selfNeedsObjective: boolean;
   selfComplete: boolean;
   selfTaskComplete: boolean;
@@ -151,7 +153,7 @@ const canShowSelfFallback = (options: ObjectiveUsersOptions): boolean =>
     options.shouldShowCompletedObjectives
   ) || canShowLockedObjective(options);
 const getPlayersInNeed = (options: ObjectiveUsersOptions): string[] => [
-  ...(options.selfNeedsObjective ? ['self'] : []),
+  ...(options.isSelfShown && options.selfNeedsObjective ? ['self'] : []),
   ...getTeammateUsers(options),
 ];
 const getObjectiveUsers = (options: ObjectiveUsersOptions, neededBy: string[]): string[] => {
@@ -309,7 +311,7 @@ export function useMapObjectiveMarks({
   mapTaskColors: ComputedRef<ReadonlyMap<string, string>>;
 } {
   const metadataStore = useMetadataStore();
-  const { isTeamMap, matchesMember } = useTaskAccountScope();
+  const { isTeamMap, matchesMember, shownMemberIds } = useTaskAccountScope();
   const preferencesStore = usePreferencesStore();
   const progressStore = useProgressStore();
   const tarkovStore = useTarkovStore();
@@ -339,9 +341,8 @@ export function useMapObjectiveMarks({
     const entries: MapObjectiveEntry[] = [];
     const includeTeammates =
       !preferencesStore.mapTeamAllHidden && preferencesStore.mapRecommendation?.mode !== 'solo';
-    const teammateIds = includeTeammates
-      ? Object.keys(progressStore.visibleTeamStores).filter((id) => id !== 'self')
-      : [];
+    const teammateIds = includeTeammates ? shownMemberIds().filter((id) => id !== 'self') : [];
+    const isSelfShown = shownMemberIds().includes('self');
     const pinnedTaskIds = new Set(preferencesStore.getPinnedTaskIds);
     tasks.value.forEach((task) => {
       if (!task.objectives) return;
@@ -358,6 +359,7 @@ export function useMapObjectiveMarks({
           objectiveId: obj.id,
           teammateIds: eligibleTeammates,
           ...selfState,
+          isSelfShown,
           shouldShowCompletedObjectives: includeSelf && shouldShowCompletedObjectives.value,
           shouldShowLockedObjectives: includeSelf && showLockedObjectives.value,
           unlockedTasks: unlockedTasks.value,

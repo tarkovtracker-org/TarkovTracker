@@ -200,8 +200,12 @@ combines them in `app/features/tasks/TaskOptionsMenu.vue`.
   overlaid otherwise. Needed Items keeps its appearance options in the toolbar.
 - Navigation stays in the toolbar, including task status tabs, the team view selector on Tasks,
   and the All, Tasks and Hideout scope tabs on Needed Items.
+- The team selector is one checklist of you and your teammates. One checked person is a personal
+  view; several are combined into one list. The choice follows from who is checked, so there is no
+  separate whole-team option: **Show everyone** checks everybody and **Only** leaves one person.
+  Maps start with everyone checked until you choose, and later choices are remembered.
 - The team selector flags settings that hide team tasks or map objectives. Its restore action
-  returns to Whole team and removes the broad visibility restrictions, without changing which
+  shows the team again and removes the broad visibility restrictions, without changing which
   individual teammates you have hidden or what they share.
 - **Sort** (`SortControl`): the sort select plus a direction button.
 
@@ -832,6 +836,13 @@ tasks without changing their own progress from the card, grouped objectives or m
 **Shared by whole team** requires every visible member to qualify for the task and still
 need it. If even one visible member cannot take a quest, it stays out of this filtered
 view. The Available badge, map totals and trader counts use the same rule.
+
+Each map in the picker counts the distinct tasks the selected status shows there. With several
+people checked, small chips add how many of those tasks each person has; a task two people share
+counts once in the total and once per person. In the Maps view the status totals count the
+distinct tasks found on at least one listed map, so a task on three maps counts once, and the
+tooltip says how many more have no map location. List and Traders keep counting every task.
+`calculateMapTaskCounts` and `calculateMapStatusCounts` in `useTaskFiltering.ts` own both.
 Restoring team tasks from the player picker exits the recommendation and clears
 the saved shared-only filter. Individually hidden teammates stay hidden.
 

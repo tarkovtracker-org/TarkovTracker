@@ -2,6 +2,7 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
+import { isAllUsersView } from '@/types/taskFilter';
 import { isTaskInAccountScope } from '@/utils/taskTypeFilters';
 import { matchesTaskFaction } from '@/utils/traderTaskCounts';
 import type { Task } from '@/types/tarkov';
@@ -14,6 +15,20 @@ export function useTaskAccountScope() {
   const isTeamMap = computed(
     () => preferences.getTaskPrimaryView === 'maps' && preferences.getTaskUserView === 'all'
   );
+  /** Members the team task view combines. Hiding yourself needs a visible teammate to remain. */
+  const shownTeamStores = () => {
+    const stores = progress.visibleTeamStores ?? {};
+    const isSelfHidden = !preferences.mapRecommendation && preferences.teamHide?.self === true;
+    if (!isSelfHidden || Object.keys(stores).length < 2) return stores;
+    return Object.fromEntries(Object.entries(stores).filter(([id]) => id !== 'self'));
+  };
+  /** Everyone whose tasks the current view shows: the combined members or the one picked. */
+  const shownMemberIds = (): string[] => {
+    const userView = preferences.getTaskUserView;
+    return isAllUsersView(userView) ? Object.keys(shownTeamStores()) : [userView];
+  };
+  /** Changes whenever a different set of people is shown, including hiding yourself. */
+  const shownMemberKey = computed(() => shownMemberIds().join(','));
   const scope = (edition: number | undefined, userPrestigeLevel: number) => ({
     excludedTaskIds: metadata.getExcludedTaskIdsForEdition(edition),
     prestigeTaskMap: metadata.prestigeTaskMap,
@@ -61,5 +76,8 @@ export function useTaskAccountScope() {
     canEditMapTask,
     needsTask,
     sharedByAll,
+    shownTeamStores,
+    shownMemberIds,
+    shownMemberKey,
   };
 }

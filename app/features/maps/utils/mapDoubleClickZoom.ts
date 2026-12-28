@@ -41,7 +41,7 @@ function isClickDisabled(target: EventTarget | null, container: HTMLElement): bo
   return false;
 }
 /** Counts a click streak; returns true for every second click. */
-export function createClickPairCounter() {
+function createClickPairCounter() {
   let last: Click | undefined;
   return {
     reset: () => {
@@ -98,6 +98,9 @@ function createZoomQueue(instance: ZoomMap) {
     },
   };
 }
+/** Leaflet reports whether the last press moved the map; its types omit the method. */
+const hasDragged = ({ dragging }: ZoomMap): boolean =>
+  (dragging as { moved?: () => boolean }).moved?.() === true;
 export function attachDoubleClickZoom(
   instance: ZoomMap,
   container: HTMLElement,
@@ -109,7 +112,7 @@ export function attachDoubleClickZoom(
     click.button !== 0 ||
     click.detail === 0 ||
     !isEnabled() ||
-    Boolean(instance.dragging.moved?.()) ||
+    hasDragged(instance) ||
     isClickDisabled(click.target, container);
   const onClick = (click: MouseEvent) => {
     if (ignoresClick(click)) {

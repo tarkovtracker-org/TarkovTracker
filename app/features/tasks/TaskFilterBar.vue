@@ -30,50 +30,13 @@
       test-id-prefix="task-active-filters"
       :filters="activeFilters"
     />
-    <!-- Phones keep one scrolling row (the selected map is scrolled into view); wider screens wrap
-         so every map and its count is visible at once. -->
-    <div
+    <TaskMapPicker
       v-if="primaryView === 'maps' && maps.length > 0"
-      ref="mapPickerRef"
-      data-testid="task-map-picker"
-      class="relative w-full scrollbar-thin overflow-x-auto pb-1 [-webkit-overflow-scrolling:touch] sm:overflow-visible sm:pb-0"
-    >
-      <div
-        class="bg-surface-900 border-line flex w-max min-w-full gap-1.5 rounded-lg border px-3 py-3 shadow-sm sm:w-full sm:flex-wrap sm:px-4"
-      >
-        <UButton
-          v-for="mapOption in mapOptions"
-          :key="mapOption.value"
-          type="button"
-          variant="ghost"
-          color="neutral"
-          size="sm"
-          :aria-pressed="mapOption.selected"
-          :class="['shrink-0 gap-1.5', ...mapOption.tabClass]"
-          @click="onMapSelect(mapOption)"
-        >
-          <UIcon
-            name="i-mdi-map-marker"
-            :class="[
-              'text-primary-300 light:text-primary-700 size-3.5 shrink-0',
-              mapOption.iconClass,
-            ]"
-            aria-hidden="true"
-          />
-          <span :class="['text-xs whitespace-nowrap', mapOption.labelClass]">
-            {{ mapOption.label }}
-          </span>
-          <span
-            :class="[
-              'light:text-surface-50 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold text-white',
-              mapOption.countClass,
-            ]"
-          >
-            {{ mapOption.count }}
-          </span>
-        </UButton>
-      </div>
-    </div>
+      :maps="maps"
+      :counts="mapTaskCounts"
+      :selected-id="preferencesStore.getTaskMapView"
+      @select="onMapSelect"
+    />
     <div
       v-if="showTraderPicker && traders.length > 0"
       class="w-full scrollbar-thin overflow-x-auto pb-1 [-webkit-overflow-scrolling:touch]"
@@ -115,13 +78,13 @@
   </div>
 </template>
 <script setup lang="ts">
-  import { useResizeObserver } from '@vueuse/core';
   import ActiveFilterChips from '@/components/ui/ActiveFilterChips.vue';
   import SortControl from '@/components/ui/SortControl.vue';
   import StatusTabBar from '@/components/ui/StatusTabBar.vue';
   import { useTaskFiltering } from '@/composables/useTaskFiltering';
   import { useTaskContentFilters } from '@/features/tasks/composables/useTaskContentFilters';
   import TaskFiltersPopover from '@/features/tasks/TaskFiltersPopover.vue';
+  import TaskMapPicker from '@/features/tasks/TaskMapPicker.vue';
   import TaskTeamFilter from '@/features/tasks/TaskTeamFilter.vue';
   import { tradersWithTasks } from '@/features/traders/traderPlan';
   import { useMetadataStore } from '@/stores/useMetadata';
@@ -157,8 +120,12 @@
   const preferencesStore = usePreferencesStore();
   const metadataStore = useMetadataStore();
   const { activeFilters: contentFilters } = useTaskContentFilters();
-  const { calculateMapTaskTotals, calculateStatusCounts, calculateTraderCounts } =
-    useTaskFiltering();
+  const {
+    calculateMapTaskCounts,
+    calculateMapStatusCounts,
+    calculateStatusCounts,
+    calculateTraderCounts,
+  } = useTaskFiltering();
   const primaryView = computed(() => preferencesStore.getTaskPrimaryView);
   const isGraphView = computed(() => primaryView.value === 'graph');
   const showTraderPicker = computed(() => isGraphView.value || props.compactTraderView);
@@ -239,7 +206,57 @@
     const userView = preferencesStore.getTaskUserView;
     return calculateStatusCounts(userView, statusTraderIds.value);
   });
-  const displayStatusCounts = computed(() => props.searchStatusCounts ?? statusCounts.value);
+  const mergedMaps = computed(() => {
+    return maps.value.map((map) => {
+      const mergedIds = (map as { mergedIds?: string[] }).mergedIds || [];
+      const normalizedIds = mergedIds.includes(map.id) ? mergedIds : [map.id, ...mergedIds];
+      return {
+        id: map.id,
+        mergedIds: normalizedIds.length ? normalizedIds : [map.id],
+      };
+    });
+  });
+  const isMapsView = computed(() => primaryView.value === 'maps');
+  const mapCountOptions = computed(() => ({
+    hideGlobalTasks: preferencesStore.getHideGlobalTasks,
+    userView: preferencesStore.getTaskUserView,
+    hideCompleted: preferencesStore.getHideCompletedMapObjectives,
+  }));
+  const canCountMaps = computed(
+    () => isMapsView.value && metadataStore.tasks.length > 0 && mergedMaps.value.length > 0
+  );
+  const mapTaskCounts = computed(() =>
+    canCountMaps.value
+      ? calculateMapTaskCounts(mergedMaps.value, metadataStore.tasks, {
+          ...mapCountOptions.value,
+          secondaryView: normalizeSecondaryView(preferencesStore.getTaskSecondaryView),
+        })
+      : {}
+  );
+  /** On Maps, a status counts the distinct quests the maps show rather than every quest. */
+  const mapStatusCounts = computed(() =>
+    canCountMaps.value
+      ? calculateMapStatusCounts(mergedMaps.value, metadataStore.tasks, mapCountOptions.value)
+      : null
+  );
+  const displayStatusCounts = computed(
+    () => props.searchStatusCounts ?? mapStatusCounts.value ?? statusCounts.value
+  );
+  const describeUnmapped = (status: TaskSecondaryView, count: number): string[] => {
+    const unmapped = Math.max(0, statusCounts.value[status] - count);
+    return unmapped > 0
+      ? [t('page.tasks.counts.status_unmapped', { count: unmapped }, unmapped)]
+      : [];
+  };
+  const describeStatusCount = (status: TaskSecondaryView, label: string): string[] | undefined => {
+    if (props.searchStatusCounts || !mapStatusCounts.value) return undefined;
+    const count = mapStatusCounts.value[status];
+    return [
+      t('page.tasks.counts.status_label', { status: label, count }, count),
+      t('page.tasks.counts.status_maps_hint'),
+      ...describeUnmapped(status, count),
+    ];
+  };
   const STATUS_TABS: Array<{
     value: TaskSecondaryView;
     labelKey: string;
@@ -277,6 +294,7 @@
       icon: tab.icon,
       tone: tab.tone,
       count: displayStatusCounts.value[tab.value],
+      description: describeStatusCount(tab.value, t(tab.labelKey)),
     }));
     if (showInvalid.value)
       tabs.push({
@@ -325,27 +343,6 @@
   const currentSortIcon = computed(() => {
     return SORT_MODE_ICONS[taskSortMode.value] ?? 'i-mdi-sort';
   });
-  const mergedMaps = computed(() => {
-    return maps.value.map((map) => {
-      const mergedIds = (map as { mergedIds?: string[] }).mergedIds || [];
-      const normalizedIds = mergedIds.includes(map.id) ? mergedIds : [map.id, ...mergedIds];
-      return {
-        id: map.id,
-        mergedIds: normalizedIds.length ? normalizedIds : [map.id],
-      };
-    });
-  });
-  const mapTaskCounts = computed(() => {
-    if (!metadataStore.tasks.length || !mergedMaps.value.length) return {};
-    return calculateMapTaskTotals(
-      mergedMaps.value,
-      metadataStore.tasks,
-      preferencesStore.getHideGlobalTasks,
-      preferencesStore.getTaskUserView,
-      normalizeSecondaryView(preferencesStore.getTaskSecondaryView),
-      preferencesStore.getHideCompletedMapObjectives
-    );
-  });
   const ensureSelectedTrader = (visibleTraders: Array<{ id: string }>) => {
     const firstTrader = visibleTraders[0];
     if (firstTrader?.id) preferencesStore.setTaskTraderView(firstTrader.id);
@@ -369,47 +366,9 @@
     if (preferencesStore.getTaskSecondaryView === normalizedView) return;
     preferencesStore.setTaskSecondaryView(normalizedView);
   };
-  // Map selection
-  const mapOptions = computed(() => {
-    const counts = mapTaskCounts.value;
-    const selectedMap = preferencesStore.getTaskMapView;
-    return maps.value.map((map) => {
-      const count = counts[map.id] ?? 0;
-      const selected = map.id === selectedMap;
-      return {
-        label: map.name,
-        value: map.id,
-        count,
-        countClass: count > 0 ? 'bg-pve-500' : 'bg-surface-600',
-        selected,
-        tabClass: getPickerTabClass(selected),
-        labelClass: selected ? 'font-semibold' : 'font-medium',
-        iconClass: selected ? '' : 'hidden',
-      };
-    });
-  });
-  const onMapSelect = (selected: { label: string; value: string }) => {
-    if (selected?.value && preferencesStore.getTaskMapView !== selected.value) {
-      preferencesStore.setTaskMapView(selected.value);
-    }
+  const onMapSelect = (mapId: string) => {
+    if (preferencesStore.getTaskMapView !== mapId) preferencesStore.setTaskMapView(mapId);
   };
-  // In the single scrolling row on phones, keep the selected map in view, including after a resize
-  // or rotation switches between the wrapped and scrolling layouts. Wrapped rows never overflow,
-  // so this is a no-op there.
-  const mapPickerRef = ref<HTMLElement | null>(null);
-  const scrollSelectedMapIntoView = () => {
-    const picker = mapPickerRef.value;
-    const selected = picker?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!picker || !selected || picker.scrollWidth <= picker.clientWidth) return;
-    const left = selected.offsetLeft - (picker.clientWidth - selected.offsetWidth) / 2;
-    picker.scrollTo({ left: Math.max(0, left) });
-  };
-  watch(
-    [() => preferencesStore.getTaskMapView, mapPickerRef],
-    () => nextTick(scrollSelectedMapIntoView),
-    { flush: 'post' }
-  );
-  useResizeObserver(mapPickerRef, scrollSelectedMapIntoView);
   watch(
     [showTraderPicker, traders, () => preferencesStore.getTaskTraderView],
     ([showsTrader, visibleTraders, selectedTrader]) => {

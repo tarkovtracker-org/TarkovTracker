@@ -23,6 +23,7 @@ type SetupOptions = {
 const setup = async (options: SetupOptions = {}) => {
   const preferencesStore = {
     getTaskUserView: options.userView ?? 'self',
+    taskTeammatesPresent: false,
     taskTeamAllHidden: options.taskTeamAllHidden ?? false,
     mapTeamAllHidden: options.mapTeamAllHidden ?? false,
     getMapShowTeamObjectives: options.mapShowTeamObjectives ?? true,
@@ -30,8 +31,8 @@ const setup = async (options: SetupOptions = {}) => {
     teamHide: { ...(options.hiddenTeammates ?? {}) } as Record<string, boolean>,
     teamIsHidden: vi.fn(
       (teamId: string) =>
-        teamId !== 'self' &&
-        (preferencesStore.taskTeamAllHidden || preferencesStore.teamHide[teamId] === true)
+        preferencesStore.teamHide[teamId] === true ||
+        (teamId !== 'self' && preferencesStore.taskTeamAllHidden)
     ),
     setQuestTeamHideAll: vi.fn(),
     setMapTeamHideAll: vi.fn(),
@@ -137,62 +138,69 @@ describe('TaskTeamFilter', () => {
     expect(wrapper.get('button[aria-label]').attributes('aria-description')).toBeUndefined();
     expect(findRow(wrapper, 'restore_team')).toBeUndefined();
   });
-  it('toggles teammate visibility', async () => {
-    const { wrapper, preferencesStore } = await setup({
-      teammates: ['teammate-1'],
-      displayNames: { 'teammate-1': 'Alpha' },
-      userView: 'all',
-    });
-    await wrapper.find('button[data-icon="i-mdi-eye"]').trigger('click');
-    expect(preferencesStore.toggleHidden).toHaveBeenCalledWith('teammate-1');
+  const row = (wrapper: Awaited<ReturnType<typeof setup>>['wrapper'], id: string) =>
+    wrapper.get(`button[data-member="${id}"]`);
+  const pressed = (wrapper: Awaited<ReturnType<typeof setup>>['wrapper']) =>
+    wrapper
+      .findAll('button[data-member]')
+      .filter((button) => button.attributes('aria-pressed') === 'true')
+      .map((button) => button.attributes('data-member'));
+  it('shows everyone together without a separate whole-team choice', async () => {
+    const { wrapper, preferencesStore } = await setup({ teammates: ['friend'], userView: 'all' });
+    expect(pressed(wrapper)).toEqual(['self', 'friend']);
+    expect(wrapper.text()).toContain('team_everyone');
+    expect(findRow(wrapper, 'whole_team')).toBeUndefined();
+    expect(preferencesStore.taskTeammatesPresent).toBe(true);
   });
-  it('does not toggle teammate visibility under hide-all', async () => {
-    const { wrapper, preferencesStore } = await setup({
-      teammates: ['teammate-1'],
-      userView: 'all',
-      taskTeamAllHidden: true,
-    });
-    await wrapper.find('button[data-icon="i-mdi-eye-off"]').trigger('click');
+  it('turns a two-person team into a personal view when either person is hidden', async () => {
+    const { wrapper, preferencesStore } = await setup({ teammates: ['friend'], userView: 'all' });
+    await row(wrapper, 'friend').trigger('click');
+    expect(preferencesStore.setTaskUserView).toHaveBeenLastCalledWith('self');
+    await row(wrapper, 'self').trigger('click');
+    expect(preferencesStore.setTaskUserView).toHaveBeenLastCalledWith('friend');
+    // One person left is a personal view; nobody is hidden from the rest of the site.
+    expect(preferencesStore.teamHide).toEqual({});
+  });
+  it('hides anyone, including yourself, from a larger team', async () => {
+    const { wrapper, preferencesStore } = await setup({ teammates: ['a', 'b'], userView: 'all' });
+    await row(wrapper, 'self').trigger('click');
+    expect(preferencesStore.teamHide).toEqual({ self: true });
+    expect(preferencesStore.setTaskUserView).toHaveBeenLastCalledWith('all');
+  });
+  it('adds a teammate to a personal view without revealing the others', async () => {
+    const { wrapper, preferencesStore } = await setup({ teammates: ['a', 'b'], userView: 'self' });
+    expect(pressed(wrapper)).toEqual(['self']);
+    await row(wrapper, 'a').trigger('click');
+    expect(preferencesStore.teamHide).toEqual({ b: true });
+    expect(preferencesStore.setTaskUserView).toHaveBeenLastCalledWith('all');
+  });
+  it('never hides the last person shown', async () => {
+    const { wrapper, preferencesStore } = await setup({ teammates: ['a'], userView: 'self' });
+    expect(row(wrapper, 'self').attributes('aria-disabled')).toBe('true');
+    await row(wrapper, 'self').trigger('click');
+    expect(preferencesStore.setTaskUserView).not.toHaveBeenCalled();
     expect(preferencesStore.toggleHidden).not.toHaveBeenCalled();
   });
-  it('falls back to all view when hiding the selected teammate', async () => {
+  it('isolates one hidden teammate and keeps the rest hidden when a blanket hide gives way', async () => {
     const { wrapper, preferencesStore } = await setup({
-      teammates: ['teammate-1'],
-      userView: 'teammate-1',
-    });
-    await wrapper.find('button[data-icon="i-mdi-eye"]').trigger('click');
-    expect(preferencesStore.setTaskUserView).toHaveBeenCalledWith('all');
-  });
-  it('unhides a teammate when selecting them', async () => {
-    const { wrapper, preferencesStore } = await setup({
-      teammates: ['teammate-1'],
-      hiddenTeammates: { 'teammate-1': true },
-      displayNames: { 'teammate-1': 'Alpha' },
-      userView: 'all',
-    });
-    await findRow(wrapper, 'Alpha')!.trigger('click');
-    expect(preferencesStore.toggleHidden).toHaveBeenCalledWith('teammate-1');
-    expect(preferencesStore.setTaskUserView).toHaveBeenCalledWith('teammate-1');
-  });
-  it('does not toggle individual hide when selecting a teammate under hide-all', async () => {
-    const { wrapper, preferencesStore } = await setup({
-      teammates: ['teammate-1'],
-      userView: 'all',
-      taskTeamAllHidden: true,
-    });
-    await findRow(wrapper, 'teammate-1')!.trigger('click');
-    expect(preferencesStore.toggleHidden).not.toHaveBeenCalled();
-    expect(preferencesStore.setTaskUserView).toHaveBeenCalledWith('teammate-1');
-  });
-  it('selects the whole team and marks it pressed', async () => {
-    const { wrapper, preferencesStore } = await setup({
-      teammates: ['teammate-1'],
+      teammates: ['a', 'b'],
       userView: 'self',
+      taskTeamAllHidden: true,
     });
-    const wholeTeam = findRow(wrapper, 'whole_team')!;
-    expect(wholeTeam.attributes('aria-pressed')).toBe('false');
-    expect(findRow(wrapper, 'Self')!.attributes('aria-pressed')).toBe('true');
-    await wholeTeam.trigger('click');
-    expect(preferencesStore.setTaskUserView).toHaveBeenCalledWith('all');
+    await wrapper.findAll('button[label="team_only"]')[1]!.trigger('click');
+    expect(preferencesStore.setQuestTeamHideAll).toHaveBeenCalledWith(false);
+    expect(preferencesStore.teamHide).toEqual({ b: true });
+    expect(preferencesStore.setTaskUserView).toHaveBeenLastCalledWith('a');
+  });
+  it('brings everyone back at once', async () => {
+    const { wrapper, preferencesStore } = await setup({
+      teammates: ['a', 'b'],
+      userView: 'all',
+      hiddenTeammates: { a: true, self: true },
+    });
+    expect(pressed(wrapper)).toEqual(['b']);
+    await wrapper.get('button[label="show_everyone"]').trigger('click');
+    expect(preferencesStore.teamHide).toEqual({ a: false, self: false });
+    expect(preferencesStore.setTaskUserView).toHaveBeenLastCalledWith('all');
   });
 });
