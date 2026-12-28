@@ -127,6 +127,33 @@ it('filters points and statistics together, preserving zero values and level pre
     wrapper.unmount();
   }
 });
+it('searches rounds by name in the chart and table, and clears the search', async () => {
+  const items = catalog.items;
+  catalog.items = [...items, { ...items[0]!, id: '2', name: 'Beta', shortName: 'B' }];
+  const wrapper = await mountSuspended(AmmoPage);
+  try {
+    await flushPromises();
+    const points = () => wrapper.findAll('svg [data-round]');
+    const rows = () => wrapper.findAll('#ammo-stats tbody tr');
+    const search = wrapper.get('input[aria-label="Search by round name"]');
+    await search.setValue('bet');
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]?.text()).toContain('Beta');
+    expect(points()).toHaveLength(1);
+    await search.setValue('missing');
+    expect(wrapper.text()).toContain('No rounds match these filters.');
+    await wrapper.get('button[aria-label="Clear search"]').trigger('click');
+    expect(rows()).toHaveLength(2);
+    await search.setValue('bet');
+    const reset = wrapper.findAll('button').find((button) => button.text() === 'Reset');
+    await reset!.trigger('click');
+    expect(rows()).toHaveLength(2);
+    expect((search.element as HTMLInputElement).value).toBe('');
+  } finally {
+    catalog.items = items;
+    wrapper.unmount();
+  }
+});
 it('shows all names when several rounds share a point', async () => {
   const items = catalog.items;
   catalog.items = [...items, { ...items[0]!, id: '3', name: 'Gamma' }];

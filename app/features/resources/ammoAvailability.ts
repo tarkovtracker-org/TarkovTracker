@@ -174,3 +174,14 @@ export function ammoSummary(items: CatalogItem[], traders: Trader[], progress: P
   };
 }
 export type AmmoRound = ReturnType<typeof ammoSummary>['stats'][number];
+const searchText = (value: string) => value.toLowerCase().replaceAll('×', 'x');
+/** Matches when every word of the query appears in the round's name, short name or caliber. */
+export function matchesRound(
+  round: Pick<AmmoRound, 'name' | 'label' | 'caliber'>,
+  query: string
+): boolean {
+  const text = searchText([round.name, round.label, round.caliber].join(' '));
+  return searchText(query)
+    .split(/\s+/)
+    .every((word) => text.includes(word));
+}

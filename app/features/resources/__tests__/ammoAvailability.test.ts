@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ammoSummary } from '@/features/resources/ammoAvailability';
+import { ammoSummary, matchesRound } from '@/features/resources/ammoAvailability';
 import { plotPoints } from '@/features/resources/ammoPlot';
 it('separates unique flea eligibility from offers and applies level before quest gates', () => {
   const offer = { trader: 'a', minTraderLevel: 2, taskUnlock: 'q' };
@@ -101,4 +101,17 @@ it('keeps both exact values in a label when both axes clip', () => {
     accessProgress
   );
   expect(plotPoints(stats, 600, 400)[0]?.text).toBe('Round (190, 80)');
+});
+it.each([
+  ['', true],
+  ['  ', true],
+  ['bp', true],
+  ['BP 5.45', true],
+  ['5.45×39', true],
+  [' 545bp ', true],
+  ['bt', false],
+  ['5.45 ps', false],
+])('matches rounds by every word of the query: %j', (query, expected) => {
+  const round = { name: '5.45x39mm BP gs', label: '545BP', caliber: '5.45×39' };
+  expect(matchesRound(round, query)).toBe(expected);
 });
