@@ -156,15 +156,28 @@ it.each(otherSeasonResponses)(
     expect(recheck().attributes('disabled')).toBeUndefined();
     const modifiers = wrapper.findComponent(TarkovDevSeasonModifiers);
     expect(modifiers.props()).toMatchObject({ otherSeason: true, disabled: false });
+    fetchMock.mockResolvedValueOnce(profile(seasonStart - 1));
+    modifiers.vm.$emit('importOtherSeason');
+    await flushPromises();
+    expect(fetchMock.mock.lastCall?.[1]).toMatchObject({
+      query: { allowStale: '1' },
+      headers: { 'x-turnstile-token': 'second' },
+    });
+    expect(modifiers.props()).toMatchObject({ outcome: { status: 'none' }, disabled: true });
+    modifiers.vm.$emit('importOtherSeason');
+    await flushPromises();
+    expect(modifiers.props('outcome')).toEqual({ status: 'failed' });
+    solve.token('third');
+    await flushPromises();
     fetchMock.mockResolvedValueOnce(profile(now));
     await recheck().trigger('click');
     await flushPromises();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.lastCall).toEqual([
       '/api/tarkov-dev/profile',
       {
         query: { fresh: '1', url: 'https://players.tarkov.dev/pvp-season/8560316.json' },
-        headers: { 'x-turnstile-token': 'second' },
+        headers: { 'x-turnstile-token': 'third' },
         retry: 0,
       },
     ]);

@@ -8,6 +8,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive, ref, type Ref } from 'vue';
+import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { HideoutStation, Task } from '@/types/tarkov';
 const profileMetadataTasks = ref<Task[]>([]);
 const profileHideoutStations = ref<HideoutStation[]>();
@@ -519,6 +520,37 @@ describe('ProfileProgression storyline chapter toggle', () => {
       wrapper.get('button[data-profile-mode="seasonal"]').attributes('disabled')
     ).toBeDefined();
     wrapper.unmount();
+  });
+  it('shows in-game modifiers only on the Seasonal profile, a visitor seeing only shared ones', async () => {
+    const { default: ProfileTabPanel } = await import('@/features/profile/ProfileTabPanel.vue');
+    const own = 'a'.repeat(24);
+    const shared = 'b'.repeat(24);
+    localStorage.setItem(
+      STORAGE_KEYS.guestSeasonPicks,
+      JSON.stringify([{ season: 1, modifier_ids: [own] }])
+    );
+    const modifiersFor = async () => {
+      const wrapper = await createWrapper();
+      await flushPromises();
+      const { seasonPicks, canImportPicks } = wrapper.getComponent(ProfileTabPanel).props();
+      wrapper.unmount();
+      return { seasonPicks, canImportPicks };
+    };
+    try {
+      expect(await modifiersFor()).toEqual({ seasonPicks: {}, canImportPicks: false });
+      routeState.query = { mode: 'seasonal' };
+      expect(await modifiersFor()).toEqual({ seasonPicks: { 1: [own] }, canImportPicks: true });
+      routeState.params = { handle: 'rat_one', mode: 'seasonal' };
+      sharedProfileFetch.mockResolvedValueOnce({
+        data: createProgressData(),
+        mode: 'seasonal',
+        visibility: 'public',
+        seasonPicks: { 2: [shared] },
+      });
+      expect(await modifiersFor()).toEqual({ seasonPicks: { 2: [shared] }, canImportPicks: false });
+    } finally {
+      localStorage.removeItem(STORAGE_KEYS.guestSeasonPicks);
+    }
   });
   it('lets a visitor return to the previous public mode after a failed switch', async () => {
     const userId = '11111111-1111-4111-8111-111111111111';

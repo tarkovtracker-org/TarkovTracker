@@ -3,12 +3,21 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
+import ModifierArchivePicks from '@/features/seasonal-modifiers/ModifierArchivePicks.vue';
 import ModifierBoards from '@/features/seasonal-modifiers/ModifierBoards.vue';
 import { liveModifierIds } from '@/features/seasonal-modifiers/modifierIds';
 import ModifierSeasonHeader from '@/features/seasonal-modifiers/ModifierSeasonHeader.vue';
+import { useSeasonPicksStore } from '@/features/seasonal-modifiers/seasonPicksStore';
 import SeasonalModifiersPage from '@/pages/resources/seasonal-modifiers.vue';
 import archive from '@/server/utils/kordBreach.json';
-const { fetchCatalog } = vi.hoisted(() => ({ fetchCatalog: vi.fn() }));
+import { STORAGE_KEYS } from '@/utils/storageKeys';
+const { copyToClipboard, fetchCatalog } = vi.hoisted(() => ({
+  copyToClipboard: vi.fn(),
+  fetchCatalog: vi.fn(),
+}));
+vi.mock('@/composables/useCopyToClipboard', () => ({
+  useCopyToClipboard: () => ({ copyToClipboard }),
+}));
 vi.mock('@/utils/tarkovApiFetch', async (original) => ({
   ...(await original<typeof import('@/utils/tarkovApiFetch')>()),
   tarkovApiFetch: fetchCatalog,
@@ -97,6 +106,32 @@ it('opens a shared Season 1 link in the archive with only its picks', async () =
     expect(boards.props('selected')).toEqual(new Set(picks.map((row) => row.id)));
     expect([...perks, ...drawbacks]).toHaveLength(2);
     expect(wrapper.text()).toContain('Shared Season 1 modifiers');
+  } finally {
+    wrapper.unmount();
+  }
+});
+it('highlights and shares the Season 1 picks of the player', async () => {
+  const id = archive.find((row) => row.points !== null)!.id;
+  const wrapper = await mountSuspended(SeasonalModifiersPage, {
+    route: '/resources/seasonal-modifiers',
+  });
+  try {
+    wrapper.findComponent(ModifierSeasonHeader).vm.$emit('update:archive', true);
+    await flushPromises();
+    expect(wrapper.text()).toContain('to highlight your Season 1 picks');
+    localStorage.setItem(
+      STORAGE_KEYS.guestSeasonPicks,
+      JSON.stringify([{ season: 1, modifier_ids: [id] }])
+    );
+    await useSeasonPicksStore().load();
+    await flushPromises();
+    expect(wrapper.text()).toContain('Your Season 1 picks are highlighted.');
+    expect(wrapper.findComponent(ModifierBoards).props('selected')).toEqual(new Set([id]));
+    await wrapper.findComponent(ModifierArchivePicks).get('button').trigger('click');
+    expect(copyToClipboard).toHaveBeenCalledExactlyOnceWith(
+      new URL(`/resources/seasonal-modifiers?kord=${id}`, location.origin).href,
+      { revealValue: false }
+    );
   } finally {
     wrapper.unmount();
   }
