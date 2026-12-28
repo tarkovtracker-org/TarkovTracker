@@ -74,6 +74,8 @@ describe('markerGlyphs', () => {
     expect(pin.style.getPropertyValue('--extract-drop')).toBe('18px');
     expect(spaceExtractPin(pin, point, [{ x: 101, y: 98 }])).toBe(20);
     expect(pin.style.getPropertyValue('--extract-drop')).toBe('16px');
+    // The lifted 36px hit area would otherwise land on the objective above the boat.
+    expect(spaceExtractPin(pin, point, [{ x: 100, y: 50 }, point])).toBe(68);
     expect(spaceExtractPin(pin, point, [{ x: 150, y: 100 }])).toBe(0);
     expect(pin.style.getPropertyValue('--extract-drop')).toBe('6px');
   });

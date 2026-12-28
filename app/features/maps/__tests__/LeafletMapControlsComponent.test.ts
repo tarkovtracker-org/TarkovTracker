@@ -888,6 +888,7 @@ describe('LeafletMap controls', () => {
     mockMapInstance.size = { x: 220, y: 240 };
     const resize = mockMapInstance.on.mock.calls.filter(([event]) => event === 'resize').at(-1)![1];
     resize();
+    await nextTick();
     expect(popup.options).toMatchObject({ maxWidth: 160, minWidth: 160, maxHeight: 140 });
     expect(popup.update).toHaveBeenCalled();
     wrapper.unmount();

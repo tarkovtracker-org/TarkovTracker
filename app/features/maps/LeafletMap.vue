@@ -858,9 +858,10 @@
   const updateCurrentMapZoom = () => {
     currentMapZoom.value = mapInstance.value?.getZoom() ?? 0;
     fitZoom.value = getFitZoom();
-    refitLocationPopups(extractLayer.value);
     // Resize can refit the whole map after the Leaflet resize event and override popup auto-pan.
     void nextTick(() => {
+      // Objective stacks recalculate extract popup anchors later in the zoomend event.
+      refitLocationPopups(extractLayer.value);
       refitLocationPopups(bossLayer.value);
       refitLocationPopups(tacticalLayer.value);
     });

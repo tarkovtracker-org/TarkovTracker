@@ -82,6 +82,19 @@ const PIN_LABEL_CLASS =
   'map-pin-label absolute left-0 hidden -translate-x-1/2 rounded-full border-(--pin-color) bg-surface-900 leading-none font-semibold whitespace-nowrap text-surface-100 shadow-md group-hover/pin:block group-[.is-open]/pin:block';
 const EXTRACT_KINDS = new Set<MapPinGlyphKind>(['pmc', 'scav', 'shared', 'coop', 'extract']);
 type ScreenPoint = { x: number; y: number };
+const overlapsTip = (dx: number, dy: number) => Math.abs(dx) <= 24 && Math.abs(dy) <= 18;
+/** Walk upwards from the tip so moving the 36px hit area never covers the next chip. */
+function clearPinHead(lift: number, tip: ScreenPoint, objectives: ScreenPoint[]): number {
+  const above = objectives
+    .filter((point) => Math.abs(point.x - tip.x) <= 24 && point.y < tip.y)
+    .map((point) => tip.y - point.y)
+    .sort((a, b) => a - b);
+  for (const distance of above) {
+    if (distance >= lift + 36 + 18) break;
+    lift = Math.max(lift, distance + 18);
+  }
+  return lift;
+}
 /** Leave the shared game position free for a 26px objective chip, including its hover growth. */
 export function spaceExtractPin(
   pin: HTMLElement,
@@ -92,10 +105,11 @@ export function spaceExtractPin(
   let drop = 6;
   for (const point of objectives) {
     const dy = point.y - tip.y;
-    if (Math.abs(point.x - tip.x) > 24 || Math.abs(dy) > 18) continue;
+    if (!overlapsTip(point.x - tip.x, dy)) continue;
     lift = Math.max(lift, 18 - dy);
     drop = Math.max(drop, 18 + dy);
   }
+  if (lift) lift = clearPinHead(lift, tip, objectives);
   pin.style.setProperty('--extract-lift', `${lift}px`);
   pin.style.setProperty('--extract-drop', `${drop}px`);
   return lift;
