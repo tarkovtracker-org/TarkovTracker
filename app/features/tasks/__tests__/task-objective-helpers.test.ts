@@ -12,7 +12,7 @@ describe('objectiveHasMapLocation', () => {
   beforeEach(() => {
     useMetadataStore.mockClear();
     metadataStore.objectiveMaps = { 'task-1': [{ objectiveID: 'obj-1', mapID: 'customs' }] };
-    metadataStore.objectiveGPS = { 'task-1': [{ objectiveID: 'obj-1', x: 10 }] };
+    metadataStore.objectiveGPS = { 'task-1': [{ objectiveID: 'obj-1', x: 10, y: 0 }] };
   });
   it('never offers objectives that have no place on a map', () => {
     for (const type of ['giveItem', 'traderLevel', 'skill', 'buildWeapon']) {
@@ -52,11 +52,12 @@ describe('objectiveHasMapLocation', () => {
       false
     );
   });
-  it('needs both a map listing and a GPS coordinate', () => {
+  it('needs both a map listing and a complete GPS point', () => {
     metadataStore.objectiveGPS = { 'task-1': [{ objectiveID: 'obj-1' }] };
     expect(objectiveHasMapLocation({ id: 'obj-1', taskId: 'task-1' })).toBe(false);
     metadataStore.objectiveGPS = { 'task-1': [{ objectiveID: 'obj-1', y: 0 }] };
-    expect(objectiveHasMapLocation({ id: 'obj-1', taskId: 'task-1' })).toBe(true);
+    expect(objectiveHasMapLocation({ id: 'obj-1', taskId: 'task-1' })).toBe(false);
+    metadataStore.objectiveGPS = { 'task-1': [{ objectiveID: 'obj-1', x: 0, y: 0 }] };
     metadataStore.objectiveMaps = { 'task-1': [] };
     expect(objectiveHasMapLocation({ id: 'obj-1', taskId: 'task-1' })).toBe(false);
     metadataStore.objectiveMaps = { 'task-1': [{ objectiveID: 'obj-1', mapID: 'customs' }] };

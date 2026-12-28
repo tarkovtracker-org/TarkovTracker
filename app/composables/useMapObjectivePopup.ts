@@ -2,7 +2,7 @@ import { resolveSelectedMapIds } from '@/features/tasks/taskCardHelpers';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { logger } from '@/utils/logger';
-import { getObjectiveMapIds } from '@/utils/maps/mapLocations';
+import { findObjectiveMapInfo, getObjectiveMapIds } from '@/utils/maps/mapLocations';
 export type LeafletMapRef = {
   activateObjectivePopup: (id: string, options?: { zoom?: boolean }) => boolean;
   closeActivePopup: () => void;
@@ -29,34 +29,35 @@ export function useMapObjectivePopup({
   const preferencesStore = usePreferencesStore();
   const isMounted = ref(true);
   let mapJumpRequestId = 0;
-  let jumpToMapTimeoutId: ReturnType<typeof setTimeout> | null = null;
-  const popupActivateTimers = ref<ReturnType<typeof setTimeout>[]>([]);
-  const clearPopupActivateTimers = () => {
-    popupActivateTimers.value.forEach((timerId) => {
-      clearTimeout(timerId);
-    });
-    popupActivateTimers.value = [];
-  };
-  const findObjectiveMapIds = (objectiveId: string): string[] => {
+  // A jump waits for scrolling or for one retry at a time.
+  let popupTimer: ReturnType<typeof setTimeout> | null = null;
+  const findObjectiveMapIds = (objectiveId: string): string[] | null => {
     const objective = metadataStore.objectives.find((o) => o.id === objectiveId);
-    return objective ? getObjectiveMapIds(objective, metadataStore.objectiveMaps) : [];
+    if (!objective?.taskId) return [];
+    const { objectiveMaps, objectiveGPS } = metadataStore;
+    const ids = getObjectiveMapIds(objective, objectiveMaps, objectiveGPS);
+    if (ids.length) return ids;
+    // Unlisted markers can still open locally. A GPS listing without a point cannot.
+    const listed = findObjectiveMapInfo(objectiveMaps, {
+      id: objectiveId,
+      taskId: objective.taskId,
+    });
+    return listed ? null : [];
   };
   const activateObjectivePopupWithRetry = (objectiveId: string) => {
-    clearPopupActivateTimers();
     let attempts = 1;
     const tryActivate = () => {
+      popupTimer = null;
       const success = leafletMapRef.value?.activateObjectivePopup(objectiveId, { zoom: true });
       if (success) return;
       if (attempts >= POPUP_ACTIVATE_MAX_ATTEMPTS) {
         logger.warn(
           `[Tasks] Failed to activate popup for objective ${objectiveId} after ${attempts} attempts`
         );
-        clearPopupActivateTimers();
         return;
       }
       attempts += 1;
-      const timerId = setTimeout(tryActivate, POPUP_ACTIVATE_RETRY_DELAY);
-      popupActivateTimers.value.push(timerId);
+      popupTimer = setTimeout(tryActivate, POPUP_ACTIVATE_RETRY_DELAY);
     };
     tryActivate();
   };
@@ -76,14 +77,12 @@ export function useMapObjectivePopup({
   };
   const isCurrentJump = (requestId: number): boolean =>
     isMounted.value && requestId === mapJumpRequestId;
-  const clearJumpTimeout = () => {
-    if (!jumpToMapTimeoutId) return;
-    clearTimeout(jumpToMapTimeoutId);
-    jumpToMapTimeoutId = null;
+  const cancelPendingPopup = () => {
+    if (popupTimer !== null) clearTimeout(popupTimer);
+    popupTimer = null;
   };
   /** The objective's first map, unless the map on screen already shows the objective. */
-  const findMapToShow = (objectiveId: string): string | null => {
-    const mapIds = findObjectiveMapIds(objectiveId);
+  const findMapToShow = (mapIds: string[]): string | null => {
     const shownIds = resolveSelectedMapIds(
       preferencesStore.getTaskMapView,
       metadataStore.mapsWithSvg
@@ -106,15 +105,17 @@ export function useMapObjectivePopup({
       activateObjectivePopupWithRetry(objectiveId);
       return;
     }
-    jumpToMapTimeoutId = setTimeout(() => {
-      jumpToMapTimeoutId = null;
+    popupTimer = setTimeout(() => {
+      popupTimer = null;
       if (isCurrentJump(requestId)) activateObjectivePopupWithRetry(objectiveId);
     }, SCROLL_TO_MAP_POPUP_DELAY);
   };
   const jumpToMapObjective = async (objectiveId: string) => {
     const requestId = (mapJumpRequestId += 1);
-    clearJumpTimeout();
-    const mapId = findMapToShow(objectiveId);
+    cancelPendingPopup();
+    const mapIds = findObjectiveMapIds(objectiveId);
+    if (!mapIds) return;
+    const mapId = findMapToShow(mapIds);
     if (mapId) {
       await showTaskMap(mapId, requestId);
       if (!isCurrentJump(requestId)) return;
@@ -123,8 +124,7 @@ export function useMapObjectivePopup({
   };
   const cleanup = () => {
     isMounted.value = false;
-    clearJumpTimeout();
-    clearPopupActivateTimers();
+    cancelPendingPopup();
   };
   onUnmounted(() => {
     cleanup();
