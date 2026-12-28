@@ -35,9 +35,9 @@ describe('hasObjectiveGpsPoint', () => {
       { objectiveID: 'no-coordinates' },
     ],
   };
-  it('needs an x or a y coordinate', () => {
-    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'x-only', taskId: 'task-1' })).toBe(true);
-    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'y-only', taskId: 'task-1' })).toBe(true);
+  it('needs both x and y coordinates', () => {
+    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'x-only', taskId: 'task-1' })).toBe(false);
+    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'y-only', taskId: 'task-1' })).toBe(false);
     expect(hasObjectiveGpsPoint(objectiveGps, { id: 'no-coordinates', taskId: 'task-1' })).toBe(
       false
     );
@@ -114,9 +114,12 @@ describe('getObjectiveMapIds', () => {
       'customs',
     ]);
   });
-  it('falls back to the maps listed for the objective', () => {
+  it('falls back to listed maps only with a complete GPS point for this objective', () => {
     const objective = { id: 'obj-1', taskId: 'task-1', possibleLocations: [{}] };
-    expect(getObjectiveMapIds(objective, objectiveMaps)).toEqual(['customs', 'shoreline']);
+    const gps = { 'task-1': [{ objectiveID: 'obj-1', x: 0, y: 0 }] };
+    expect(getObjectiveMapIds(objective, objectiveMaps)).toEqual([]);
+    expect(getObjectiveMapIds({ ...objective, id: 'obj-2' }, objectiveMaps, gps)).toEqual([]);
+    expect(getObjectiveMapIds(objective, objectiveMaps, gps)).toEqual(['customs', 'shoreline']);
   });
   it('has no map without a task, a known location or a listed map id', () => {
     expect(

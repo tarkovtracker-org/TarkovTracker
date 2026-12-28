@@ -31,13 +31,14 @@ export const findObjectiveMapInfo = (
   objectiveMaps: TaskObjectiveIndex<ObjectiveMapInfo> | undefined,
   { id, taskId }: TaskObjectiveRef
 ): ObjectiveMapInfo | undefined => objectiveMaps?.[taskId]?.find((info) => info.objectiveID === id);
-const hasGpsCoordinate = (point: ObjectiveGPSInfo | undefined): boolean =>
-  point !== undefined && (point.x !== undefined || point.y !== undefined);
-/** The task's GPS list gives the objective an x or y coordinate. */
+/** The map renderer needs both axes. Zero is valid on either axis. */
 export const hasObjectiveGpsPoint = (
   objectiveGps: TaskObjectiveIndex<ObjectiveGPSInfo> | undefined,
   { id, taskId }: TaskObjectiveRef
-): boolean => hasGpsCoordinate(objectiveGps?.[taskId]?.find((point) => point.objectiveID === id));
+): boolean => {
+  const point = objectiveGps?.[taskId]?.find((entry) => entry.objectiveID === id);
+  return point?.x != null && point?.y != null;
+};
 const hasPoints = (points: unknown): boolean => Array.isArray(points) && points.length > 0;
 const someEntry = <T>(entries: readonly T[] | undefined, test: (entry: T) => boolean): boolean =>
   Array.isArray(entries) && entries.some(test);
@@ -50,10 +51,11 @@ const entryMapIds = (entries: readonly { map?: { id: string } }[] | undefined): 
 /** The map draws a zone from an outline of three or more points, else from its position. */
 const isDrawnZone = (zone: ObjectiveZone): boolean =>
   (zone.outline?.length ?? 0) >= 3 || Boolean(zone.position);
-/** Maps with a marker for the objective: from its zones and possible locations, else its listed maps. */
+/** Prefer zones and possible locations, then fall back to listed maps with a GPS point. */
 export function getObjectiveMapIds(
   objective: TaskObjective,
-  objectiveMaps?: TaskObjectiveIndex<ObjectiveMapInfo>
+  objectiveMaps?: TaskObjectiveIndex<ObjectiveMapInfo>,
+  objectiveGps?: TaskObjectiveIndex<ObjectiveGPSInfo>
 ): string[] {
   const { id, taskId } = objective;
   if (!taskId) return [];
@@ -61,6 +63,7 @@ export function getObjectiveMapIds(
   const places = objective.possibleLocations?.filter(({ positions }) => hasPoints(positions));
   const located = [...entryMapIds(zones), ...entryMapIds(places)];
   if (located.length > 0) return located;
+  if (!hasObjectiveGpsPoint(objectiveGps, { id, taskId })) return [];
   const listed = objectiveMaps?.[taskId] ?? [];
   return listed.flatMap((info) => (info.objectiveID === id && info.mapID) || []);
 }

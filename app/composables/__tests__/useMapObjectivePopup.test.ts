@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { defineComponent, nextTick, ref } from 'vue';
 import type { LeafletMapRef, UseMapObjectivePopupReturn } from '@/composables/useMapObjectivePopup';
+import type { ObjectiveGPSInfo } from '@/types/tarkov';
 const POINT = { x: 1, y: 0, z: 1 };
 const warn = vi.hoisted(() => vi.fn());
 vi.mock('@/utils/logger', () => ({
@@ -14,11 +15,13 @@ const createMetadataStore = (
     zones?: Array<{ map?: { id?: string }; position?: typeof POINT }>;
     possibleLocations?: Array<{ map?: { id?: string }; positions?: (typeof POINT)[] }>;
   }> = [],
-  objectiveMaps: Record<string, Array<{ objectiveID: string; mapID: string }>> = {}
+  objectiveMaps: Record<string, Array<{ objectiveID: string; mapID: string }>> = {},
+  objectiveGPS: Record<string, ObjectiveGPSInfo[]> = {}
 ) => ({
   mapsWithSvg: [{ id: 'factory', mergedIds: ['factory', 'night-factory'] }],
   objectives,
   objectiveMaps,
+  objectiveGPS,
 });
 const createPreferencesStore = (mapView = 'customs') => {
   const normalizeMapView = (value: unknown): string => {
@@ -43,12 +46,14 @@ const createPreferencesStore = (mapView = 'customs') => {
 const mockSetup = (options?: {
   objectives?: Parameters<typeof createMetadataStore>[0];
   objectiveMaps?: Parameters<typeof createMetadataStore>[1];
+  objectiveGPS?: Parameters<typeof createMetadataStore>[2];
   mapView?: string;
   activateResult?: boolean | (() => boolean);
 }) => {
   const metadataStore = createMetadataStore(
     options?.objectives ?? [],
-    options?.objectiveMaps ?? {}
+    options?.objectiveMaps ?? {},
+    options?.objectiveGPS ?? {}
   );
   const preferencesStore = createPreferencesStore(options?.mapView ?? 'customs');
   vi.doMock('@/stores/useMetadata', () => ({
@@ -132,6 +137,7 @@ describe('useMapObjectivePopup', () => {
       const mocks = mockSetup({
         objectives: [{ id: 'obj-1', taskId: 'task-1' }],
         objectiveMaps: { 'task-1': [{ objectiveID: 'obj-1', mapID: 'customs' }] },
+        objectiveGPS: { 'task-1': [{ objectiveID: 'obj-1', x: 1, y: 2 }] },
         activateResult: true,
       });
       const { result, wrapper } = await setupComposable(mocks);
@@ -147,6 +153,7 @@ describe('useMapObjectivePopup', () => {
       const mocks = mockSetup({
         objectives: [{ id: 'obj-1', taskId: 'task-1' }],
         objectiveMaps: { 'task-1': [{ objectiveID: 'obj-1', mapID: 'customs' }] },
+        objectiveGPS: { 'task-1': [{ objectiveID: 'obj-1', x: 1, y: 2 }] },
         activateResult: false,
       });
       const { result, wrapper } = await setupComposable(mocks);
@@ -167,6 +174,7 @@ describe('useMapObjectivePopup', () => {
       const mocks = mockSetup({
         objectives: [{ id: 'obj-2', taskId: 'task-1' }],
         objectiveMaps: { 'task-1': [{ objectiveID: 'obj-2', mapID: 'customs' }] },
+        objectiveGPS: { 'task-1': [{ objectiveID: 'obj-2', x: 1, y: 2 }] },
         activateResult: () => {
           callCount++;
           return callCount >= 3;
@@ -188,6 +196,7 @@ describe('useMapObjectivePopup', () => {
       const mocks = mockSetup({
         objectives: [{ id: 'obj-1', taskId: 'task-1' }],
         objectiveMaps: { 'task-1': [{ objectiveID: 'obj-1', mapID: 'customs' }] },
+        objectiveGPS: { 'task-1': [{ objectiveID: 'obj-1', x: 1, y: 2 }] },
         activateResult: false,
       });
       const { result, wrapper } = await setupComposable(mocks);
@@ -206,10 +215,23 @@ describe('useMapObjectivePopup', () => {
     afterEach(() => {
       vi.useRealTimers();
     });
+    it('skips a listed map without a complete GPS point', async () => {
+      const mocks = mockSetup({
+        objectives: [{ id: 'obj-1', taskId: 'task-1' }],
+        objectiveMaps: { 'task-1': [{ objectiveID: 'obj-1', mapID: 'woods' }] },
+        objectiveGPS: { 'task-1': [{ objectiveID: 'obj-1', x: 10 }] },
+      });
+      const { result, wrapper } = await setupComposable(mocks);
+      await result.jumpToMapObjective('obj-1');
+      expect(mocks.preferencesStore.setTaskMapView).not.toHaveBeenCalled();
+      expect(mocks.activateObjectivePopup).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
     it('switches map when objective is on a different map', async () => {
       const mocks = mockSetup({
         objectives: [{ id: 'obj-1', taskId: 'task-1' }],
         objectiveMaps: { 'task-1': [{ objectiveID: 'obj-1', mapID: 'woods' }] },
+        objectiveGPS: { 'task-1': [{ objectiveID: 'obj-1', x: 0, y: 0 }] },
         mapView: 'customs',
         activateResult: true,
       });
@@ -223,6 +245,7 @@ describe('useMapObjectivePopup', () => {
       const mocks = mockSetup({
         objectives: [{ id: 'obj-1', taskId: 'task-1' }],
         objectiveMaps: { 'task-1': [{ objectiveID: 'obj-1', mapID: 'customs' }] },
+        objectiveGPS: { 'task-1': [{ objectiveID: 'obj-1', x: 1, y: 2 }] },
         mapView: 'customs',
         activateResult: true,
       });
@@ -239,6 +262,12 @@ describe('useMapObjectivePopup', () => {
           { id: 'obj-a', taskId: 'task-1' },
           { id: 'obj-b', taskId: 'task-1' },
         ],
+        objectiveGPS: {
+          'task-1': [
+            { objectiveID: 'obj-a', x: 1, y: 2 },
+            { objectiveID: 'obj-b', x: 3, y: 4 },
+          ],
+        },
         objectiveMaps: {
           'task-1': [
             { objectiveID: 'obj-a', mapID: 'woods' },
@@ -305,10 +334,34 @@ describe('useMapObjectivePopup', () => {
       vi.useRealTimers();
       scrollPageTo(0);
     });
+    it.each(['scroll', 'map switch'])('cancels the old retry before a new %s', async (delay) => {
+      const mocks = mockSetup({
+        objectives: [
+          { id: 'second', taskId: 'task', zones: [{ map: { id: 'woods' }, position: POINT }] },
+        ],
+        mapView: delay === 'scroll' ? 'woods' : 'customs',
+        activateResult: true,
+      });
+      mocks.activateObjectivePopup.mockReturnValueOnce(false);
+      const { result, wrapper } = await setupComposable(mocks);
+      await result.jumpToMapObjective('first');
+      // The first retry is due in 50 ms, before the second jump can open its popup.
+      await vi.advanceTimersByTimeAsync(100);
+      if (delay === 'scroll') scrollPageTo(500);
+      const second = result.jumpToMapObjective('second');
+      await vi.runAllTimersAsync();
+      await second;
+      expect(mocks.activateObjectivePopup.mock.calls.map(([id]) => id)).toEqual([
+        'first',
+        'second',
+      ]);
+      wrapper.unmount();
+    });
     it('scrolls to the map before opening the popup when the page is scrolled down', async () => {
       const mocks = mockSetup({
         objectives: [{ id: 'obj-1', taskId: 'task-1' }],
         objectiveMaps: { 'task-1': [{ objectiveID: 'obj-1', mapID: 'customs' }] },
+        objectiveGPS: { 'task-1': [{ objectiveID: 'obj-1', x: 1, y: 2 }] },
         activateResult: true,
       });
       const scrollIntoView = vi.fn();
