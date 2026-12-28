@@ -38,6 +38,8 @@ export interface TaskMapView {
 export interface TaskLeafletMapHandle {
   /** `zoom` also centers the objective, close enough to separate it from nearby markers. */
   activateObjectivePopup: (id: string, options?: { zoom?: boolean }) => boolean;
+  /** Changes with every marker draw on the finished map; 0 while the map is still loading. */
+  readonly objectiveDraw: number;
   closeActivePopup: () => void;
   getViewState: () => MapViewState | null;
   setViewState: (state: MapViewState) => void;

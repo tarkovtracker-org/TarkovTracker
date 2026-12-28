@@ -1109,16 +1109,31 @@
       (!!svgElement.getAttribute('width') && !!svgElement.getAttribute('height'))
     );
   };
+  /** Counts marker draws on the finished map; 0 while it loads, when a redraw is still due. */
+  const objectiveDraw = ref(0);
+  let objectiveDrawCount = 0;
+  let isArtworkSettled = false;
+  const resetObjectiveDraw = () => {
+    isArtworkSettled = false;
+    objectiveDraw.value = 0;
+  };
+  /** A map switch first draws on the outgoing layers; only the finished map's draw counts. */
+  const reportObjectiveDraw = () => {
+    if (!isArtworkSettled || isLoading.value || !objectiveLayer.value) return;
+    objectiveDrawCount += 1;
+    objectiveDraw.value = objectiveDrawCount;
+  };
   const waitForSvgAndUpdateMarkers = (instance: L.Map) => {
     teardownSvgReadyWatcher();
-    if (!isValidMapSvgConfig(props.map.svg)) {
-      updateMarkers();
-      return;
-    }
     const finalizeUpdate = () => {
       teardownSvgReadyWatcher();
+      isArtworkSettled = true;
       updateMarkers();
     };
+    if (!isValidMapSvgConfig(props.map.svg)) {
+      finalizeUpdate();
+      return;
+    }
     const ensureSvgLoadListener = (svgElement: SVGElement | null) => {
       if (!svgElement || svgReadyElement === svgElement) return;
       if (svgReadyElement && svgReadyListener) {
@@ -2162,6 +2177,7 @@
       createExtractMarkers();
       createTransitMarkers();
       createPmcSpawnMarkers();
+      reportObjectiveDraw();
     } catch (error) {
       logger.error('Error updating map markers:', error);
     }
@@ -2290,6 +2306,7 @@
         oldInstance.off('resize', updateCurrentMapZoom);
         oldInstance.off('click', closeOpenPin);
       }
+      resetObjectiveDraw();
       if (
         loading ||
         !instance ||
@@ -2452,6 +2469,7 @@
   const getFloor = (): string => selectedFloor.value;
   defineExpose({
     activateObjectivePopup,
+    objectiveDraw,
     closeActivePopup,
     refreshView,
     getViewState,

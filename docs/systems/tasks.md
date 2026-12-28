@@ -733,8 +733,14 @@ objective from a task card or the required items summary scrolls the page only a
 whole map needs, centers the objective and zooms in until its marker
 stands alone. If another objective shares its spot, such as one directly above on another floor, the
 marker shows the jump target instead of the number while the popup is open.
-A new jump immediately cancels the previous popup retry, even while the map switches or scrolls.
-GPS fallback markers and task-card links require both coordinates. Zero is valid on either axis.
+At most one jump or objective link is pending (`useMapObjectivePopup.ts`). Its popup opens when the
+finished map reports a marker draw through `objectiveDraw`, which stays 0 while the map or its
+artwork loads. A new jump replaces the pending one. Choosing another map, closing the map or leaving
+the page drops it, but the jump's own map switch does not. After 10 seconds it is dropped with a
+warning. A jump to a merged variant, such as Night Factory, selects the map that the picker lists.
+Task-card jump buttons, markers and jump targets share the rules in `mapLocations.ts`: a zone needs
+a map and either three outline points or a position, and a possible location needs a map and
+positions. GPS fallbacks require both coordinates. Zero is valid on either axis.
 An objective with several places is framed with all of them in view and highlighted, clear of the
 popup and an open options panel (small maps close the panel). When a plant or
 mark objective needs one item and has several places, `objectiveSpots.ts` counts the choices, and the
