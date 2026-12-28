@@ -1,4 +1,5 @@
 import { isPlainObject } from '@/server/utils/deepMerge';
+import { createLogger } from '@/server/utils/logger';
 import { overlayAuthHeaders } from '@/server/utils/overlayAuth';
 import { validateOverlayData, unknownOverlaySections } from '@/server/utils/overlayValidation';
 import { TARKOVTRACKER_USER_AGENT } from '@/server/utils/userAgent';
@@ -15,6 +16,12 @@ export type NeutralOverlaySnapshot = {
 const DEFAULT_URL =
   'https://raw.githubusercontent.com/tarkovtracker-org/tarkov-data-overlay/main/dist/overlay-neutral.json';
 const TTL = 60 * 60 * 1000;
+const logger = createLogger('NeutralOverlay');
+// One wait per retry, so five attempts spread over 30 seconds of backoff. Callers are the
+// scheduled precompute run, whose next attempt is 12 hours away, and local development.
+const RETRY_DELAYS_MS = [2000, 4000, 8000, 16000];
+/** An outage that can clear by itself. Rejected content is never retried. */
+class TransientOverlayError extends Error {}
 let cached: { snapshot: NeutralOverlaySnapshot; fetchedAt: number } | undefined;
 let pending: Promise<NeutralOverlaySnapshot> | undefined;
 const validIdentity = (value: unknown): value is Identity =>
@@ -90,10 +97,28 @@ const neutralUrl = (): string => {
   if (url.protocol !== 'https:') throw new Error('Neutral overlay requires HTTPS');
   return url.href;
 };
-async function loadNeutralOverlay(): Promise<NeutralOverlaySnapshot> {
-  let url = neutralUrl();
-  for (let redirects = 0; redirects <= 3; redirects++) {
-    const response = await fetch(url, {
+const isTransientStatus = (status: number): boolean =>
+  status === 408 || status === 429 || status >= 500;
+function overlayStatusError(response: Response): Error {
+  void response.body?.cancel().catch(() => {});
+  const message = `Neutral overlay unavailable (${response.status})`;
+  return isTransientStatus(response.status)
+    ? new TransientOverlayError(message)
+    : new Error(message);
+}
+/** Timeouts and dropped connections reject the request or its body; malformed JSON is content. */
+async function overTransport<T>(operation: Promise<T>): Promise<T> {
+  try {
+    return await operation;
+  } catch (cause) {
+    if (cause instanceof SyntaxError) throw cause;
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    throw new TransientOverlayError(`Neutral overlay request failed: ${reason}`, { cause });
+  }
+}
+const requestNeutralOverlay = (url: string): Promise<Response> =>
+  overTransport(
+    fetch(url, {
       redirect: 'manual',
       signal: AbortSignal.timeout(12000),
       headers: {
@@ -101,18 +126,45 @@ async function loadNeutralOverlay(): Promise<NeutralOverlaySnapshot> {
         'User-Agent': TARKOVTRACKER_USER_AGENT,
         ...overlayAuthHeaders(url),
       },
-    });
-    if ([301, 302, 303, 307, 308].includes(response.status)) {
-      const target = new URL(response.headers.get('location') ?? '', url);
-      await response.body?.cancel();
-      if (target.protocol !== 'https:') throw new Error('Insecure neutral overlay redirect');
-      url = target.href;
-      continue;
-    }
-    if (!response.ok) throw new Error(`Neutral overlay unavailable (${response.status})`);
-    return parseNeutralOverlay(await response.json(), url);
+    })
+  );
+async function redirectTarget(response: Response, url: string): Promise<string | undefined> {
+  if (![301, 302, 303, 307, 308].includes(response.status)) return undefined;
+  const target = new URL(response.headers.get('location') ?? '', url);
+  await response.body?.cancel();
+  if (target.protocol !== 'https:') throw new Error('Insecure neutral overlay redirect');
+  return target.href;
+}
+async function readNeutralOverlay(response: Response, url: string) {
+  if (!response.ok) throw overlayStatusError(response);
+  return parseNeutralOverlay(await overTransport(response.json()), url);
+}
+async function downloadNeutralOverlay(): Promise<NeutralOverlaySnapshot> {
+  let url = neutralUrl();
+  for (let redirects = 0; redirects <= 3; redirects++) {
+    const response = await requestNeutralOverlay(url);
+    const target = await redirectTarget(response, url);
+    if (!target) return readNeutralOverlay(response, url);
+    url = target;
   }
   throw new Error('Neutral overlay redirect limit exceeded');
+}
+async function waitBeforeRetry(error: unknown, attempt: number): Promise<void> {
+  const delayMs = RETRY_DELAYS_MS[attempt];
+  if (!(error instanceof TransientOverlayError) || delayMs === undefined) throw error;
+  logger.warn(
+    `${error.message}; attempt ${attempt + 1} of ${RETRY_DELAYS_MS.length + 1}, retrying in ${delayMs}ms`
+  );
+  await new Promise((resolve) => setTimeout(resolve, delayMs));
+}
+async function loadNeutralOverlay(): Promise<NeutralOverlaySnapshot> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await downloadNeutralOverlay();
+    } catch (error) {
+      await waitBeforeRetry(error, attempt);
+    }
+  }
 }
 export async function fetchNeutralOverlay(bypassCache = false): Promise<NeutralOverlaySnapshot> {
   if (!bypassCache && cached && Date.now() - cached.fetchedAt < TTL) return cached.snapshot;

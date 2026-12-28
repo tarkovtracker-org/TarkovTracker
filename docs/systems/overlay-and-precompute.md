@@ -125,6 +125,11 @@ catalog generation uses `neutralOverlay.ts` and publishes immutable results.
 
 - The legacy loader has a module-level 1-hour overlay cache. The neutral loader also
   caches verified sidecar snapshots for one hour and shares concurrent refreshes.
+- The neutral loader makes up to five attempts, waiting 2, 4, 8, and 16 seconds between them, when
+  the sidecar request times out, loses its connection, or returns 408, 429, or 5xx. Other statuses,
+  unsafe redirects, malformed JSON, and failed schema or digest checks stop immediately. The
+  precompute run reads the sidecar before its first KV write, so an exhausted retry publishes
+  nothing and the last complete release stays active.
 - The legacy configured overlay URL must use HTTPS. Invalid URLs and non-HTTPS schemes fall back to the
   trusted `raw.githubusercontent.com` source so corrections cannot be modified in transit.
 - Redirects are followed manually (`redirect: 'manual'`) for at most `MAX_OVERLAY_REDIRECTS = 3`
