@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(34);
+SELECT plan(38);
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-000000000a01', 'map-owner@example.invalid'),
@@ -71,6 +71,27 @@ SELECT ok(NOT pg_temp.may_join('a01', 'team-map:00000000-0000-4000-8000-00000000
 SELECT ok(NOT pg_temp.may_join('a01', 'team:00000000-0000-4000-8000-000000000b01'),
   'the read-only team topic is never writable through this rule');
 SELECT ok(NOT pg_temp.may_join('a01', 'team-map:not-a-team:' || md5('x')), 'a malformed topic is refused');
+
+-- Exercise the installed policies as the browser role, including their conjunction with membership.
+SELECT set_config('realtime.topic', (SELECT topic FROM map_topic), true);
+SELECT pg_temp.topic_as('a01');
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($$
+  INSERT INTO realtime.messages (topic, extension, event, private)
+  VALUES (realtime.topic(), 'broadcast', 'map-policy-test', true)
+$$, 'a member can broadcast to the supported topic');
+SELECT is((SELECT count(*) FROM realtime.messages WHERE topic = realtime.topic() AND event = 'map-policy-test'),
+  1::bigint, 'a member can read the broadcast');
+RESET ROLE;
+SELECT pg_temp.topic_as('a04');
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT count(*) FROM realtime.messages WHERE topic = realtime.topic() AND event = 'map-policy-test'),
+  0::bigint, 'an outsider cannot read the broadcast');
+SELECT throws_ok($$
+  INSERT INTO realtime.messages (topic, extension, event, private)
+  VALUES (realtime.topic(), 'broadcast', 'map-policy-test', true)
+$$, '42501', NULL, 'an outsider cannot broadcast to the supported topic');
+RESET ROLE;
 
 -- A departure moves everyone else to a new topic, so a cached join on the old one hears nothing.
 DELETE FROM public.team_memberships WHERE user_id = '00000000-0000-4000-8000-000000000a03';
