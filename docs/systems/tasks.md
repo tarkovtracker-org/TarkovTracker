@@ -577,10 +577,12 @@ would have on its own floor. [Zone styles](../../app/features/maps/utils/objecti
 apply this reduction after hover and task highlighting.
 
 On multi-floor maps, **Map options → View → Hide off-floor pins and zones** filters
-task points, zones and location markers before rendering and stacking. The option defaults to off and is saved locally as
-`map_current_floor_only`. Unknown heights remain visible. The filter follows the selected
-floor, including changes from raid Follow when the position resolves to one floor. The
-player marker stays visible so users can return to their position.
+task points, zones and location markers before rendering and stacking. While active, the floor picker
+shows **This floor only**. Select it to restore off-floor pins and zones without changing floors.
+The option defaults to off and is saved locally as `map_current_floor_only`. Unknown heights
+remain visible. The filter follows the selected floor, including changes from raid Follow
+when the position resolves to one floor. The player marker stays visible so users can return
+to their position.
 
 ## Extract requirement cues and details
 

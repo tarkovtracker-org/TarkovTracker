@@ -27,6 +27,7 @@
       >
         <MapFloorControl
           v-if="hasMultipleFloors"
+          v-model:current-floor-only="currentFloorOnly"
           :floors="floors"
           :groups="floorGroups"
           :selected-floor="selectedFloor"

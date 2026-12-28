@@ -1166,6 +1166,9 @@
     },
     "layers": {
       "always_show_names": "Always show names",
+      "off_floor_hidden": "Pins and zones on other floors are hidden",
+      "this_floor_only": "This floor only",
+      "clear_floor_filter": "This floor only. Show pins and zones on all floors",
       "current_floor_only": "Hide off-floor pins and zones",
       "current_floor_only_hint": "Follows the selected floor, including during raid tracking. Unknown floors stay visible.",
       "coop": "Co-op",
