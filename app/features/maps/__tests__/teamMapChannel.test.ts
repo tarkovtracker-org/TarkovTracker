@@ -187,6 +187,20 @@ describe('team map channel', () => {
     await channel.sendConfirmed('position', () => ({ x: 1 }));
     expect(channels[0]!.send).not.toHaveBeenCalled();
   });
+  it('rechecks the latest position after a failed access check without replaying a stale payload', async () => {
+    const { channel, channels } = setup(['a', new Error('offline'), 'a']);
+    await channel.refresh();
+    channels[0]!.report('SUBSCRIBED');
+    let point = { x: 1 };
+    await channel.sendConfirmed('position', () => point);
+    point = { x: 2 };
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(channels[0]!.send).toHaveBeenCalledExactlyOnceWith({
+      type: 'broadcast',
+      event: 'position',
+      payload: point,
+    });
+  });
   it('keeps the topic a refusal names out of the log', async () => {
     const { channel, channels } = setup(['team-map:secret:hash']);
     await channel.refresh();

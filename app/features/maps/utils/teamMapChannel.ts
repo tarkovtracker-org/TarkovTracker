@@ -37,6 +37,8 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
   let joined = false;
   let refused = false;
   let version = 0;
+  // Keep only a reader so a retry rechecks sharing consent, roster and expiry.
+  let pendingSend: (() => void) | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   const clearRetry = () => {
     clearTimeout(retryTimer);
@@ -47,6 +49,7 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
     retryTimer = setTimeout(() => void refresh(), RETRY_DELAY_MS);
   };
   const leave = () => {
+    pendingSend = undefined;
     clearRetry();
     if (owned) {
       left = owned;
@@ -66,6 +69,7 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
     retryLater();
   };
   const handleJoined = () => {
+    pendingSend = undefined;
     clearRetry();
     joined = true;
     refused = false;
@@ -119,7 +123,12 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
       deps.onState('locked');
       return false;
     }
-    if (owned?.topic === topic && !refused) return true;
+    if (owned?.topic === topic && !refused) {
+      const deliver = pendingSend;
+      pendingSend = undefined;
+      deliver?.();
+      return true;
+    }
     await switchTo(topic, request);
     return false;
   };
@@ -159,9 +168,12 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
      * teammate read the previous one. A moved channel sends on joining instead.
      */
     sendConfirmed: async (event: TeamMapEvent, read: () => Record<string, unknown> | null) => {
-      const confirmed = joined && (await refresh());
-      const payload = confirmed ? read() : null;
-      if (payload) send(event, payload);
+      if (!joined) return;
+      pendingSend = () => {
+        const payload = read();
+        if (payload) send(event, payload);
+      };
+      await refresh();
     },
     stop: () => {
       version += 1;
