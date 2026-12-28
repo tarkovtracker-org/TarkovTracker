@@ -708,8 +708,10 @@ when zoom needs a modifier. Help lists active shortcuts; floor buttons and zoom 
 available when their gestures are disabled.
 
 `app/features/maps/utils/markerGlyphs.ts` anchors pins at their tips. Over the first two zoom
-levels above the fitted view, doors grow from about 20 to 24 px wide and other location pins
-from 24 to about 29 px. The 30 × 36 px hit area and text size stay constant. PMC, Scav,
+levels above the fitted view, extracts grow from about 20 to 25 px wide, doors from 20 to 24 px
+and other location pins from 24 to about 29 px. Extract labels use 11 px text. When an extract
+shares a spot with an objective, its head moves above the objective and its name below it.
+The 30 × 36 px hit area and text size stay constant across zoom levels. PMC, Scav,
 co-op and transit use distinct glyphs. Shared and unknown extracts share the exit glyph but
 keep their classification and colors. Names show on hover, tap, zoom or Always show names.
 Zoom and Always show names skip spawn pins (every one reads "PMC Spawn") and pins on other

@@ -339,6 +339,7 @@
     createMapPinElement,
     dimOffFloorPin,
     getExtractGlyphKind,
+    spaceExtractPin,
     MAP_MARKER_GLYPH_COLOR_KEYS,
     MAP_PIN_ICON_CLASS,
     type MapMarkerGlyphKind,
@@ -878,7 +879,11 @@
   const pinScaleStyle = computed(() => {
     const delta = currentMapZoom.value - (fitZoom.value ?? currentMapZoom.value);
     const growth = Math.min(2, Math.max(0, delta)) * 7.5;
-    return { '--map-pin-scale': (80 + growth) / 100, '--map-lock-scale': (65 + growth) / 100 };
+    return {
+      '--map-extract-scale': (68 + growth) / 100,
+      '--map-pin-scale': (80 + growth) / 100,
+      '--map-lock-scale': (65 + growth) / 100,
+    };
   });
   const alwaysShowNames = useStorage<boolean>('map_always_show_names', false);
   const showAllNames = computed(
@@ -1275,6 +1280,10 @@
       showObjectiveOccurrence(entry, true);
       return { point: map.latLngToContainerPoint(objectiveCenter(entry).getLatLng()), entry };
     });
+    positionExtractPins(
+      map,
+      candidates.map(({ point }) => point)
+    );
     groupObjectiveChips(candidates, OBJECTIVE_CHIP_SPACING).forEach((group) => {
       if (!showJumpedObjective(group)) addObjectiveStack(group, layer);
     });
@@ -1887,11 +1896,23 @@
       button.classList.toggle('opacity-30', active && !highlighted);
     });
   }
+  const extractPins: Array<{
+    pin: HTMLElement;
+    latLng: L.LatLngLiteral;
+    popupAnchor: L.PointTuple;
+  }> = [];
+  function positionExtractPins(map: L.Map, objectives: L.Point[]): void {
+    for (const { pin, latLng, popupAnchor } of extractPins) {
+      const tip = map.latLngToContainerPoint(latLng);
+      popupAnchor[1] = -spaceExtractPin(pin, tip, objectives);
+    }
+  }
   function createExtractMarkers(): void {
     if (!leaflet.value || !extractLayer.value || !props.map) return;
     const L = leaflet.value;
     if (!isValidMapSvgConfig(props.map.svg) && !isValidMapTileConfig(props.map.tile)) return;
     extractLayer.value.clearLayers();
+    extractPins.length = 0;
     mapExtracts.value.forEach((extract) => {
       if (!extract.position || !floorFilter.value(extract)) return;
       const kind = getExtractGlyphKind(extract, currentGameMode.value);
@@ -1920,6 +1941,15 @@
         )
       );
     });
+    const map = mapInstance.value;
+    if (map && extractPins.length) {
+      positionExtractPins(
+        map,
+        objectiveHitSources.map((source) =>
+          map.latLngToContainerPoint(objectiveCenter(source).getLatLng())
+        )
+      );
+    }
   }
   function elevationIndicator(elevation: MapElevation, onPin = true): HTMLElement | null {
     const delta = getMapFloorDelta(props.map, selectedFloor.value, elevation);
@@ -2052,8 +2082,10 @@
     const color = mapColors.value[MAP_MARKER_GLYPH_COLOR_KEYS[kind]];
     const pin = createMapPinElement(kind, color, label);
     const offFloor = appendElevation(pin, elevation);
+    const popupAnchor: L.PointTuple = [0, 0];
     const icon = leafletApi.divIcon({
       className: `${className} ${MAP_PIN_ICON_CLASS}`,
+      popupAnchor,
       html: pin,
       iconAnchor: [0, 0],
       iconSize: undefined,
@@ -2067,6 +2099,7 @@
       keyboard: Boolean(requirements) || kind === 'boss',
       zIndexOffset: 1000,
     });
+    if (requirements) extractPins.push({ pin, latLng, popupAnchor });
     attachExtractDetails(marker, pin, kind, label, requirements);
     if (offFloor) dimOffFloorPin(pin);
     if (kind !== 'boss') marker.on('click', () => togglePinName(pin));

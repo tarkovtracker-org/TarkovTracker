@@ -79,7 +79,31 @@ const PIN_BODY_CLASS = `map-pin-body absolute top-0 left-0 size-7.5 border-2 ${M
 const PIN_GLYPH_CLASS = `absolute top-1.5 left-1.5 size-4.5 ${MAP_PIN_GLYPH_SKIN_CLASS}`;
 const PIN_SIDE_CLASS = 'map-pin-side absolute -top-1.5 left-5.5 flex items-center';
 const PIN_LABEL_CLASS =
-  'map-pin-label absolute top-1.5 left-0 hidden -translate-x-1/2 rounded-full border-2 border-(--pin-color) bg-surface-900 px-2 py-1 text-xs leading-none font-semibold whitespace-nowrap text-surface-100 shadow-md group-hover/pin:block group-[.is-open]/pin:block';
+  'map-pin-label absolute left-0 hidden -translate-x-1/2 rounded-full border-(--pin-color) bg-surface-900 leading-none font-semibold whitespace-nowrap text-surface-100 shadow-md group-hover/pin:block group-[.is-open]/pin:block';
+const EXTRACT_KINDS = new Set<MapPinGlyphKind>(['pmc', 'scav', 'shared', 'coop', 'extract']);
+type ScreenPoint = { x: number; y: number };
+/** Leave the shared game position free for a 26px objective chip, including its hover growth. */
+export function spaceExtractPin(
+  pin: HTMLElement,
+  tip: ScreenPoint,
+  objectives: ScreenPoint[]
+): number {
+  let lift = 0;
+  let drop = 6;
+  for (const point of objectives) {
+    const dy = point.y - tip.y;
+    if (Math.abs(point.x - tip.x) > 24 || Math.abs(dy) > 18) continue;
+    lift = Math.max(lift, 18 - dy);
+    drop = Math.max(drop, 18 + dy);
+  }
+  pin.style.setProperty('--extract-lift', `${lift}px`);
+  pin.style.setProperty('--extract-drop', `${drop}px`);
+  return lift;
+}
+function pinScale(kind: MapPinGlyphKind): string {
+  if (EXTRACT_KINDS.has(kind)) return 'var(--map-extract-scale, 0.68)';
+  return kind === 'lock' ? 'var(--map-lock-scale, 0.65)' : 'var(--map-pin-scale, 0.8)';
+}
 /** Shows the label while the map shows all names. */
 const ALL_NAMES_LABEL_CLASS = 'in-[.map-names-visible]:block';
 /** Pins with repeated names, or too many to label at once: names only show on hover and tap. */
@@ -127,7 +151,12 @@ export function createMapPinElement(
   const artwork = document.createElement('span');
   artwork.className =
     'map-pin-artwork absolute inset-0 origin-bottom transition-transform duration-150 motion-reduce:transition-none';
-  const scale = kind === 'lock' ? 'var(--map-lock-scale, 0.65)' : 'var(--map-pin-scale, 0.8)';
+  const scale = pinScale(kind);
+  const extract = EXTRACT_KINDS.has(kind);
+  if (extract) {
+    head.classList.add('-translate-y-(--extract-lift)');
+    shadow.classList.add('-translate-y-(--extract-lift)');
+  }
   artwork.style.scale = scale;
   shadow.style.scale = scale;
   const glyph = createMapIconSvg(MAP_MARKER_GLYPH_PATHS[kind], PIN_GLYPH_CLASS);
@@ -142,6 +171,9 @@ export function createMapPinElement(
   const text = document.createElement('span');
   text.className = [
     PIN_LABEL_CLASS,
+    extract
+      ? 'top-[var(--extract-drop,6px)] border px-1.5 py-0.5 text-[11px]'
+      : 'top-1.5 border-2 px-2 py-1 text-xs',
     HOVER_ONLY_NAME_KINDS.has(kind) ? '' : ALL_NAMES_LABEL_CLASS,
     kind === 'transit' ? 'border-dashed' : '',
   ]

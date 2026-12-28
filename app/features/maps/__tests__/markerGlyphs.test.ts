@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createMapPinElement,
+  spaceExtractPin,
   dimOffFloorPin,
   getExtractGlyphKind,
   MAP_MARKER_GLYPH_COLOR_KEYS,
@@ -61,6 +62,20 @@ describe('markerGlyphs', () => {
     dimOffFloorPin(extractPin);
     expect(labelOf(extractPin)).not.toContain(SHOWS_WITH_ALL_NAMES);
     expect(labelOf(extractPin)).toContain('group-[.is-open]/pin:block');
+  });
+  it('leaves the objective clickable between the extract and its name until zoom separates them', () => {
+    const pin = createMapPinElement('pmc', '#2ba86a', "Smugglers' Boat");
+    expect(pin.querySelector<HTMLElement>('.map-pin-artwork')?.style.scale).toContain(
+      '--map-extract-scale'
+    );
+    const point = { x: 100, y: 100 };
+    expect(spaceExtractPin(pin, point, [point])).toBe(18);
+    expect(pin.style.getPropertyValue('--extract-lift')).toBe('18px');
+    expect(pin.style.getPropertyValue('--extract-drop')).toBe('18px');
+    expect(spaceExtractPin(pin, point, [{ x: 101, y: 98 }])).toBe(20);
+    expect(pin.style.getPropertyValue('--extract-drop')).toBe('16px');
+    expect(spaceExtractPin(pin, point, [{ x: 150, y: 100 }])).toBe(0);
+    expect(pin.style.getPropertyValue('--extract-drop')).toBe('6px');
   });
   it('ignores inherited property names when classifying factions', () => {
     const odd = { id: 'x', name: 'Odd', faction: 'toString' } as unknown as MapExtract;
