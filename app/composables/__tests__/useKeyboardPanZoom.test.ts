@@ -233,6 +233,31 @@ describe('useKeyboardPanZoom', () => {
     runFrame(5000);
     expect(step).toHaveBeenLastCalledWith(16, { x: 1, y: 0, zoom: 0 });
   });
+  it.each([
+    { first: { key: 'w', code: 'KeyW' }, second: { key: 'ArrowUp', code: 'ArrowUp' } },
+    { first: { key: 'ArrowUp' }, second: { key: 'w' } },
+  ])(
+    'keeps panning while another key for the same direction is held ($first.key)',
+    ({ first, second }) => {
+      const { step } = setup();
+      keydown(first);
+      keydown(second);
+      runFrame(1000);
+      expect(step).toHaveBeenCalledExactlyOnceWith(16, { x: 0, y: -1, zoom: 0 });
+      keyup(first);
+      runFrame(1010);
+      expect(step).toHaveBeenLastCalledWith(10, { x: 0, y: -1, zoom: 0 });
+      keyup(second);
+      expect(frames.size).toBe(0);
+    }
+  );
+  it('releases the physical key even when the keyboard layout changes', () => {
+    setup({ match: 'key' });
+    keydown({ key: 'w', code: 'KeyW' });
+    expect(frames.size).toBe(1);
+    keyup({ key: 'ц', code: 'KeyW' });
+    expect(frames.size).toBe(0);
+  });
   it('cancels opposite keys held together', () => {
     const { step } = setup();
     keydown({ key: 'ArrowLeft', code: 'ArrowLeft' });
