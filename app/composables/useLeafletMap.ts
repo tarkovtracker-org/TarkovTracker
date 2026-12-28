@@ -1,4 +1,5 @@
 import { useDebounceFn } from '@vueuse/core';
+import { attachDoubleClickZoom } from '@/features/maps/utils/mapDoubleClickZoom';
 import {
   DEFAULT_MAP_INPUT,
   getWheelAction,
@@ -581,7 +582,8 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     const mapOptions = getLeafletMapOptions(leaflet.value, renderConfig);
     mapInstance.value = leaflet.value.map(container, {
       ...mapOptions,
-      doubleClickZoom: inputPreferences.value.doubleClickZoom,
+      // Leaflet's own handler stops after one step of a click streak; see attachDoubleClickZoom.
+      doubleClickZoom: false,
     });
     // Create a custom pane for the map background to ensure it stays behind markers
     const backgroundPane = mapInstance.value.createPane('mapBackground');
@@ -601,14 +603,6 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     bossLayer.value = library.layerGroup().addTo(instance);
     tacticalLayer.value = library.layerGroup().addTo(instance);
   }
-  watch(
-    () => inputPreferences.value.doubleClickZoom,
-    (enabled) => {
-      const handler = mapInstance.value?.doubleClickZoom;
-      if (enabled) handler?.enable();
-      else handler?.disable();
-    }
-  );
   /** Reset the idle timer on interaction and handle the configured wheel gestures. */
   function attachInteractionHandlers(instance: L.Map): void {
     // Setup idle detection
@@ -618,8 +612,11 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
       instance.on('click', resetIdleTimer);
       resetIdleTimer();
     }
+    const container = containerRef.value;
+    if (!container) return;
+    attachDoubleClickZoom(instance, container, () => inputPreferences.value.doubleClickZoom);
     // Attach custom wheel handler
-    containerRef.value?.addEventListener('wheel', onWheel, { passive: false });
+    container.addEventListener('wheel', onWheel, { passive: false });
   }
   /** Load the background, then add marker layers and handlers; false when superseded. */
   async function completeMap(initToken: number, loadToken: MapLayerLoadToken): Promise<boolean> {

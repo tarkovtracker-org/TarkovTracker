@@ -18,8 +18,10 @@ const mockMapInstance = {
   createPane: vi.fn(() => ({ style: {} })),
   options: { zoomDelta: 1, zoomSnap: 1 },
   dragging: { enable: vi.fn(), disable: vi.fn() },
-  doubleClickZoom: { enable: vi.fn(), disable: vi.fn() },
   getZoom: vi.fn(() => 2),
+  getMinZoom: vi.fn(() => 0),
+  getMaxZoom: vi.fn(() => 6),
+  mouseEventToContainerPoint: vi.fn(() => ({ x: 10, y: 20 })),
   getContainer: vi.fn(),
   setZoomAround: vi.fn(),
   mouseEventToLatLng: vi.fn(),
@@ -244,7 +246,7 @@ describe('useLeafletMap', () => {
       );
       expect(mapSpy).toHaveBeenCalledWith(containerRefForTest.value, {
         ...expectedOptions,
-        doubleClickZoom: true,
+        doubleClickZoom: false,
       });
       expect(result.isLoading.value).toBe(false);
       expect(result.selectedFloor.value).toBe('ground');
@@ -270,6 +272,12 @@ describe('useLeafletMap', () => {
       } as TarkovMap;
       const { result, wrapper } = await mountUseLeafletMap(map, undefined, null, undefined, prefs);
       expect(mapSpy.mock.lastCall?.[1]?.doubleClickZoom).toBe(false);
+      const doubleClick = () =>
+        [1, 2].forEach((detail) =>
+          containerRefForTest.value!.dispatchEvent(new MouseEvent('click', { detail }))
+        );
+      doubleClick();
+      expect(mockMapInstance.setZoomAround).not.toHaveBeenCalled();
       const scroll = (options: WheelEventInit = {}) => {
         const event = new WheelEvent('wheel', { cancelable: true, deltaY: -100, ...options });
         // Happy DOM does not forward MouseEvent modifiers from WheelEventInit.
@@ -291,10 +299,13 @@ describe('useLeafletMap', () => {
       expect(result.selectedFloor.value).toBe('roof');
       expect(scroll()).toBe(true);
       expect(mockMapInstance.setZoomAround).toHaveBeenCalledTimes(1);
-      expect(mockMapInstance.doubleClickZoom.enable).toHaveBeenCalledOnce();
+      doubleClick();
+      expect(mockMapInstance.setZoomAround).toHaveBeenCalledTimes(2);
+      expect(mockMapInstance.setZoomAround).toHaveBeenLastCalledWith({ x: 10, y: 20 }, 3);
       prefs.value = { ...prefs.value, doubleClickZoom: false };
       await nextTick();
-      expect(mockMapInstance.doubleClickZoom.disable).toHaveBeenCalledOnce();
+      doubleClick();
+      expect(mockMapInstance.setZoomAround).toHaveBeenCalledTimes(2);
       wrapper.unmount();
       expect(scroll()).toBe(false);
     });
