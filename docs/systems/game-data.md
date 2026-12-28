@@ -64,8 +64,8 @@ corrected hideout catalog. It is produced with the other catalogs, so prices are
 successful precompute run (normally up to 12 hours). If its sources fail or are empty, the release is
 published without that mode's market entry and the run fails, so the other catalogs stay current.
 `scannedAt` records when upstream last saw
-each item on the flea market. Upstream can stop rescanning a mode, so check that timestamp before
-presenting a flea price as current.
+each item on the flea market. Acquisition checks use the same 24-hour window as the average price.
+Missing, invalid, future or older scans leave the price unknown. The snapshot retains historical prices.
 
 No startup path loads it. [`useMarketSnapshot`](../../app/composables/useMarketSnapshot.ts) loads it
 where a view asks.
@@ -87,8 +87,8 @@ where a view asks.
   counts as read.
 
 Verdicts cover an option's own gates. They do not price a recipe or check that its inputs can be
-obtained. The snapshot carries `globalMaxTraders`, but no rule applies it: the caller supplies
-trader levels.
+obtained. When `globalMaxTraders` is true, purchases and barters use maximum loyalty. Task gates
+still apply. Otherwise the caller supplies trader levels.
 
 ### Supported languages
 

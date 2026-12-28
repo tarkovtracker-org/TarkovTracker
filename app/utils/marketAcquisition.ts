@@ -16,6 +16,8 @@ export interface AcquisitionContext {
   /** The requirement only accepts Found in Raid items. */
   foundInRaid: boolean;
   playerLevel?: number;
+  /** Evaluation time in milliseconds, defaulting to the current time. */
+  now?: number;
   /** Upstream edition slug, for edition-only recipes. */
   gameEdition?: string;
   /** Return 0 for a locked trader and `undefined` when the level is not known. */
@@ -85,12 +87,19 @@ function fleaLevel(snapshot: MarketSnapshot, item: MarketItem | undefined) {
   const own = item?.fleaMinLevel;
   return global === undefined || own === undefined ? undefined : Math.max(global, own);
 }
+const FLEA_WINDOW_MS = 24 * 60 * 60 * 1000;
+function recentFleaPrice(item: MarketItem | undefined, now: number) {
+  if (!item?.scannedAt) return undefined;
+  const age = now - Date.parse(item.scannedAt);
+  if (!(age >= 0 && age <= FLEA_WINDOW_MS)) return undefined;
+  return item.avg24hPrice ?? item.lastLowPrice;
+}
 function fleaOption(
   snapshot: MarketSnapshot,
   item: MarketItem | undefined,
   context: AcquisitionContext
 ): AcquisitionOption {
-  const priceRUB = item?.avg24hPrice ?? item?.lastLowPrice;
+  const priceRUB = recentFleaPrice(item, context.now ?? Date.now());
   return verdict({ source: 'flea', priceRUB, scannedAt: item?.scannedAt }, [
     banCheck(item),
     ['flea_disabled', outcome(snapshot.flea.enabled)],
@@ -166,11 +175,14 @@ export function listAcquisitionOptions(
 ): AcquisitionOption[] {
   const item = snapshot.items.find((entry) => entry.id === itemId);
   const wanted = { id: itemId, preset: item?.defaultPreset };
+  const traderContext = snapshot.globalMaxTraders
+    ? { ...context, traderLevel: () => Number.POSITIVE_INFINITY }
+    : context;
   return [
     fleaOption(snapshot, item, context),
-    ...traderOptions(snapshot, item, context),
+    ...traderOptions(snapshot, item, traderContext),
     ...recipeOptions(snapshot.barters, wanted, (barter, preset) =>
-      barterOption(barter, context, preset)
+      barterOption(barter, traderContext, preset)
     ),
     ...recipeOptions(snapshot.crafts, wanted, (craft, preset) =>
       craftOption(craft, context, preset)

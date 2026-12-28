@@ -41,8 +41,11 @@ const adaptOffers = (value: unknown): MarketTraderOffer[] =>
     .filter((offer) => offer !== undefined);
 const itemSlots = (raw: JsonRecord): number | undefined =>
   priceOrUndefined(Number(raw.width) * Number(raw.height));
-const fleaBanned = (types: unknown): boolean | undefined =>
-  Array.isArray(types) ? types.includes('noFlea') : undefined;
+function fleaBanned(types: unknown): boolean | undefined {
+  if (!Array.isArray(types)) return undefined;
+  if (types.includes('noFlea')) return true;
+  return types.every((type) => textOrUndefined(type)?.trim()) ? false : undefined;
+}
 type FleaPrices = Pick<MarketItem, 'avg24hPrice' | 'lastLowPrice' | 'scannedAt'>;
 /** Upstream can keep a leftover price on a banned item. It is not an offer. */
 const fleaPrices = (raw: JsonRecord, banned: boolean | undefined): FleaPrices =>

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { adaptMarketSnapshot } from '@/server/tarkov-json/adapters/market';
 import { buildNeutralCatalog } from '@/server/utils/neutralCatalog';
 import { collectGameDataStrings } from '@/utils/gameDataStrings';
 import type { NeutralOverlaySnapshot } from '@/server/utils/neutralOverlay';
@@ -99,6 +100,21 @@ const upstream = (map: Record<string, unknown>) => {
   return { fetcher, options };
 };
 describe('market catalog', () => {
+  it('keeps a partial type list unknown unless it explicitly bans the item', () => {
+    const { items } = adaptMarketSnapshot({
+      items: [['ammo', null], ['noFlea', null], ['ammo']].map((types, index) => ({
+        id: String(index),
+        types,
+        avg24hPrice: 20,
+      })),
+      settings: {},
+      fleaMarket: {},
+      barters: [],
+      hideoutStations: [],
+    });
+    expect(items.map((row) => row.fleaBanned)).toEqual([undefined, true, false]);
+    expect(items[1]).not.toHaveProperty('avg24hPrice');
+  });
   it.each(['regular', 'pve', 'pvp-season'] as const)(
     'reads only %s sources and publishes no translatable strings',
     async (mode) => {

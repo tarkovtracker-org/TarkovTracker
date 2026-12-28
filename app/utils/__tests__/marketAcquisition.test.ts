@@ -7,6 +7,7 @@ const item = (patch: Partial<MarketItem> = {}): MarketItem => ({
   fleaBanned: false,
   fleaMinLevel: 0,
   avg24hPrice: 1000,
+  scannedAt: '2026-12-27T00:00:00Z',
   buyFromTrader: [{ trader: 'prapor', priceRUB: 900, minTraderLevel: 2, taskUnlock: null }],
   sellToTrader: [],
   ...patch,
@@ -40,6 +41,7 @@ const snapshot = (patch: Partial<MarketSnapshot> = {}): MarketSnapshot => ({
 });
 const context: AcquisitionContext = {
   foundInRaid: false,
+  now: Date.parse('2026-12-27T12:00:00Z'),
   playerLevel: 20,
   traderLevel: () => 4,
   stationLevel: () => 3,
@@ -52,6 +54,27 @@ const verdictOf = (source: string, ...args: Parameters<typeof options>) => {
   return [option.status, option.reasons];
 };
 describe('listAcquisitionOptions', () => {
+  it.each([undefined, 'invalid', '2026-12-26T11:59:59Z', '2026-12-28T00:00:00Z'])(
+    'keeps a flea price with an unverifiable or stale scan (%s) out of eligible offers',
+    (scannedAt) => {
+      expect(verdictOf('flea', snapshot({ items: [item({ scannedAt })] }))).toEqual([
+        'unknown',
+        ['price'],
+      ]);
+    }
+  );
+  it('uses maximum loyalty for purchases and barters without bypassing task gates', () => {
+    const data = snapshot({ globalMaxTraders: true });
+    const low = { traderLevel: () => 1 };
+    data.barters[0]!.minTraderLevel = 3;
+    expect(verdictOf('trader', data, low)).toEqual(['eligible', []]);
+    expect(verdictOf('barter', data, low)).toEqual(['eligible', []]);
+    data.barters[0]!.taskUnlock = 'quest';
+    expect(verdictOf('barter', data, { ...low, taskCompleted: () => false })).toEqual([
+      'ineligible',
+      ['task'],
+    ]);
+  });
   it('lists every usable source', () => {
     expect(options().map(({ source, status }) => [source, status])).toEqual([
       ['flea', 'eligible'],
