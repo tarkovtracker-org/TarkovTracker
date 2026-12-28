@@ -140,6 +140,16 @@ async function captureScreenshotProof(point: RaidPosition) {
     // If Web Crypto is unavailable, leave the map open without restoring the marker.
   }
 }
+/** One raid event opens the map in one tab: the first visible tab to see it claims it. */
+function claimSharedMapTrigger(trigger: string) {
+  try {
+    if (localStorage.getItem(STORAGE_KEYS.raidMapLastTrigger) === trigger) return false;
+    localStorage.setItem(STORAGE_KEYS.raidMapLastTrigger, trigger);
+  } catch {
+    // Without storage each tab still answers an event at most once.
+  }
+  return true;
+}
 export function useRaidPosition() {
   const supported = useSupported(() => typeof getScreenshotPicker() === 'function');
   const remembered = useRememberedRaidFolder();
@@ -197,7 +207,7 @@ export function useRaidPosition() {
   function consumeMapTrigger(trigger: string) {
     if (lastMapTrigger === trigger) return false;
     lastMapTrigger = trigger;
-    return true;
+    return claimSharedMapTrigger(trigger);
   }
   function stop() {
     cleanup.disable();

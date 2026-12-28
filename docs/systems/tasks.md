@@ -146,8 +146,10 @@ app-bar Live Sync popover, or Settings → Imports. Live Log Sync must be connec
 from a confirmed raid start. Choose to switch at the start or on the next in-raid screenshot, which
 also requires the Screenshots folder. Both the app bar and Settings surface readiness hints when the
 chosen mode needs an inactive watcher. Screenshot mode opens the raid map from any Tracker page
-in the same visible tab, even if the game has keyboard focus on another monitor. It does not open
-new tabs or navigate while the tab is hidden. At raid start works from Dashboard or Maps only.
+in the same visible tab, even if the game has keyboard focus on another monitor. At raid start works
+from Dashboard or Maps only. Neither mode opens new tabs or navigates while the tab is hidden: an
+event that arrives while the game covers the tab waits until the tab is seen again, and is dropped
+when the raid or its latest event has moved on. Each event opens the map in one Tracker tab only.
 Map detection uses the game's location or scene path from the already-loaded catalog; screenshots
 are used only for the position.
 When entering Maps requires a new document to protect replay privacy,

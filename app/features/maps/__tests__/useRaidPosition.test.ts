@@ -138,6 +138,7 @@ describe('read-only raid position session', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 3, 14, 31, 59, 950));
     localStorage.removeItem(STORAGE_KEYS.raidPositionFollow);
+    localStorage.removeItem(STORAGE_KEYS.raidMapLastTrigger);
     entries = [];
     stored.folder = null;
     stored.watchEnabled = false;
@@ -459,6 +460,15 @@ describe('read-only raid position session', () => {
     session.startRaidAt(Date.now() + 1);
     expect(session.position.value).toBeNull();
     expect(session.status.value).toBe('watching');
+  });
+  it('lets only one Tracker tab answer a raid event', () => {
+    const firstTab = session;
+    const secondTab = mountSession();
+    expect(session).not.toBe(firstTab);
+    expect(firstTab.consumeMapTrigger('raid:one:100')).toBe(true);
+    expect(session.consumeMapTrigger('raid:one:100')).toBe(false);
+    expect(session.consumeMapTrigger('raid:two:200')).toBe(true);
+    secondTab.unmount();
   });
   it('requests read access, ignores old and unrelated files, and shows the newest capture', async () => {
     const old = fakeFile(firstName, Date.now() - 1);

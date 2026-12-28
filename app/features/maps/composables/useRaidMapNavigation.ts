@@ -1,4 +1,4 @@
-import { useStorage } from '@vueuse/core';
+import { useDocumentVisibility, useStorage } from '@vueuse/core';
 import { raidMapTrigger, type RaidMapFollowMode } from '@/features/maps/utils/raidMapFollow';
 import { logger } from '@/utils/logger';
 import { getQueryString, queueQueryWrite } from '@/utils/routeHelpers';
@@ -19,7 +19,8 @@ function openRaidMap(router: Router, route: RouteLocationNormalizedLoaded, map: 
 }
 function allowsRaidNavigation(path: string, mode: RaidMapFollowMode) {
   // Visibility, not focus: the tracker can be visible on a second monitor during play.
-  if (mode === 'screenshot') return !document.hidden;
+  if (document.hidden) return false;
+  if (mode === 'screenshot') return true;
   return path === '/' || resolveTaskRouteView(path) === 'maps';
 }
 export function useRaidMapNavigation(
@@ -83,12 +84,23 @@ export function useRaidMapNavigation(
       enqueueNavigation(path, event, id);
     }
   }
+  // The game often covers the browser, which hides the tab. An event that lands then waits for the
+  // tab to be seen again, and is dropped if the raid or its latest event has moved on.
+  let waitingEvent: string | null = null;
   watch(
     [trigger, mapId],
     ([event, id]) => {
+      waitingEvent = document.hidden ? event : null;
       if (!event || !id) return;
       navigateIfAllowed(event, id);
     },
     { flush: 'post' }
   );
+  const visibility = useDocumentVisibility();
+  watch(visibility, (state) => {
+    if (state !== 'visible' || !waitingEvent) return;
+    const event = waitingEvent;
+    waitingEvent = null;
+    if (event === trigger.value && mapId.value) navigateIfAllowed(event, mapId.value);
+  });
 }
