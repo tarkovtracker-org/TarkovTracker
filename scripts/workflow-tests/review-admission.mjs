@@ -36,6 +36,7 @@ const {
   runReviewAdmission,
   runReviewAdmissionStep,
   relevantComment,
+  admissionPreflight,
   filterAdmission,
 } = await import('../ci/review-admission.mjs');
 const head = 'a'.repeat(40);
@@ -1899,12 +1900,26 @@ test('merged review recovery rejects absent, ambiguous, active and mismatched ta
     ],
     ['fresh target head changed', targetError, (f) => (f.f.pr.head.sha = 'd'.repeat(40))],
     ['fresh target repository changed', targetError, (f) => (f.f.pr.head.repo.id = 8)],
-    ['lookup API failed', 'lookup unavailable', (f) => (f.lookup.failState = 'all'), ['all']],
     [
-      'active PR API failed',
+      'lookup API failed',
       'lookup unavailable',
-      (f) => (f.lookup.failState = 'open'),
-      ['all', 'open'],
+      (f) => (f.lookup.failState = 'all'),
+      ['open', 'all'],
+    ],
+    ['active PR API failed', 'lookup unavailable', (f) => (f.lookup.failState = 'open'), ['open']],
+    [
+      'active PR recheck API failed',
+      'lookup unavailable',
+      (f) => {
+        const { candidates } = f.lookup;
+        Object.defineProperty(f.lookup, 'candidates', {
+          get() {
+            f.lookup.failState = 'open';
+            return candidates;
+          },
+        });
+      },
+      ['open', 'all', 'open'],
     ],
     [
       'fresh PR API failed',
@@ -1914,7 +1929,7 @@ test('merged review recovery rejects absent, ambiguous, active and mismatched ta
           throw new Error('PR unavailable');
         };
       },
-      ['all', 'open'],
+      ['open', 'all', 'open'],
     ],
   ];
   for (const [name, message, change, expectedReads] of cases) {
@@ -1938,6 +1953,150 @@ test('merged review recovery rejects absent, ambiguous, active and mismatched ta
       assert.deepEqual(f.statuses, before);
       assert.deepEqual(core.outputs, {});
       assert.deepEqual(core.notices, []);
+    });
+  }
+});
+// GitHub reports the base repository as head_repository for review events on fork PRs and links
+// no pull request, while head_branch and head_sha still name the fork's head.
+function forkSignalFixture(event = 'pull_request_review') {
+  const f = mergedSignalFixture(event);
+  Object.assign(f.f.pr, { state: 'open', merged: false, merged_at: null });
+  f.f.pr.head.repo = {
+    id: 9,
+    full_name: 'contributor/repo',
+    url: 'https://api.github.com/repos/contributor/repo',
+  };
+  f.lookup.candidates = [];
+  f.lookup.active = [structuredClone(f.f.pr)];
+  return f;
+}
+test('unlinked review signals recheck the one open fork PR at the exact branch and head', async (t) => {
+  const otherPull = (f, change) => {
+    const pr = structuredClone(f.f.pr);
+    pr.number = 2;
+    pr.url = 'https://api.github.com/repos/example/repo/pulls/2';
+    change(pr);
+    return pr;
+  };
+  const cases = [
+    ['open fork PR', () => {}],
+    ['fork named as run source', (f) => (f.run.head_repository = { ...f.f.pr.head.repo })],
+    [
+      'branch name reused by another open PR',
+      (f) => f.lookup.active.push(otherPull(f, (pr) => (pr.head.sha = 'd'.repeat(40)))),
+    ],
+    [
+      'branch name reused by a merged base-repository PR',
+      (f) =>
+        f.lookup.candidates.push(
+          otherPull(f, (pr) => {
+            Object.assign(pr, { state: 'closed', merged_at: '2026-11-01T00:00:00Z' });
+            pr.head.sha = 'd'.repeat(40);
+            pr.head.repo = { ...f.run.repository };
+          })
+        ),
+    ],
+  ];
+  for (const event of ['pull_request_review', 'pull_request_review_comment']) {
+    for (const [name, change] of cases) {
+      await t.test(`${event}: ${name}`, async () => {
+        const f = forkSignalFixture(event);
+        change(f);
+        assert.deepEqual(await admissionPreflight({ github: f.github, context: f.context }), {
+          relevant: true,
+          number: 1,
+        });
+        const core = stepCore();
+        await withReceiptDirectory(async () => {
+          await runReviewAdmissionStep({ github: f.github, context: f.context, core });
+        });
+        assert.equal(core.outputs.admission_sha, head);
+      });
+    }
+  }
+  await t.test('live review findings still hold the fork PR', async () => {
+    const f = forkSignalFixture();
+    f.f.threads = [{ isResolved: false, isOutdated: false }];
+    const core = stepCore();
+    await runReviewAdmissionStep({ github: f.github, context: f.context, core });
+    assert.deepEqual(core.outputs, {});
+    assert.match(core.notices.join('\n'), /held/);
+    assert.equal(f.statuses.filter((item) => item.sha === head).at(-1).state, 'failure');
+  });
+});
+test('unlinked review signals fail closed without exactly one live fork match', async (t) => {
+  const missing = 'Merged review signal target is missing or ambiguous.';
+  const several = 'Fork review signal matches several open PRs.';
+  const mismatch = 'Fork review signal PR identity mismatch.';
+  const cases = [
+    ['no open PR', missing, (f) => (f.lookup.active = [])],
+    ['stale head SHA', missing, (f) => (f.lookup.active[0].head.sha = 'd'.repeat(40))],
+    ['other branch at the same SHA', missing, (f) => (f.lookup.active[0].head.ref = 'other')],
+    ['base-repository PR', missing, (f) => (f.lookup.active[0].head.repo = f.run.repository)],
+    ['deleted fork', missing, (f) => (f.lookup.active[0].head.repo = null)],
+    [
+      'run source names a different fork',
+      missing,
+      (f) =>
+        (f.run.head_repository = {
+          id: 10,
+          full_name: 'other/repo',
+          url: 'https://api.github.com/repos/other/repo',
+        }),
+    ],
+    [
+      'two matching fork PRs',
+      several,
+      (f) => {
+        const other = structuredClone(f.f.pr);
+        other.number = 2;
+        other.head.repo = {
+          id: 10,
+          full_name: 'other/repo',
+          url: 'https://api.github.com/repos/other/repo',
+        };
+        f.lookup.active.push(other);
+      },
+    ],
+    [
+      'fork and deleted-fork PRs both match',
+      several,
+      (f) => {
+        const other = structuredClone(f.f.pr);
+        other.number = 2;
+        other.head.repo = null;
+        f.lookup.active.push(other);
+      },
+    ],
+    ['foreign PR URL', mismatch, (f) => (f.lookup.active[0].url += '-other')],
+    ['foreign base repository', mismatch, (f) => (f.lookup.active[0].base.repo.id = 8)],
+    ['wrong base', 'Admission only targets main.', (f) => (f.lookup.active[0].base.ref = 'dev')],
+    ['fresh PR closed', mismatch, (f) => (f.f.pr.state = 'closed')],
+    ['fresh PR head changed', mismatch, (f) => (f.f.pr.head.sha = 'd'.repeat(40))],
+    ['fresh PR fork changed', mismatch, (f) => (f.f.pr.head.repo.id = 11)],
+    [
+      'fresh PR number changed',
+      mismatch,
+      (f) => {
+        f.f.pr.number = 2;
+        f.f.pr.url = 'https://api.github.com/repos/example/repo/pulls/2';
+      },
+    ],
+  ];
+  for (const [name, message, change] of cases) {
+    await t.test(name, async () => {
+      const f = forkSignalFixture();
+      change(f);
+      const core = stepCore();
+      const before = structuredClone(f.statuses);
+      await assert.rejects(admissionPreflight({ github: f.github, context: f.context }), {
+        message,
+      });
+      await assert.rejects(runReviewAdmissionStep({ github: f.github, context: f.context, core }), {
+        message,
+      });
+      assert.deepEqual(f.statuses, before);
+      assert.deepEqual(core.outputs, {});
     });
   }
 });
