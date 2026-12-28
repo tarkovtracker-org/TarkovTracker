@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
+import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import TermsOfServicePage from '@/pages/terms-of-service.vue';
+mockNuxtImport('useRoute', () => () => ({ meta: { usesWindowScroll: true } }));
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({ t: (key: string) => key }),
