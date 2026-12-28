@@ -53,6 +53,10 @@ function createServer() {
     if (!roster.includes(userId) || !roster.some((id) => supporters.has(id))) return null;
     return `team-map:${teamId}:${[...roster].sort().join('+')}`;
   };
+  const accessFor = (teamId: string, userId: string) => {
+    const topic = topicFor(teamId, userId);
+    return topic && { topic, members: [...(rosters.get(teamId) ?? [])] };
+  };
   const deliver = (from: Member, event: string, payload: unknown) => {
     messages += 1;
     for (const member of joined) {
@@ -64,7 +68,7 @@ function createServer() {
   const clientFor = (userId: string) => ({
     realtime: {},
     rpc: async (_name: string, { p_team_id }: { p_team_id: string }) => ({
-      data: topicFor(p_team_id, userId),
+      data: accessFor(p_team_id, userId),
       error: null,
     }),
     removeChannel: async (channel: Member) => {
@@ -325,6 +329,31 @@ describe('team map positions', () => {
     await settle(1_000);
     expect(cy.sees()).toEqual({ ana: 3 });
     expect(ana.session.paused.value).toBe(false);
+  });
+  it('sends nothing to a newcomer the sharer has not heard about yet', async () => {
+    const { players, server } = startTeam(['ana', 'ben'], ['ana']);
+    const ana = players[0]!;
+    ana.session.setSharing(true);
+    await settle();
+    ana.capture(1);
+    await settle();
+    // Only the server and the newcomer know: the sharer's membership event is late, or was lost.
+    const grown = ['ana', 'ben', 'cy'];
+    server.rosters.set(TEAM, grown);
+    const cy = startPlayer(server, 'cy', grown);
+    cy.session.watchFromMap();
+    await settle(1_000);
+    ana.capture(2);
+    await settle(60_000);
+    expect(ana.session.sharing.value).toBe(true);
+    expect(cy.sees()).toEqual({});
+    ana.team.members = [...grown];
+    await settle();
+    expect(ana.session.paused.value).toBe(true);
+    ana.session.setSharing(true);
+    ana.capture(3);
+    await settle(1_000);
+    expect(cy.sees()).toEqual({ ana: 3 });
   });
   it('keeps sharing when someone leaves', async () => {
     const { players, server } = startTeam(['ana', 'ben', 'cy'], ['ana']);

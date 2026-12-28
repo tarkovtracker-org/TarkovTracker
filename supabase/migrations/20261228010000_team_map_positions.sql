@@ -42,33 +42,37 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
 $$;
 REVOKE ALL ON FUNCTION private.has_active_support(uuid) FROM PUBLIC,anon,authenticated;
 
--- The caller's topic for a team, or NULL when the caller is not a member or nobody in the team
--- has active support. The roster is part of the topic: Realtime caches a join until the token
--- refreshes, so everyone moves to a new topic when somebody leaves or is kicked.
-CREATE FUNCTION private.get_team_map_topic(p_team_id uuid) RETURNS text
+-- The caller's topic for a team with the roster it was named after, or NULL when the caller is
+-- not a member or nobody in the team has active support. The roster is part of the topic: Realtime
+-- caches a join until the token refreshes, so everyone moves to a new topic when somebody leaves or
+-- is kicked. Both come from one read, so a client can check who a topic reaches before it sends.
+CREATE FUNCTION private.get_team_map_access(p_team_id uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT concat('team-map:', p_team_id::text, ':',
-    md5(string_agg(m.user_id::text, ',' ORDER BY m.user_id)))
+  SELECT jsonb_build_object(
+    'topic', concat('team-map:', p_team_id::text, ':',
+      md5(string_agg(m.user_id::text, ',' ORDER BY m.user_id))),
+    'members', jsonb_agg(m.user_id ORDER BY m.user_id))
   FROM public.team_memberships m
   WHERE m.team_id = p_team_id
   HAVING bool_or(m.user_id = auth.uid()) AND bool_or(private.has_active_support(m.user_id));
 $$;
-REVOKE ALL ON FUNCTION private.get_team_map_topic(uuid) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION private.get_team_map_topic(uuid) TO authenticated,service_role;
+REVOKE ALL ON FUNCTION private.get_team_map_access(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION private.get_team_map_access(uuid) TO authenticated,service_role;
 
-CREATE FUNCTION public.get_team_map_topic(p_team_id uuid) RETURNS text
+CREATE FUNCTION public.get_team_map_access(p_team_id uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
-  SELECT private.get_team_map_topic(p_team_id);
+  SELECT private.get_team_map_access(p_team_id);
 $$;
-REVOKE ALL ON FUNCTION public.get_team_map_topic(uuid) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.get_team_map_topic(uuid) TO authenticated,service_role;
+REVOKE ALL ON FUNCTION public.get_team_map_access(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.get_team_map_access(uuid) TO authenticated,service_role;
 
 -- Checked for every private join, so a topic of another shape is turned away before any lookup.
 CREATE FUNCTION private.can_use_team_map_topic(p_topic text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
   SELECT CASE
     WHEN p_topic ~ '^team-map:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:[0-9a-f]{32}$'
-    THEN coalesce(p_topic = private.get_team_map_topic(split_part(p_topic, ':', 2)::uuid), false)
+    THEN coalesce(
+      p_topic = (private.get_team_map_access(split_part(p_topic, ':', 2)::uuid) ->> 'topic'), false)
     ELSE false
   END;
 $$;

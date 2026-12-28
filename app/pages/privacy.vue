@@ -343,7 +343,8 @@
             <li class="leading-relaxed">Your team activity and participation status</li>
             <li class="leading-relaxed">
               Your in-game map position, only if you turn on position sharing. Each new screenshot
-              then sends your current map, coordinates, heading, and the age of the screenshot
+              then sends your account ID, current map, coordinates, heading, and the age of the
+              screenshot
             </li>
           </ul>
           <p class="mb-4 leading-relaxed">

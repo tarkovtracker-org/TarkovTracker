@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(33);
+SELECT plan(34);
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-000000000a01', 'map-owner@example.invalid'),
@@ -22,7 +22,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object(
     'sub', '00000000-0000-4000-8000-000000000' || p_user, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  topic := public.get_team_map_topic('00000000-0000-4000-8000-000000000b01');
+  topic := public.get_team_map_access('00000000-0000-4000-8000-000000000b01') ->> 'topic';
   RESET ROLE;
   RETURN topic;
 END $$;
@@ -49,6 +49,18 @@ SELECT is(pg_temp.topic_as('a03'), pg_temp.topic_as('a02'), 'every teammate shar
 SELECT matches(pg_temp.topic_as('a01'),
   '^team-map:00000000-0000-4000-8000-000000000b01:[0-9a-f]{32}$', 'the topic names the team and roster');
 SELECT is(pg_temp.topic_as('a04'), NULL, 'someone outside the team gets no topic');
+CREATE FUNCTION pg_temp.members_as(p_user text) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE members jsonb;
+BEGIN
+  PERFORM pg_temp.topic_as(p_user);
+  SET LOCAL ROLE authenticated;
+  members := public.get_team_map_access('00000000-0000-4000-8000-000000000b01') -> 'members';
+  RESET ROLE;
+  RETURN members;
+END $$;
+SELECT is(pg_temp.members_as('a01'), jsonb_build_array('00000000-0000-4000-8000-000000000a01',
+  '00000000-0000-4000-8000-000000000a02', '00000000-0000-4000-8000-000000000a03'),
+  'the topic comes with everyone it reaches');
 
 CREATE TEMP TABLE map_topic AS SELECT pg_temp.topic_as('a01') AS topic;
 SELECT ok(pg_temp.may_join('a01', (SELECT topic FROM map_topic)), 'a non-supporter teammate may join');
@@ -97,7 +109,7 @@ SELECT is(pg_temp.topic_as('a01'), NULL, 'a refunded pass locks the team');
 
 SELECT ok(NOT has_function_privilege('authenticated', 'private.has_active_support(uuid)', 'EXECUTE'),
   'clients cannot ask whether one account supports');
-SELECT ok(NOT has_function_privilege('anon', 'public.get_team_map_topic(uuid)', 'EXECUTE'),
+SELECT ok(NOT has_function_privilege('anon', 'public.get_team_map_access(uuid)', 'EXECUTE'),
   'signed-out callers cannot ask for a topic');
 
 SELECT is((SELECT array_agg(cmd ORDER BY cmd) FROM pg_policies

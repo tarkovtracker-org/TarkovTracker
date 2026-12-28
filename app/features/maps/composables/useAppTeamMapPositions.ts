@@ -39,6 +39,16 @@ export interface TeamMapMember {
 type OwnPosition = Pick<RaidPositionSession, 'position' | 'confirmedMapId' | 'scopedMapId'> & {
   readWhileHidden: () => () => void;
 };
+/** What the server answers: a topic, and the members it was named after. */
+interface TeamMapAccess {
+  topic: string;
+  members: string[];
+}
+function readTeamMapAccess(data: unknown): TeamMapAccess | null {
+  const { topic, members } = (data ?? {}) as Partial<Record<keyof TeamMapAccess, unknown>>;
+  if (typeof topic !== 'string' || !Array.isArray(members)) return null;
+  return { topic, members: members.filter((id) => typeof id === 'string') };
+}
 /** Which account and team this tab is acting for, and who is in it. */
 function useTeamScope() {
   const supabase = useNuxtApp().$supabase;
@@ -76,9 +86,9 @@ function useSharingChoice(scope: TeamScope) {
     if (!scope.scope.value || choice?._userId !== scope.userId.value) return null;
     return choice?.data?.teamId === scope.teamId.value ? choice.data : null;
   });
-  const coversEveryone = computed(() =>
-    scope.teammates.value.every((id) => accepted.value?.members.includes(id))
-  );
+  const coversMembers = (members: readonly string[]) =>
+    members.every((id) => id === scope.userId.value || accepted.value?.members.includes(id));
+  const coversEveryone = computed(() => coversMembers(scope.teammates.value));
   const setSharing = (enabled: boolean) => {
     const [userId, teamId] = [scope.userId.value, scope.teamId.value];
     const members = [...scope.teammates.value];
@@ -88,6 +98,7 @@ function useSharingChoice(scope: TeamScope) {
         : null;
   };
   return {
+    coversMembers,
     covers: (point: TeamMapPoint) =>
       accepted.value !== null && point.capturedAt >= accepted.value.since,
     paused: computed(() => accepted.value !== null && !coversEveryone.value),
@@ -169,7 +180,7 @@ export function provideAppTeamMapPositions(raid: OwnPosition) {
   const received = useReceivedPositions(scope);
   const state = ref<TeamMapChannelState>('idle');
   const viewers = ref(0);
-  const { covers, paused, setSharing, sharing } = useSharingChoice(scope);
+  const { covers, coversMembers, paused, setSharing, sharing } = useSharingChoice(scope);
   const active = computed(() => scope.scope.value !== null && (sharing.value || viewers.value > 0));
   const outgoing = computed(() => {
     const point = sharing.value ? ownPoint.value : null;
@@ -178,14 +189,18 @@ export function provideAppTeamMapPositions(raid: OwnPosition) {
   /** Whose position the team has now. Kept apart from the session, which sign-out ends first. */
   let sentAs: string | null = null;
   let replyTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Members by topic. A topic is named after its roster, so an entry never goes out of date. */
+  const topicMembers = new Map<string, string[]>();
   const channel = createTeamMapChannel({
     getClient: () => scope.supabase.client,
     readTopic: async () => {
-      const { data, error } = await scope.supabase.client.rpc('get_team_map_topic', {
+      const { data, error } = await scope.supabase.client.rpc('get_team_map_access', {
         p_team_id: scope.teamId.value,
       });
       if (error) throw error;
-      return typeof data === 'string' ? data : null;
+      const access = readTeamMapAccess(data);
+      if (access) topicMembers.set(access.topic, access.members);
+      return access?.topic ?? null;
     },
     onState: (next) => {
       state.value = next;
@@ -208,10 +223,19 @@ export function provideAppTeamMapPositions(raid: OwnPosition) {
       }, SYNC_REPLY_DELAY_MS);
     },
   };
+  /**
+   * Asks the server's roster and not the one on screen, because a newcomer can join the topic
+   * before this tab hears about them.
+   */
+  function reachesOnlyAccepted() {
+    const members = topicMembers.get(channel.topic() ?? '');
+    return members !== undefined && coversMembers(members);
+  }
   function positionMessage() {
     const point = outgoing.value;
     const sender = scope.userId.value;
     if (!point || !sender || isTeamPositionExpired(point, Date.now())) return null;
+    if (!reachesOnlyAccepted()) return null;
     sentAs = sender;
     return createTeamPositionMessage(sender, point, Date.now());
   }

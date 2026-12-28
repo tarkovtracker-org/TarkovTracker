@@ -32,7 +32,7 @@ INSERT INTO client_definer_rpc VALUES
     'void', 'v'),
   ('delete_game_profile(uuid)', 'p_profile_id uuid', 'void', 'v'),
   ('get_game_profile_progress(uuid)', 'p_profile_id uuid', 'jsonb', 's'),
-  ('get_team_map_topic(uuid)', 'p_team_id uuid', 'text', 's'),
+  ('get_team_map_access(uuid)', 'p_team_id uuid', 'jsonb', 's'),
   ('list_game_profiles()', '', 'jsonb', 's'),
   ('set_game_mode_profile_visibility(text, smallint, boolean)',
     'p_game_mode text, p_season_number smallint, p_profile_public boolean', 'void', 'v'),

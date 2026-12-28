@@ -105,7 +105,7 @@ path.
   also requires 'Allow public access' to be disabled in the project's Realtime settings — a dashboard
   setting no migration can apply.
 - Screenshot positions use a separate private topic, `team-map:<team id>:<roster hash>`, which members
-  may both read and write. `get_team_map_topic` returns it only to a member of a team in which at
+  may both read and write. `get_team_map_access` returns it only to a member of a team in which at
   least one member has active support: a subscription including its grace period, an unexpired
   one-time contribution or a season pass. The `realtime.messages` policies repeat that check, so a
   client that skips the RPC is refused as well. One supporter unlocks it for the whole team, and the
@@ -113,11 +113,13 @@ path.
 - Realtime caches a join until the token refreshes (about an hour), so a removed member who stays
   connected can still read the old topic. Any join, leave or kick changes the roster hash. A client
   that sees its roster change leaves the old topic before it asks for the new one, and a sharer calls
-  `get_team_map_topic` before every position it sends, so a position goes out only on the topic the
+  `get_team_map_access` before every position it sends, so a position goes out only on the topic the
   server just named, even when the membership event is late or lost. When that check fails, the
   position is not sent. A viewer who missed the event stays on the old topic until its next check.
 - Sharing covers the teammates a player had when they turned it on. A new member pauses it until the
-  player turns it on again; someone who leaves and returns does not. The choice is saved in this
+  player turns it on again; someone who leaves and returns does not. The
+  server returns the members with the topic, and a sharer checks those and not its own roster before
+  each send, so a newcomer it has not heard about yet gets nothing. The choice is saved in this
   browser as an owner envelope with the team and member IDs, so another browser has its own.
 - Positions are client-authored and unverified. A receiver accepts one only when the sender ID is
   a current teammate and every field is in range, so a modified client can at most impersonate a

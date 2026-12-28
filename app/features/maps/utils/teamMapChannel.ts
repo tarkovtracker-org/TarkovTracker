@@ -145,6 +145,8 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
     if (owned && joined) void owned.channel.send({ type: 'broadcast', event, payload });
   };
   return {
+    /** The topic this channel is on, so a caller can check who it reaches before sending. */
+    topic: () => owned?.topic ?? null,
     refresh,
     /** For a changed roster: nothing may reach the previous topic while the new one is read. */
     restart: () => {
