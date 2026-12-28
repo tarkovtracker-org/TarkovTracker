@@ -79,9 +79,54 @@ const PIN_BODY_CLASS = `map-pin-body absolute top-0 left-0 size-7.5 border-2 ${M
 const PIN_GLYPH_CLASS = `absolute top-1.5 left-1.5 size-4.5 ${MAP_PIN_GLYPH_SKIN_CLASS}`;
 const PIN_SIDE_CLASS = 'map-pin-side absolute -top-1.5 left-5.5 flex items-center';
 const PIN_LABEL_CLASS =
-  'map-pin-label absolute top-1.5 left-0 hidden -translate-x-1/2 rounded-full border-2 border-(--pin-color) bg-surface-900 px-2 py-1 text-xs leading-none font-semibold whitespace-nowrap text-surface-100 shadow-md group-hover/pin:block group-[.is-open]/pin:block';
+  'map-pin-label absolute left-0 invisible -translate-x-1/2 rounded-full border-(--pin-color) bg-surface-900 leading-none font-semibold whitespace-nowrap text-surface-100 shadow-md group-hover/pin:visible group-[.is-open]/pin:visible';
+const EXTRACT_KINDS = new Set<MapPinGlyphKind>(['pmc', 'scav', 'shared', 'coop', 'extract']);
+type ScreenPoint = { x: number; y: number };
+// Reserve space for a 26px objective chip including hover growth and a small gap.
+const CHIP_CLEARANCE = 18;
+// The 30 × 36 hit area grows to 115% around its bottom center on hover.
+const HEAD = { halfWidth: 18, height: 42 };
+/** Hidden names keep their layout so a hover cannot reveal a label over another objective. */
+export function extractLabelSize(pin: HTMLElement) {
+  const label = pin.querySelector<HTMLElement>('.map-pin-label');
+  return { halfWidth: (label?.offsetWidth || 30) / 2, height: label?.offsetHeight || 17 };
+}
+/** Walk out from the tip until the entire destination rectangle clears the next chip. */
+function clearObjectives(
+  tip: ScreenPoint,
+  objectives: ScreenPoint[],
+  box: typeof HEAD,
+  direction: -1 | 1,
+  gap: number
+): number {
+  const distances = objectives
+    .filter((point) => Math.abs(point.x - tip.x) < box.halfWidth + CHIP_CLEARANCE)
+    .map((point) => direction * (point.y - tip.y))
+    .sort((a, b) => a - b);
+  for (const distance of distances) {
+    if (distance >= gap + box.height + CHIP_CLEARANCE) break;
+    gap = Math.max(gap, distance + CHIP_CLEARANCE);
+  }
+  return gap;
+}
+export function spaceExtractPin(
+  pin: HTMLElement,
+  tip: ScreenPoint,
+  objectives: ScreenPoint[],
+  label = extractLabelSize(pin)
+): number {
+  const lift = clearObjectives(tip, objectives, HEAD, -1, 0);
+  const drop = clearObjectives(tip, objectives, label, 1, 6);
+  pin.style.setProperty('--extract-lift', `${lift}px`);
+  pin.style.setProperty('--extract-drop', `${drop}px`);
+  return lift;
+}
+function pinScale(kind: MapPinGlyphKind): string {
+  if (EXTRACT_KINDS.has(kind)) return 'var(--map-extract-scale, 0.68)';
+  return kind === 'lock' ? 'var(--map-lock-scale, 0.65)' : 'var(--map-pin-scale, 0.8)';
+}
 /** Shows the label while the map shows all names. */
-const ALL_NAMES_LABEL_CLASS = 'in-[.map-names-visible]:block';
+const ALL_NAMES_LABEL_CLASS = 'in-[.map-names-visible]:visible';
 /** Pins with repeated names, or too many to label at once: names only show on hover and tap. */
 const HOVER_ONLY_NAME_KINDS: ReadonlySet<MapPinGlyphKind> = new Set([
   'spawn',
@@ -127,7 +172,12 @@ export function createMapPinElement(
   const artwork = document.createElement('span');
   artwork.className =
     'map-pin-artwork absolute inset-0 origin-bottom transition-transform duration-150 motion-reduce:transition-none';
-  const scale = kind === 'lock' ? 'var(--map-lock-scale, 0.65)' : 'var(--map-pin-scale, 0.8)';
+  const scale = pinScale(kind);
+  const extract = EXTRACT_KINDS.has(kind);
+  if (extract) {
+    head.classList.add('-translate-y-(--extract-lift)');
+    shadow.classList.add('-translate-y-(--extract-lift)');
+  }
   artwork.style.scale = scale;
   shadow.style.scale = scale;
   const glyph = createMapIconSvg(MAP_MARKER_GLYPH_PATHS[kind], PIN_GLYPH_CLASS);
@@ -142,6 +192,9 @@ export function createMapPinElement(
   const text = document.createElement('span');
   text.className = [
     PIN_LABEL_CLASS,
+    extract
+      ? 'top-[var(--extract-drop,6px)] border px-1.5 py-0.5 text-[11px]'
+      : 'top-1.5 border-2 px-2 py-1 text-xs',
     HOVER_ONLY_NAME_KINDS.has(kind) ? '' : ALL_NAMES_LABEL_CLASS,
     kind === 'transit' ? 'border-dashed' : '',
   ]
