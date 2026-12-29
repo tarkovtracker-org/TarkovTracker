@@ -12,22 +12,39 @@
         v-for="option in modeOptions"
         :key="option.value"
         type="button"
-        class="text-highlighted enabled:hover:bg-surface-800 focus-visible:outline-primary flex min-h-11 w-full items-center gap-2.5 rounded-sm px-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 md:min-h-10"
+        class="text-highlighted focus-visible:outline-primary flex min-h-11 w-full items-center gap-2.5 rounded-sm px-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 md:min-h-10"
+        :class="modeButtonClass(option.value, mode)"
         :aria-pressed="mode === option.value"
-        :aria-describedby="option.available ? undefined : pausedId"
+        :aria-label="option.label"
+        :aria-describedby="option.value === GAME_MODES.SEASONAL ? seasonDescriptionId : undefined"
         :disabled="disabled || !option.available"
         @click="emit('selectMode', option.value)"
       >
-        <GameModeBadge :mode="option.value" :size="28" class="size-7" />
-        <span class="min-w-0 flex-1 wrap-anywhere">{{ option.label }}</span>
+        <GameModeBadge
+          :active="mode === option.value"
+          :mode="option.value"
+          :size="28"
+          class="size-7"
+        />
+        <span class="min-w-0 flex-1 wrap-anywhere">
+          {{ option.label }}
+          <SeasonIdentity
+            v-if="option.available && option.value === GAME_MODES.SEASONAL"
+            :id="seasonDescriptionId"
+            :class="ACTIVE_SEASON_UI.accent"
+          />
+        </span>
         <UIcon
           v-if="mode === option.value"
           name="i-lucide-check"
-          class="text-primary-400 size-4 shrink-0"
+          class="size-4 shrink-0"
+          :class="
+            option.value === GAME_MODES.SEASONAL ? ACTIVE_SEASON_UI.accent : 'text-primary-400'
+          "
           aria-hidden="true"
         />
       </button>
-      <p v-if="hasUnavailableMode" :id="pausedId" class="text-dimmed px-2 py-1 text-xs">
+      <p v-if="hasUnavailableMode" :id="seasonDescriptionId" class="text-dimmed px-2 py-1 text-xs">
         {{ t('game_settings.seasonal_paused', 'Seasonal unlocks once the new season is live') }}
       </p>
     </div>
@@ -62,8 +79,15 @@
 <script setup lang="ts">
   import FactionBadge from '@/components/FactionBadge.vue';
   import GameModeBadge from '@/components/GameModeBadge.vue';
+  import SeasonIdentity from '@/components/SeasonIdentity.vue';
   import { useDrawerModeOptions } from '@/features/drawer/useDrawerModeOptions';
-  import { PMC_FACTIONS, type GameMode, type PMCFaction } from '@/utils/constants';
+  import {
+    ACTIVE_SEASON_UI,
+    GAME_MODES,
+    PMC_FACTIONS,
+    type GameMode,
+    type PMCFaction,
+  } from '@/utils/constants';
   defineProps<{
     disabled: boolean;
     /** Locale key of the last failed switch, or empty. */
@@ -78,6 +102,10 @@
   const { t } = useI18n({ useScope: 'global' });
   const modeOptions = useDrawerModeOptions();
   const hasUnavailableMode = computed(() => modeOptions.value.some((option) => !option.available));
-  const pausedId = useId();
+  const seasonDescriptionId = useId();
+  function modeButtonClass(option: GameMode, selected: GameMode): string {
+    if (option !== GAME_MODES.SEASONAL) return 'enabled:hover:bg-surface-800';
+    return option === selected ? ACTIVE_SEASON_UI.highlight : ACTIVE_SEASON_UI.inactive;
+  }
   const factions = [...PMC_FACTIONS].reverse();
 </script>
