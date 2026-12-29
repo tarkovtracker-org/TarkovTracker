@@ -3238,6 +3238,7 @@
     "logout": "Log Out",
     "resources": "Resources",
     "profile": "Profile",
+    "season_title": "Season {season}",
     "profile_switcher": "{mode}, {faction}. Change game mode or faction",
     "account_menu": "Account menu",
     "level_display_editable": "Level {level}, click or press Enter to edit",

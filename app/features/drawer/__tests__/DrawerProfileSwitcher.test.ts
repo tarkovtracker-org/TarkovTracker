@@ -156,7 +156,8 @@ describe('DrawerProfileSwitcher', () => {
     expect(wrapper.text()).not.toContain('Seasonal unlocks');
     await seasonal.trigger('click');
     await vi.waitFor(() => expect(switchGameModeMock).toHaveBeenCalledWith(GAME_MODES.SEASONAL));
-    expect(wrapper.get('button').text()).toContain(`S${ACTIVE_SEASON_NUMBER} · UNTAR Control`);
+    expect(wrapper.get('button').text()).toContain(`Season ${ACTIVE_SEASON_NUMBER}`);
+    expect(wrapper.get('button').text()).toContain('UNTAR Control');
     expect(wrapper.get('button img').classes()).toContain('drop-shadow-sm');
     wrapper.unmount();
   });
