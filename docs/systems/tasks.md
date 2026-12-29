@@ -172,7 +172,7 @@ Cleanup does not persist across reloads, folder changes, or stops. Write errors 
 interrupting position tracking. The map's position control shows when cleanup is on and can turn it off.
 
 The **You** marker shows the position and heading from the last detected in-game screenshot.
-In Map options → View, **Your position marker** adjusts size and switches between Standard
+In Map options → Settings, **Your position marker** adjusts size and switches between Standard
 (the default pulsing halo when motion is enabled) and Arrow only. Arrow only removes the halo
 and label without removing the floor indicator. Appearance is saved in this browser and does
 not change tracking, follow, or screenshot cleanup. Follow mode centers the map
@@ -511,7 +511,7 @@ Transits belong to their containing source map; their `map` field identifies the
 Other maps retain edge extracts outside artwork bounds. Existing cached catalogs receive the
 same presentation validation, without waiting for a server cache refresh.
 
-**Map options → Layers → Map details → Landmarks** remembers an opt-in separately from Show all and the hidden
+**Layers → Map details → Landmarks** remembers an opt-in separately from Show all and the hidden
 count. Upstream place names sit below pins on both basemaps. Overlapping names yield to earlier
 entries at the current zoom. The source is the interactive maps' `labels` in
 [tarkov.dev maps.json](https://github.com/the-hideout/tarkov-dev/blob/1ad8184dd784a878235ce7be2445e0b1e0c49934/src/data/maps.json)
@@ -585,7 +585,7 @@ Off-floor task zones use 25% of the fill and 40% of the outline opacity that the
 would have on its own floor. [Zone styles](../../app/features/maps/utils/objectiveZoneOutline.ts)
 apply this reduction after hover and task highlighting.
 
-On multi-floor maps, **Map options → View → Hide off-floor pins and zones** filters
+On multi-floor maps, **Map options → Settings → Hide off-floor pins and zones** filters
 task points, zones and location markers before rendering and stacking. While active, the floor picker
 shows **This floor only**. Select it to restore off-floor pins and zones without changing floors.
 The option defaults to off and is saved locally as `map_current_floor_only`. Unknown heights
