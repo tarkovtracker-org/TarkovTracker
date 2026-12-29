@@ -115,6 +115,8 @@ type RealtimeModeProgress = {
   progress: UserProgressData;
   hasPrestigeLevel: boolean;
   updateTime: number;
+  /** Server `updated_at` as received; identifies the row version in later reads. */
+  version: string | null;
   progressTime: number;
   /** Raw candidates live only for this merge; applied and acknowledged state stay bounded. */
   taskAvailability: UserProgressData['taskAvailability'];
@@ -206,7 +208,17 @@ const parseProgressTime = (value: unknown): number => {
 };
 const resolveRemotePrestigeLevel = (remote: RealtimeModeProgress, fallback: number): number =>
   remote.hasPrestigeLevel ? remote.progress.prestigeLevel : fallback;
-const parseRealtimeModeProgress = (value: unknown): RealtimeModeProgress | null => {
+type ModeProgressPayload = { new: unknown; eventType?: string };
+/**
+ * A fresh insert is normalized by a second update in the same transaction, and both carry the
+ * same `updated_at`, so an insert alone does not prove that the final row was received.
+ */
+const settledRowVersion = (eventType: string | undefined, updatedAt: unknown): string | null =>
+  eventType !== 'INSERT' && typeof updatedAt === 'string' ? updatedAt : null;
+const parseRealtimeModeProgress = ({
+  new: value,
+  eventType,
+}: ModeProgressPayload): RealtimeModeProgress | null => {
   if (!value || typeof value !== 'object') return null;
   const row = value as Record<string, unknown>;
   if (!isMaterializedActiveModeRow(row)) return null;
@@ -217,6 +229,7 @@ const parseRealtimeModeProgress = (value: unknown): RealtimeModeProgress | null 
     hasPrestigeLevel: Number.isFinite(prestigeLevel),
     taskAvailability: (row.progress_data as UserProgressData).taskAvailability,
     updateTime: parseRealtimeUpdateTime(row.updated_at),
+    version: settledRowVersion(eventType, row.updated_at),
     progressTime: parseProgressTime(row.progress_updated_at),
   };
 };
@@ -454,6 +467,15 @@ async function runSetupRealtimeListener(
     latestModeUpdateTimes.set(mode, updateTime);
     return true;
   };
+  /**
+   * Row versions already merged into this listener's store. Reconnect reads omit them, so an
+   * unchanged mode is not downloaded again.
+   */
+  const mergedVersions = new Map<GameMode, string>();
+  const recordMergedVersion = ({ mode, version }: RealtimeModeProgress): void => {
+    if (version === null) mergedVersions.delete(mode);
+    else mergedVersions.set(mode, version);
+  };
   let latestLegacyMetadataUpdateTime: number | undefined;
   const acceptLegacyMetadataUpdate = (updateTime: number): boolean => {
     if (
@@ -548,6 +570,7 @@ async function runSetupRealtimeListener(
       remote: { [mode]: remoteProgress },
       applied: { [mode]: nextProgress },
     });
+    recordMergedVersion(remote);
     if (shouldIgnoreModeProgressUpdate(mode, updateTime, nextProgress, localState[mode])) return;
     const conflicts = detectDataConflicts(localState[mode], remoteProgress);
     const apiUpdateHandled = maybeNotifyApiUpdate(
@@ -574,12 +597,12 @@ async function runSetupRealtimeListener(
     (hasPlaceholderTaskProgress(remote.progress, remote.taskAvailability) ||
       hasPlaceholderTaskProgress(tarkovStore.$state[remote.mode]));
   const handleModeProgressChange = (
-    payload: { new: unknown },
+    payload: ModeProgressPayload,
     reconcile = captureRemoteMerge(),
     isCurrent = isCurrentRealtimeUser
   ): void | Promise<void> => {
     if (!isCurrent()) return;
-    const remote = parseRealtimeModeProgress(payload.new);
+    const remote = parseRealtimeModeProgress(payload);
     if (!remote) return;
     if (!requiresTaskIdAliases(remote))
       return applyModeProgressChange(remote, reconcile, metadataStore.taskIdAliases);
@@ -648,7 +671,11 @@ async function runSetupRealtimeListener(
   const isBackgroundSuspended = () => isRealtimeBackgroundSuspended(client.realtime);
   const snapshotIsStale = (request: number): boolean =>
     !isCurrentRealtimeUser() || request !== refreshGeneration || isBackgroundSuspended();
-  const readProgressSnapshotRows = (signal: AbortSignal) =>
+  const mergedVersionFilters = (): string[] =>
+    [...mergedVersions].map(
+      ([mode, version]) => `game_mode.neq.${mode},updated_at.neq."${version}"`
+    );
+  const readProgressSnapshotRows = (signal: AbortSignal, omitted: string[]) =>
     Promise.all([
       client
         .from('user_progress')
@@ -658,7 +685,7 @@ async function runSetupRealtimeListener(
         .single(),
       readWithProgressFreshness((includeFreshness) => {
         const query = client.from('user_game_mode_progress');
-        return includeFreshness
+        const rows = includeFreshness
           ? query
               .select('game_mode,season_number,progress_data,updated_at,progress_updated_at')
               .abortSignal(signal)
@@ -667,11 +694,14 @@ async function runSetupRealtimeListener(
               .select('game_mode,season_number,progress_data,updated_at')
               .abortSignal(signal)
               .eq('user_id', currentUserId);
+        // Repeated `or` filters combine with AND, so each one leaves out a single merged row.
+        for (const filter of omitted) rows.or(filter);
+        return rows;
       }),
     ]);
   const snapshotRequests = new Set<AbortController>();
   // A failed fallback read must release the save controller's snapshot barrier.
-  const readBoundedSnapshot = async () => {
+  const readBoundedSnapshot = async (omitted: string[]) => {
     const abort = new AbortController();
     snapshotRequests.add(abort);
     const timeout = setTimeout(() => abort.abort(), 15_000);
@@ -681,7 +711,7 @@ async function runSetupRealtimeListener(
       abort.signal.addEventListener('abort', rejectAbort, { once: true });
     });
     try {
-      return await Promise.race([readProgressSnapshotRows(abort.signal), cancelled]);
+      return await Promise.race([readProgressSnapshotRows(abort.signal, omitted), cancelled]);
     } finally {
       abort.signal.removeEventListener('abort', rejectAbort!);
       clearTimeout(timeout);
@@ -706,9 +736,14 @@ async function runSetupRealtimeListener(
     }
   };
   /** Resolves true only when this request's snapshot was merged. */
-  const readSnapshot = async (reconcile: RemoteStateMerge, request: number): Promise<boolean> => {
+  const readSnapshot = async (
+    reconcile: RemoteStateMerge,
+    request: number,
+    changedOnly: boolean
+  ): Promise<boolean> => {
     if (snapshotIsStale(request)) return false;
-    const [metadata, modes] = await readBoundedSnapshot();
+    const omitted = changedOnly ? mergedVersionFilters() : [];
+    const [metadata, modes] = await readBoundedSnapshot(omitted);
     if (snapshotIsStale(request)) return false;
     assertSnapshotReadable(metadata.error, modes.error);
     applySnapshotMetadata(metadata.data, reconcile);
@@ -716,9 +751,9 @@ async function runSetupRealtimeListener(
     return !snapshotIsStale(request);
   };
   let latestRefresh: Promise<boolean> = Promise.resolve(false);
-  const runSnapshotRefresh = (): Promise<boolean> => {
+  const runSnapshotRefresh = (changedOnly: boolean): Promise<boolean> => {
     const request = ++refreshGeneration;
-    const read = (reconcile: RemoteStateMerge) => readSnapshot(reconcile, request);
+    const read = (reconcile: RemoteStateMerge) => readSnapshot(reconcile, request, changedOnly);
     const controller = getRegisteredSyncController();
     latestRefresh = controller?.withSnapshot
       ? controller.withSnapshot(read)
@@ -729,8 +764,8 @@ async function runSetupRealtimeListener(
    * A retry waits for any newer refresh that superseded its own, and rejects unless a snapshot
    * was merged (for example while the socket is suspended), so it never uploads unmerged state.
    */
-  const refreshBeforeRetry = async (): Promise<void> => {
-    let refresh = runSnapshotRefresh();
+  const mergeSnapshot = async (changedOnly: boolean): Promise<void> => {
+    let refresh = runSnapshotRefresh(changedOnly);
     let merged = await refresh;
     while (refresh !== latestRefresh) {
       refresh = latestRefresh;
@@ -747,9 +782,10 @@ async function runSetupRealtimeListener(
     await releaseProgressChannel(owned);
     return;
   }
-  activeSnapshotRefresh = refreshBeforeRetry;
+  // A retry follows an uncertain write, so it rereads every mode.
+  activeSnapshotRefresh = () => mergeSnapshot(false);
   const recovery: ReturnType<typeof startRealtimeRecovery> = startRealtimeRecovery({
-    refresh: refreshBeforeRetry,
+    refresh: () => mergeSnapshot(true),
     reconnect: async () => {
       replacing = true;
       if (!leaving) {
