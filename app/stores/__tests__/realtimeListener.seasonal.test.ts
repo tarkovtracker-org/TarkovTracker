@@ -1124,7 +1124,8 @@ describe('seasonal progress realtime synchronization', () => {
       season_number: 0,
       progress_data: { ...structuredClone(defaultState.pvp), level },
       updated_at: updatedAt,
-      progress_updated_at: updatedAt,
+      // An unchanged write advances only `updated_at`, so the row version must not come from here.
+      progress_updated_at: '2026-10-05T11:00:00+00:00',
     });
     /** Records each mode read's row filters and answers from `rows`. */
     const mockModeReads = (rows: () => unknown[]) => {
@@ -1192,6 +1193,20 @@ describe('seasonal progress realtime synchronization', () => {
       await rejoin();
       await reconcileRemoteSnapshot();
       expect(reads.at(-1)).toEqual([]);
+    });
+    it('keeps a retry on a full read when a rejoin supersedes it', async () => {
+      const { setupRealtimeListener, reconcileRemoteSnapshot } =
+        await import('@/stores/tarkov/realtimeListener');
+      const reads = mockModeReads(() => [pvpRow(12, mergedAt)]);
+      await setupRealtimeListener(store);
+      await rejoin();
+      const settled = reads.length;
+      const retry = reconcileRemoteSnapshot();
+      await rejoin();
+      await retry;
+      expect(reads.slice(settled)).toEqual([[], []]);
+      await rejoin();
+      expect(reads.at(-1)).toEqual([omitPvp(mergedAt)]);
     });
   });
   it('retains local progress when a reconnect snapshot fails', async () => {

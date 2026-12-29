@@ -671,10 +671,14 @@ async function runSetupRealtimeListener(
   const isBackgroundSuspended = () => isRealtimeBackgroundSuspended(client.realtime);
   const snapshotIsStale = (request: number): boolean =>
     !isCurrentRealtimeUser() || request !== refreshGeneration || isBackgroundSuspended();
+  /** Stays set until an unfiltered read merges, even if a newer refresh supersedes the first one. */
+  let fullReadNeeded = false;
   const mergedVersionFilters = (): string[] =>
-    [...mergedVersions].map(
-      ([mode, version]) => `game_mode.neq.${mode},updated_at.neq."${version}"`
-    );
+    fullReadNeeded
+      ? []
+      : [...mergedVersions].map(
+          ([mode, version]) => `game_mode.neq.${mode},updated_at.neq."${version}"`
+        );
   const readProgressSnapshotRows = (signal: AbortSignal, omitted: string[]) =>
     Promise.all([
       client
@@ -736,24 +740,22 @@ async function runSetupRealtimeListener(
     }
   };
   /** Resolves true only when this request's snapshot was merged. */
-  const readSnapshot = async (
-    reconcile: RemoteStateMerge,
-    request: number,
-    changedOnly: boolean
-  ): Promise<boolean> => {
+  const readSnapshot = async (reconcile: RemoteStateMerge, request: number): Promise<boolean> => {
     if (snapshotIsStale(request)) return false;
-    const omitted = changedOnly ? mergedVersionFilters() : [];
+    const omitted = mergedVersionFilters();
     const [metadata, modes] = await readBoundedSnapshot(omitted);
     if (snapshotIsStale(request)) return false;
     assertSnapshotReadable(metadata.error, modes.error);
     applySnapshotMetadata(metadata.data, reconcile);
     await applySnapshotModes(modes.data, reconcile, request);
-    return !snapshotIsStale(request);
+    if (snapshotIsStale(request)) return false;
+    fullReadNeeded &&= omitted.length > 0;
+    return true;
   };
   let latestRefresh: Promise<boolean> = Promise.resolve(false);
-  const runSnapshotRefresh = (changedOnly: boolean): Promise<boolean> => {
+  const runSnapshotRefresh = (): Promise<boolean> => {
     const request = ++refreshGeneration;
-    const read = (reconcile: RemoteStateMerge) => readSnapshot(reconcile, request, changedOnly);
+    const read = (reconcile: RemoteStateMerge) => readSnapshot(reconcile, request);
     const controller = getRegisteredSyncController();
     latestRefresh = controller?.withSnapshot
       ? controller.withSnapshot(read)
@@ -764,8 +766,8 @@ async function runSetupRealtimeListener(
    * A retry waits for any newer refresh that superseded its own, and rejects unless a snapshot
    * was merged (for example while the socket is suspended), so it never uploads unmerged state.
    */
-  const mergeSnapshot = async (changedOnly: boolean): Promise<void> => {
-    let refresh = runSnapshotRefresh(changedOnly);
+  const mergeSnapshot = async (): Promise<void> => {
+    let refresh = runSnapshotRefresh();
     let merged = await refresh;
     while (refresh !== latestRefresh) {
       refresh = latestRefresh;
@@ -783,9 +785,12 @@ async function runSetupRealtimeListener(
     return;
   }
   // A retry follows an uncertain write, so it rereads every mode.
-  activeSnapshotRefresh = () => mergeSnapshot(false);
+  activeSnapshotRefresh = () => {
+    fullReadNeeded = true;
+    return mergeSnapshot();
+  };
   const recovery: ReturnType<typeof startRealtimeRecovery> = startRealtimeRecovery({
-    refresh: () => mergeSnapshot(true),
+    refresh: mergeSnapshot,
     reconnect: async () => {
       replacing = true;
       if (!leaving) {
