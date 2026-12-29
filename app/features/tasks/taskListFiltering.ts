@@ -49,18 +49,22 @@ export const isGlobalTask = (task: Task): boolean => {
   const objectives = getTaskObjectives(task);
   return !objectives.some(hasObjectiveMaps) && objectives.some(isRaidRelevantObjective);
 };
+const getObjectiveMapIds = (task: Task): Set<string> =>
+  new Set(
+    getTaskObjectives(task)
+      .filter(hasObjectiveMaps)
+      .flatMap((objective) => objective.maps.map((map) => map.id))
+  );
+const listTaskOnMap = (byMap: Map<string, Task[]>, mapId: string, task: Task): void => {
+  const listed = byMap.get(mapId);
+  if (listed) listed.push(task);
+  else byMap.set(mapId, [task]);
+};
 /** Tasks by the map their objectives name, plus the IDs of tasks that fit any map. */
 export const indexTasksByObjectiveMap = (tasks: Task[], hideGlobalTasks: boolean) => {
   const byMap = new Map<string, Task[]>();
   for (const task of tasks) {
-    const maps = getTaskObjectives(task).flatMap((objective) =>
-      hasObjectiveMaps(objective) ? objective.maps : []
-    );
-    for (const id of new Set(maps.map((map) => map.id))) {
-      const listed = byMap.get(id);
-      if (listed) listed.push(task);
-      else byMap.set(id, [task]);
-    }
+    for (const mapId of getObjectiveMapIds(task)) listTaskOnMap(byMap, mapId, task);
   }
   const globals = hideGlobalTasks ? [] : tasks.filter(isGlobalTask);
   return { byMap, globalIds: new Set(globals.map((task) => task.id)) };
