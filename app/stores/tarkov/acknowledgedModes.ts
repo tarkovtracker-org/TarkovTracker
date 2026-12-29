@@ -12,6 +12,11 @@ export type ModeProgressMap = Partial<Record<GameMode, UserProgressData>>;
 export type ProgressSyncSnapshot = Partial<
   Pick<UserState, GameMode | 'currentGameMode' | 'gameEdition' | 'tarkovUid'>
 >;
+type AccountMetadata = {
+  currentGameMode: string | null;
+  gameEdition: UserState['gameEdition'] | null;
+  tarkovUid: number | null;
+};
 type RemoteProgressUpdate = {
   remote: ProgressSyncSnapshot;
   applied: ProgressSyncSnapshot;
@@ -28,6 +33,8 @@ let generation = 0;
 let ownerEpoch = 0;
 let acknowledgedUid: number | null | undefined;
 let acknowledgedMetadataWriteId: string | null = null;
+/** Raw account metadata the server is known to hold; `null` whenever that is uncertain. */
+let acknowledgedMetadata: AccountMetadata | null = null;
 type PendingWrite = {
   expected: ProgressSyncSnapshot | null;
   previousUid: number | null | undefined;
@@ -46,6 +53,7 @@ export const clearAcknowledgedModes = (): void => {
   acknowledged = {};
   acknowledgedUid = undefined;
   acknowledgedMetadataWriteId = null;
+  acknowledgedMetadata = null;
   pendingWrites.clear();
   clearMetadataEchoes();
 };
@@ -58,6 +66,7 @@ const claimOwner = (userId: string): void => {
   acknowledged = {};
   acknowledgedUid = undefined;
   acknowledgedMetadataWriteId = null;
+  acknowledgedMetadata = null;
   pendingWrites.clear();
   clearMetadataEchoes();
 };
@@ -83,6 +92,26 @@ export const invalidateAcknowledgedModes = (userId: string, modes: ModeProgressM
   acknowledged = Object.fromEntries(
     Object.entries(acknowledged).filter(([mode]) => !Object.hasOwn(modes, mode))
   );
+};
+/** Records account metadata read from, or accepted by, the server for `userId`. */
+export const recordAcknowledgedMetadata = (userId: string, metadata: AccountMetadata): void => {
+  claimOwner(userId);
+  acknowledgedMetadata = { ...metadata };
+};
+/** Any dispatched account write leaves the stored metadata uncertain until it is acknowledged. */
+export const invalidateAcknowledgedMetadata = (userId: string): void => {
+  if (ownerId === userId) acknowledgedMetadata = null;
+};
+export const isMetadataAcknowledged = (userId: string, metadata: AccountMetadata): boolean =>
+  ownerId === userId && deepEqual(acknowledgedMetadata, metadata);
+/**
+ * A remote update can only withdraw the metadata baseline, never establish it: events can arrive
+ * after a newer local write, and treating one as current would suppress the corrective upload.
+ */
+const withdrawChangedMetadata = (update?: RemoteProgressUpdate): void => {
+  if (!acknowledgedMetadata) return;
+  if (!update || !matchesWithinScope(acknowledgedMetadata as ProgressSyncSnapshot, update.remote))
+    acknowledgedMetadata = null;
 };
 const matchesWithinScope = (
   expected: ProgressSyncSnapshot,
@@ -133,6 +162,7 @@ const narrowScope = (
 export const noteRemoteProgressApplied = (update?: RemoteProgressUpdate): void => {
   if (update && isAcknowledgedMetadataEcho(update.metadataWriteId, update.remote, update.applied))
     return;
+  withdrawChangedMetadata(update);
   if (update?.remote.tarkovUid !== undefined) {
     acknowledgedUid = update.remote.tarkovUid;
     acknowledgedMetadataWriteId = readMetadataWriteId(update.metadataWriteId);

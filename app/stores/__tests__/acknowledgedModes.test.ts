@@ -4,10 +4,12 @@ import {
   beginAcknowledgement,
   clearAcknowledgedModes,
   noteRemoteProgressApplied,
+  recordAcknowledgedMetadata,
   recordAcknowledgedModes,
 } from '@/stores/tarkov/acknowledgedModes';
 import { buildUpsertPayload } from '@/stores/tarkov/progressMerge';
 import {
+  executeProgressMutation,
   sendProgressSync,
   syncProgressState,
   type ProgressRpcClient,
@@ -741,5 +743,118 @@ describe('mode-scoped progress sync', () => {
     expect(sentModes(rpc)).toEqual(
       expect.objectContaining({ pvp: expect.objectContaining({ level: 9 }) })
     );
+  });
+});
+describe('uploads that would change nothing', () => {
+  const metadataOf = (state: UserState) => ({
+    currentGameMode: state.currentGameMode,
+    gameEdition: state.gameEdition,
+    tarkovUid: state.tarkovUid ?? null,
+  });
+  /** A server that stores the metadata it is sent and reports the stored UID, like the RPC. */
+  const setup = () => {
+    const rpc = vi.fn(async (_name: string, args: Record<string, unknown>) => ({
+      data: { tarkov_uid: args.p_tarkov_uid, metadata_write_id: 'w', tarkov_uid_conflict: false },
+      error: null as { message: string } | null,
+    }));
+    const state = withPvpLevel(5);
+    acknowledgeState('user-1', state);
+    recordAcknowledgedMetadata('user-1', metadataOf(state));
+    const save = (next: UserState) =>
+      syncProgressState({ rpc } as ProgressRpcClient, 'user-1', next);
+    return { rpc, state, save };
+  };
+  afterEach(() => clearAcknowledgedModes());
+  it('sends nothing when the loaded server copy already matches', async () => {
+    const { rpc, state, save } = setup();
+    expect((await save(state)).error).toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it('sends each real edit once, including a revert', async () => {
+    const { rpc, state, save } = setup();
+    await save(withPvpLevel(6));
+    await save(withPvpLevel(6));
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await save(state);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(sentModes(rpc)).toEqual({ pvp: expect.objectContaining({ level: 5 }) });
+  });
+  it.each([
+    ['game mode', { currentGameMode: 'pve' }],
+    ['edition', { gameEdition: 4 }],
+    ['UID', { tarkovUid: 1001 }],
+  ])('sends a change to only the %s', async (_label, change) => {
+    const { rpc, state, save } = setup();
+    const next = { ...state, ...change } as UserState;
+    await save(next);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(sentModes(rpc)).toEqual({});
+    await save(next);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+  it('sends when the account row was never read', async () => {
+    const { rpc, state, save } = setup();
+    clearAcknowledgedModes();
+    acknowledgeState('user-1', state);
+    await save(state);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+  it.each(['error', 'rejection'])('sends again after an uncertain %s', async (failure) => {
+    const { rpc, state, save } = setup();
+    rpc.mockImplementationOnce(async () => {
+      if (failure === 'rejection') throw new Error('offline');
+      return { data: null as never, error: { message: 'aborted' } };
+    });
+    await save({ ...state, gameEdition: 4 });
+    // The failed write may have committed, so reverting to the loaded copy must still be sent.
+    await save(state);
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+  it('sends a revert queued behind an in-flight metadata change', async () => {
+    const { rpc, state, save } = setup();
+    const older = save({ ...state, gameEdition: 4 });
+    const newer = save(state);
+    await Promise.all([older, newer]);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc.mock.calls[1]?.[1]).toMatchObject({ p_game_edition: state.gameEdition });
+  });
+  it('sends after a remote metadata change, but not after a matching one', async () => {
+    const { rpc, state, save } = setup();
+    const same = metadataOf(state);
+    noteRemoteProgressApplied({ remote: same, applied: same });
+    await save(state);
+    expect(rpc).not.toHaveBeenCalled();
+    const changed = { ...same, gameEdition: 4 as const };
+    noteRemoteProgressApplied({ remote: changed, applied: changed });
+    await save(state);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+  it('keeps sending a UID the server refused', async () => {
+    const { rpc, state, save } = setup();
+    rpc.mockResolvedValue({
+      data: { tarkov_uid: null, metadata_write_id: 'w', tarkov_uid_conflict: true },
+      error: null,
+    });
+    const next = { ...state, tarkovUid: 1001 };
+    await save(next);
+    await save(next);
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+  it('sends after another account write that may have changed metadata', async () => {
+    const { rpc, state, save } = setup();
+    await executeProgressMutation('user-1', {
+      expected: {},
+      modes: {},
+      send: async () => ({ error: null }),
+      canContinue: () => true,
+      onSuccess: () => {},
+    });
+    await save(state);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+  it('never applies one account baseline to another', async () => {
+    const { rpc, state } = setup();
+    await syncProgressState({ rpc } as ProgressRpcClient, 'user-2', state);
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 });
