@@ -4260,7 +4260,7 @@
     "required_levels": "Required levels: {items}"
   },
   "game_settings": {
-    "untarnished": "Untarnished",
+    "untar_control": "UNTAR Control",
     "season_identity": "{season} · {name}",
     "seasonal_label": "Seasonal",
     "seasonal_paused": "Seasonal unlocks once the new season is live",

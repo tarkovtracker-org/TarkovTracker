@@ -145,16 +145,16 @@ describe('DrawerProfileSwitcher', () => {
     season.live = true;
     const wrapper = await mountOpen();
     const seasonal = wrapper.get(MODES).findAll('button')[2]!;
-    expect(seasonal.text()).toContain(`S${ACTIVE_SEASON_NUMBER} · Untarnished`);
+    expect(seasonal.text()).toContain(`S${ACTIVE_SEASON_NUMBER} · UNTAR Control`);
     expect(seasonal.attributes('aria-label')).toBe('Seasonal');
     expect(seasonal.element.disabled).toBe(false);
     expect(wrapper.get(`[id="${seasonal.attributes('aria-describedby')}"]`).text()).toContain(
-      'Untarnished'
+      'UNTAR Control'
     );
     expect(wrapper.text()).not.toContain('Seasonal unlocks');
     await seasonal.trigger('click');
     await vi.waitFor(() => expect(switchGameModeMock).toHaveBeenCalledWith(GAME_MODES.SEASONAL));
-    expect(wrapper.get('button').text()).toContain(`S${ACTIVE_SEASON_NUMBER} · Untarnished`);
+    expect(wrapper.get('button').text()).toContain(`S${ACTIVE_SEASON_NUMBER} · UNTAR Control`);
     expect(wrapper.get('button img').classes()).toContain('drop-shadow-sm');
     wrapper.unmount();
   });

@@ -5,7 +5,8 @@
       class="focus-visible:outline-primary flex items-center rounded-md transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
       :class="[
         selectedMode === GAME_MODES.SEASONAL ? ACTIVE_SEASON_UI.highlight : 'hover:bg-surface-800',
-        isCollapsed ? 'size-11 justify-center' : 'min-h-13 w-full gap-2.5 px-2 py-1.5',
+        selectedMode === GAME_MODES.SEASONAL && !isCollapsed && ACTIVE_SEASON_UI.emblem,
+        isCollapsed ? 'size-11 justify-center' : 'min-h-13 w-full gap-2 px-2 py-1.5',
       ]"
       :aria-label="triggerLabel"
       :title="isCollapsed ? triggerLabel : undefined"
