@@ -172,21 +172,25 @@ export function useInfiniteScroll(
     }
     return shouldQueueNext;
   };
-  const checkAndLoadMoreInternal = async (scrollTriggered = false, resetAutoLoadCycle = false) => {
-    const load = beginLoad(scrollTriggered, resetAutoLoadCycle);
-    if (!load) return;
+  const runBatch = async (load: ActiveLoad, scrollTriggered: boolean) => {
+    let loadSucceeded = false;
     try {
       await Promise.resolve(onLoadMore());
+      loadSucceeded = true;
       logLoadComplete(load, scrollTriggered);
     } catch (error) {
       logger.error('[useInfiniteScroll] Failed to load more items:', error);
     } finally {
       isLoading.value = false;
-      if (shouldQueueNextLoad(scrollTriggered)) {
-        await nextTick();
-        resumeAutoFill(scrollTriggered);
-      }
     }
+    if (loadSucceeded && shouldQueueNextLoad(scrollTriggered)) {
+      await nextTick();
+      resumeAutoFill(scrollTriggered);
+    }
+  };
+  const checkAndLoadMoreInternal = async (scrollTriggered = false, resetAutoLoadCycle = false) => {
+    const load = beginLoad(scrollTriggered, resetAutoLoadCycle);
+    if (load) await runBatch(load, scrollTriggered);
   };
   const resumeAutoFill = (scrollTriggered: boolean) => {
     if (canContinueLoading()) void checkAndLoadMoreInternal(scrollTriggered);

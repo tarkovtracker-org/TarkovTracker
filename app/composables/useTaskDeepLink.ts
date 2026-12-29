@@ -16,6 +16,12 @@ import {
 } from '@/utils/taskRouteView';
 import type { Task } from '@/types/tarkov';
 import type { TaskSecondaryView } from '@/types/taskFilter';
+const TASK_HIGHLIGHT_CLASSES = [
+  'ring-2',
+  'ring-primary-400',
+  'ring-offset-2',
+  'ring-offset-surface-900',
+];
 export type UseTaskDeepLinkOptions = {
   filteredTasks: Ref<Task[]>;
   expandMapPanel?: () => void;
@@ -49,7 +55,8 @@ export function useTaskDeepLink({
   const { tasksCompletions, unlockedTasks, tasksFailed } = storeToRefs(progressStore);
   const pinnedTaskId = ref<string | null>(null);
   const linkedMapTask = shallowRef<{ taskId: string; mapId: string } | null>(null);
-  const highlightTimeout = ref<ReturnType<typeof setTimeout> | null>(null);
+  let highlightedTask: HTMLElement | null = null;
+  let highlightTimeout: ReturnType<typeof setTimeout> | null = null;
   const objectiveHighlightTimeout = ref<ReturnType<typeof setTimeout> | null>(null);
   const findFocusableTask = (taskId: string | null) => {
     const linked = linkedMapTask.value;
@@ -73,25 +80,17 @@ export function useTaskDeepLink({
     if (tasksCompletions.value[taskId]?.[userView]) return 'completed';
     return unlockedTasks.value[taskId]?.[userView] ? 'available' : 'locked';
   };
+  const clearTaskHighlight = () => {
+    if (highlightTimeout !== null) clearTimeout(highlightTimeout);
+    highlightTimeout = null;
+    highlightedTask?.classList.remove(...TASK_HIGHLIGHT_CLASSES);
+    highlightedTask = null;
+  };
   const highlightTask = (taskElement: HTMLElement) => {
-    taskElement.classList.add(
-      'ring-2',
-      'ring-primary-400',
-      'ring-offset-2',
-      'ring-offset-surface-900'
-    );
-    if (highlightTimeout.value) {
-      clearTimeout(highlightTimeout.value);
-    }
-    highlightTimeout.value = setTimeout(() => {
-      taskElement.classList.remove(
-        'ring-2',
-        'ring-primary-400',
-        'ring-offset-2',
-        'ring-offset-surface-900'
-      );
-      highlightTimeout.value = null;
-    }, 2000);
+    clearTaskHighlight();
+    highlightedTask = taskElement;
+    taskElement.classList.add(...TASK_HIGHLIGHT_CLASSES);
+    highlightTimeout = setTimeout(clearTaskHighlight, 2000);
   };
   const waitForObjectiveElement = async (
     objectiveId: string,
@@ -303,10 +302,7 @@ export function useTaskDeepLink({
     await finishTaskLink(link.taskId, link.objectiveId, isCurrent);
   };
   const cleanup = () => {
-    if (highlightTimeout.value) {
-      clearTimeout(highlightTimeout.value);
-      highlightTimeout.value = null;
-    }
+    clearTaskHighlight();
     if (objectiveHighlightTimeout.value) {
       clearTimeout(objectiveHighlightTimeout.value);
       objectiveHighlightTimeout.value = null;
