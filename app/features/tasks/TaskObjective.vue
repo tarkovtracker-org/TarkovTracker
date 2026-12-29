@@ -307,9 +307,7 @@
       );
     }
     const unlocked = progressStore.unlockedTasks[taskId] ?? {};
-    return Object.keys(unlocked).filter(
-      (teamId) => unlocked[teamId] && completions?.[teamId] === false
-    );
+    return shownMemberIds().filter((teamId) => unlocked[teamId] && completions?.[teamId] === false);
   });
   const showTeamNeeds = computed(
     () => userHasTeam.value && activeUserView.value === 'all' && userNeeds.value.length > 0

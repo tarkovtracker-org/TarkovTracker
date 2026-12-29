@@ -16,6 +16,7 @@ type SetupOptions = {
   teammates?: string[];
   teamMembers?: string[];
   hiddenTeammates?: Record<string, boolean>;
+  mapRecommendation?: object | null;
   displayNames?: Record<string, string>;
   hasSystemInitiallyLoaded?: boolean;
   hasTeam?: boolean;
@@ -24,6 +25,7 @@ const setup = async (options: SetupOptions = {}) => {
   const preferencesStore = {
     getTaskUserView: options.userView ?? 'self',
     taskTeammatesPresent: false,
+    mapRecommendation: options.mapRecommendation ?? null,
     taskTeamAllHidden: options.taskTeamAllHidden ?? false,
     mapTeamAllHidden: options.mapTeamAllHidden ?? false,
     getMapShowTeamObjectives: options.mapShowTeamObjectives ?? true,
@@ -169,6 +171,12 @@ describe('TaskTeamFilter', () => {
     await row(wrapper, 'self').trigger('click');
     expect(preferencesStore.teamHide).toEqual({ self: true });
     expect(preferencesStore.setTaskUserView).toHaveBeenLastCalledWith('all');
+  });
+  it('shows you in a squad recommendation, which always counts you', async () => {
+    const options = { teammates: ['a', 'b'], userView: 'all', hiddenTeammates: { self: true } };
+    expect(pressed((await setup(options)).wrapper)).toEqual(['a', 'b']);
+    const { wrapper } = await setup({ ...options, mapRecommendation: { mode: 'squad' } });
+    expect(pressed(wrapper)).toEqual(['self', 'a', 'b']);
   });
   it('adds a teammate to a personal view without revealing the others', async () => {
     const { wrapper, preferencesStore } = await setup({ teammates: ['a', 'b'], userView: 'self' });

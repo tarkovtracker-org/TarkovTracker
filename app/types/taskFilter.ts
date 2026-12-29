@@ -62,3 +62,8 @@ export const isValidPrimaryView = (view: string | undefined): view is TaskPrimar
  */
 export const isValidSecondaryView = (view: string | undefined): view is TaskSecondaryView =>
   typeof view === 'string' && TASK_SECONDARY_VIEWS.includes(view as TaskSecondaryView);
+/** Whether you left yourself out of the team view; a squad recommendation always includes you. */
+export const isSelfHiddenInTeamView = (preferences: {
+  mapRecommendation?: unknown;
+  teamHide?: Record<string, boolean>;
+}): boolean => !preferences.mapRecommendation && preferences.teamHide?.self === true;

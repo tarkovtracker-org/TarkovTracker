@@ -2,7 +2,7 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
-import { isAllUsersView } from '@/types/taskFilter';
+import { isAllUsersView, isSelfHiddenInTeamView } from '@/types/taskFilter';
 import { isTaskInAccountScope } from '@/utils/taskTypeFilters';
 import { matchesTaskFaction } from '@/utils/traderTaskCounts';
 import type { Task } from '@/types/tarkov';
@@ -18,8 +18,7 @@ export function useTaskAccountScope() {
   /** Members the team task view combines. Hiding yourself needs a visible teammate to remain. */
   const shownTeamStores = () => {
     const stores = progress.visibleTeamStores ?? {};
-    const isSelfHidden = !preferences.mapRecommendation && preferences.teamHide?.self === true;
-    if (!isSelfHidden || Object.keys(stores).length < 2) return stores;
+    if (!isSelfHiddenInTeamView(preferences) || Object.keys(stores).length < 2) return stores;
     return Object.fromEntries(Object.entries(stores).filter(([id]) => id !== 'self'));
   };
   /** Everyone whose tasks the current view shows: the combined members or the one picked. */

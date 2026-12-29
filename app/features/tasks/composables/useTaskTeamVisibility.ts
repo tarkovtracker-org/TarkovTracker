@@ -1,5 +1,6 @@
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useTeamStore } from '@/stores/useTeamStore';
+import { isSelfHiddenInTeamView } from '@/types/taskFilter';
 /**
  * Which team members the task views show. One person is a personal view, several are combined, so
  * the saved user view follows from who is shown instead of being a separate choice.
@@ -9,7 +10,8 @@ export function useTaskTeamVisibility() {
   const teamStore = useTeamStore();
   const teammates = computed<string[]>(() => teamStore.teammates || []);
   const members = computed(() => ['self', ...teammates.value]);
-  const isMemberHidden = (id: string): boolean => preferencesStore.teamIsHidden(id);
+  const isMemberHidden = (id: string): boolean =>
+    id === 'self' ? isSelfHiddenInTeamView(preferencesStore) : preferencesStore.teamIsHidden(id);
   const shownIds = computed(() => {
     const userView = preferencesStore.getTaskUserView;
     if (userView !== 'all') return members.value.filter((id) => id === userView);
