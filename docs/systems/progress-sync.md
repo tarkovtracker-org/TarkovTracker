@@ -174,6 +174,11 @@ existing accounts. It also verifies local save while offline and automatic cloud
 reconnect, without clicking Retry. A backup round trip exports real PvP progress, confirms
 its restore through Settings, and verifies the restored level in Supabase and a clean browser.
 
+`snapshot-reads.signed-in.mjs` drops and restores Realtime, then checks what PostgREST returns for
+each reconnect read: nothing when unchanged, or only the modes saved elsewhere. It also checks that
+an unsaved edit and a change to another mode both survive, and that version filters omit only exact
+matches in all three modes.
+
 ### Invariants
 
 #### Merge and acknowledgement
