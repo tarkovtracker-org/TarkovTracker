@@ -190,9 +190,10 @@ describe('ContextMenuItem', () => {
     'copy.svg',
     'copy.jpg',
     'copy.jpeg',
-  ])('renders %s as an image', (icon) => {
+  ])('renders %s as a decorative image alongside the label', (icon) => {
     const wrapper = mountItem({ icon });
-    expect(wrapper.get('img').attributes()).toMatchObject({ src: icon, alt: 'Copy' });
+    expect(wrapper.get('img').attributes()).toMatchObject({ src: icon, alt: '' });
+    expect(wrapper.get('[role="menuitem"]').text()).toBe('Copy');
     expect(wrapper.find('u-icon-stub').exists()).toBe(false);
   });
   it.each(['i-mdi-content-copy', 'copy.gif', 'copy.PNG'])('renders %s as an icon', (icon) => {

@@ -8,7 +8,7 @@
     @keydown="handleKeydown"
     @keyup="handleKeyup"
   >
-    <img v-if="isImagePath" :src="icon" :alt="label" class="h-4 w-4 shrink-0" />
+    <img v-if="isImagePath" :src="icon" alt="" class="h-4 w-4 shrink-0" />
     <UIcon v-else-if="icon" :name="icon" class="h-4 w-4 shrink-0" />
     <span>{{ label }}</span>
   </div>
