@@ -197,7 +197,11 @@ test('the scheduled writer refreshes preview KV after full releases on trusted m
   const workflow = read('.github/workflows/precompute-tarkov-data.yml');
   const job = jobBlock(workflow, 'precompute');
   const refresh = workflowStep(job, 'Refresh the isolated preview catalog');
-  assert.match(refresh, /if: inputs\.previewOnly \|\| \(!inputs\.lang && !inputs\.gameMode\)/);
+  assert.match(refresh, /!cancelled\(\) && !inputs\.lang && !inputs\.gameMode &&/);
+  // A release published without an optional catalog fails the run but must still reach preview.
+  assert.match(refresh, /steps\.publish\.outcome == 'failure'/);
+  assert.match(refresh, /success\(\) && inputs\.previewOnly/);
+  assert.match(workflowStep(job, 'Precompute and write to KV'), /id: publish/);
   assert.match(refresh, /run: pnpm run precompute:preview/);
   assert.match(refresh, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
   assert.doesNotMatch(refresh, /OVERLAY_TOKEN|vars\.PREVIEW_TARKOV_DATA_KV_NAMESPACE_ID/);

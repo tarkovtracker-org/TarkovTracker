@@ -127,7 +127,7 @@ unchanged. See [handler](../app/server/api/security/tarkov-verify.post.ts).
 
 ### Neutral catalog responses
 
-The eleven hot datasets are language-neutral snapshots scoped by `gameMode`. Their
+The twelve hot datasets are language-neutral snapshots scoped by `gameMode`. Their
 names, descriptions, and localized links can be `@tt:` references. Load
 `/api/tarkov/strings?lang=<code>` and resolve those references before rendering,
 searching, or sorting by text. Entity IDs and object keys retain their identities.
@@ -357,8 +357,8 @@ manifest. Responses follow the shared neutral snapshot policy.
 ### GET /api/tarkov/overlay-status
 
 Returns the activated neutral release manifest with `completedAt`, `overlaySha`,
-and exactly 49 entries covering 33 mode catalogs, 3 objective count views, and
-13 language bundles. Each entry records its immutable object key, uncompressed
+and `entries`. A complete release has exactly 52 entries covering 36 mode catalogs, 3 objective count views, and
+13 language bundles. A mode whose optional `market` could not be built is left out. Each entry records its immutable object key, uncompressed
 byte length, and overlay response headers. `verify:overlay` compares every served response against this
 manifest and the freshly published overlay, then checks English imports separately.
 
@@ -378,6 +378,13 @@ Fetches map spawn point data.
 | `gameMode` | string | `regular` | Game mode (`regular`, `pve`, or `pvp-season`) |
 
 ---
+
+### GET /api/tarkov/market
+
+Accepts `gameMode`. Returns flea and trader prices, flea restrictions, barters and crafts from the
+neutral release, with no strings references. It returns `404` when the active release does not
+contain that mode's market and no last-good copy exists, as after the first deployment. Storage or
+manifest failures return `503`. See [market snapshot](systems/game-data.md#market-snapshot).
 
 ### GET /api/tarkov/achievements
 
