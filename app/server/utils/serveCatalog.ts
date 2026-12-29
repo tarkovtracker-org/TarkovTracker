@@ -21,10 +21,15 @@ import {
   openCatalogBody,
   validateCatalogBytes,
 } from '@/server/utils/catalogStream';
+import { isPlainObject } from '@/server/utils/deepMerge';
 import { createLogger } from '@/server/utils/logger';
 import { getPrecomputedStore, type CatalogKvReader } from '@/server/utils/precomputedTarkov';
 import { validateGameMode } from '@/server/utils/tarkov-cache-config';
-import { CATALOG_LANGUAGES, CATALOG_MANIFEST_KEY } from '@/utils/catalogDatasets';
+import {
+  CATALOG_LANGUAGES,
+  CATALOG_MANIFEST_KEY,
+  isOptionalCatalog,
+} from '@/utils/catalogDatasets';
 import type { CatalogDataset, CatalogRelease } from '@/utils/catalogDatasets';
 function catalogLanguage(input: unknown) {
   const first = Array.isArray(input) ? input[0] : input;
@@ -57,6 +62,14 @@ async function serveCachedSnapshot(event: H3Event, value: Response, scope: strin
     return new Response(value.body, { headers });
   }
   return (await responseFromStored(value, 'PRECOMPUTE', scope)).response;
+}
+/** The active release is healthy but was published without this optional catalog. */
+class CatalogNotPublished extends Error {}
+function assertPublished(manifest: CatalogRelease | null, scope: string) {
+  const { completedAt, entries } = manifest ?? {};
+  if (!isOptionalCatalog(scope.split('/')[0]!) || !Number.isSafeInteger(completedAt)) return;
+  if (isPlainObject(entries) && !Object.hasOwn(entries, scope))
+    throw new CatalogNotPublished(`${scope} is not in the active release`);
 }
 function catalogEntry(manifest: CatalogRelease | null, scope: string) {
   const entries = manifest?.entries;
@@ -97,6 +110,7 @@ async function readCatalogSnapshot(
 ) {
   const manifest =
     batch ?? ((await store.get(CATALOG_MANIFEST_KEY, 'json')) as CatalogRelease | null);
+  assertPublished(manifest, scope);
   const entry = catalogEntry(manifest, scope);
   const bytes = validateCatalogBytes(entry.bytes, scope);
   if (
@@ -153,7 +167,12 @@ async function prepareSnapshot(
     throw error;
   }
 }
-async function fallbackSnapshot(cached: Response | undefined, scope: string) {
+function unavailableError(cause: unknown) {
+  return cause instanceof CatalogNotPublished
+    ? createError({ statusCode: 404, statusMessage: 'Catalog not published' })
+    : createError({ statusCode: 503, statusMessage: 'Catalog snapshot unavailable' });
+}
+async function fallbackSnapshot(cached: Response | undefined, scope: string, cause: unknown) {
   if (cached) {
     try {
       return (await responseFromStored(cached, 'STALE', scope)).response;
@@ -161,7 +180,7 @@ async function fallbackSnapshot(cached: Response | undefined, scope: string) {
       logger.warn('Unable to read cached catalog snapshot', { scope, error });
     }
   }
-  throw createError({ statusCode: 503, statusMessage: 'Catalog snapshot unavailable' });
+  throw unavailableError(cause);
 }
 async function serveSnapshot(
   event: H3Event,
@@ -186,7 +205,7 @@ async function serveSnapshot(
     return await prepareSnapshot(event, cache ? { cache, key } : undefined, value, scope);
   } catch (error) {
     logger.warn('Unable to read catalog snapshot', { scope, error });
-    return fallbackSnapshot(cached, scope);
+    return fallbackSnapshot(cached, scope, error);
   }
 }
 async function readDevNeutralCatalog<T>(

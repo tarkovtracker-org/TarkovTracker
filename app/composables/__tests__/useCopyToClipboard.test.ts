@@ -124,6 +124,26 @@ describe('useCopyToClipboard', () => {
     expect(execCommand).toHaveBeenCalledWith('copy');
     expect(document.querySelector('textarea')).toBeNull();
   });
+  it.each([true, false])('restores focus after fallback copy returns %s', async (result) => {
+    vi.mocked(navigator.clipboard.writeText).mockRejectedValue(new Error('denied'));
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: () => {
+        document.querySelector('textarea')?.focus();
+        return result;
+      },
+    });
+    const { writeToClipboard } = await import('@/composables/useCopyToClipboard');
+    const button = document.createElement('button');
+    document.body.appendChild(button);
+    button.focus();
+    try {
+      await expect(writeToClipboard('text')).resolves.toBe(result);
+      expect(document.activeElement).toBe(button);
+    } finally {
+      button.remove();
+    }
+  });
   it('shows value-aware error feedback when every copy method fails', async () => {
     Object.defineProperty(document, 'createElement', {
       configurable: true,

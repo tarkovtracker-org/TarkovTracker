@@ -26,6 +26,7 @@ const GZIP_CATALOGS = new Set([
   'map-spawns',
   'bootstrap',
   'achievements',
+  'market',
 ]);
 export function negotiatesCatalogGzip(dataset?: string): boolean {
   return dataset !== undefined && GZIP_CATALOGS.has(dataset);

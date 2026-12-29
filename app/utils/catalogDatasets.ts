@@ -12,6 +12,7 @@ export const CATALOG_DATASETS = [
   'editions',
   'map-spawns',
   'achievements',
+  'market',
 ] as const;
 export type CatalogDataset = (typeof CATALOG_DATASETS)[number];
 const UPSTREAM_ONLY_CATALOGS = ['bootstrap', 'map-spawns', 'achievements'] as const;
@@ -19,6 +20,11 @@ export function isUpstreamOnlyCatalog(
   dataset: string
 ): dataset is (typeof UPSTREAM_ONLY_CATALOGS)[number] {
   return (UPSTREAM_ONLY_CATALOGS as readonly string[]).includes(dataset);
+}
+/** No page depends on these yet, so a release may be published without them. */
+const OPTIONAL_CATALOGS: readonly string[] = ['market'] satisfies CatalogDataset[];
+export function isOptionalCatalog(dataset: string): boolean {
+  return OPTIONAL_CATALOGS.includes(dataset);
 }
 // Uncompressed limits leave growth room above the verified 1.183 production release.
 const KIB = 1024;
@@ -35,6 +41,7 @@ const EXPANDED_BYTE_LIMITS: Record<CatalogDataset | 'strings', number> = {
   editions: MIB,
   'map-spawns': MIB,
   achievements: 128 * KIB,
+  market: 8 * MIB,
   strings: 24 * MIB,
 };
 export function catalogByteLimit(scope: string): number {

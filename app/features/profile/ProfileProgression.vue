@@ -203,7 +203,7 @@
   import { useProgressStore } from '@/stores/useProgress';
   import { useSystemStore } from '@/stores/useSystemStore';
   import { useTarkovStore } from '@/stores/useTarkov';
-  import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
+  import { ACTIVE_SEASON_UI, GAME_MODES, type GameMode } from '@/utils/constants';
   import { isTaskAvailableForEdition as checkTaskEdition } from '@/utils/editionHelpers';
   import { calculatePercentageNum, useLocaleNumberFormatter } from '@/utils/formatters';
   import { logger } from '@/utils/logger';
@@ -646,9 +646,7 @@
       : 'bg-transparent text-pve-500 hover:bg-pve-950/50 hover:text-pve-300 light:text-pve-700 light:hover:bg-pve-100/70 light:hover:text-pve-800'
   );
   const seasonalToggleClass = computed(() =>
-    selectedMode.value === GAME_MODES.SEASONAL
-      ? 'bg-warning-700 text-warning-50 shadow-inner'
-      : 'bg-transparent text-warning-500 hover:bg-warning-950/50 hover:text-warning-300 light:text-warning-700 light:hover:bg-warning-100/70 light:hover:text-warning-800'
+    selectedMode.value === GAME_MODES.SEASONAL ? ACTIVE_SEASON_UI.active : ACTIVE_SEASON_UI.inactive
   );
   const modeData = computed<UserProgressData>(() => {
     const progress = isViewingSharedProfile.value

@@ -85,10 +85,16 @@ async function mapLayout(page) {
   // The rail layout names the map once, as the selected choice in the picker.
   if (await hasRailLayout(page))
     return {
-      title: page.getByTestId('task-map-picker').locator('[aria-pressed="true"]'),
+      assertTitle: (name) =>
+        expect(page.getByTestId('task-map-picker').locator('[aria-pressed="true"]')).toContainText(
+          name
+        ),
       check: checkMapBar,
     };
-  return { title: page.getByTestId('map-panel-toggle'), check: checkMapHeader };
+  return {
+    assertTitle: (name) => expect(page.getByTestId('map-panel-toggle')).toHaveText(name),
+    check: checkMapHeader,
+  };
 }
 test('The map and both raid times stay reachable at phone and desktop widths', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -97,7 +103,7 @@ test('The map and both raid times stay reachable at phone and desktop widths', a
   const layout = await mapLayout(page);
   for (const name of ['Ground Zero', 'Streets of Tarkov']) {
     if (name !== 'Ground Zero') await pickMap(page, name);
-    await expect(layout.title).toContainText(name);
+    await layout.assertTitle(name);
     for (const width of [390, 320, 1280]) {
       await page.setViewportSize({ width, height: 844 });
       await layout.check(page);

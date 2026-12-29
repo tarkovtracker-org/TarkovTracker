@@ -7,7 +7,11 @@ import { TASK_IMPORT_MAX_AGE_MS } from '@/utils/taskImportCatalog';
 import { KvReadNotFound, readbackMatches, type CatalogStore } from './kv';
 import { PRECOMPUTED_TTL_SECONDS } from './precompute';
 import { createUploadQueue } from './upload-queue';
-import { catalogManifestProblems, parseCatalogJson } from './verify-catalog-release';
+import {
+  catalogManifestProblems,
+  parseCatalogJson,
+  publishedScopes,
+} from './verify-catalog-release';
 import type { CatalogRelease } from '@/utils/catalogDatasets';
 type CatalogSource = Pick<CatalogStore, 'read'>;
 async function readRelease(source: CatalogSource, expectedSha?: string) {
@@ -19,7 +23,13 @@ async function readRelease(source: CatalogSource, expectedSha?: string) {
     version: headers?.['X-Overlay-Version'],
     generated: headers?.['X-Overlay-Generated'],
   };
-  const problems = catalogManifestProblems(identity, manifest, expectedSha);
+  const problems = catalogManifestProblems(
+    identity,
+    manifest,
+    expectedSha,
+    Date.now(),
+    publishedScopes(manifest?.entries)
+  );
   if (problems.length) throw new Error(problems.join('; '));
   return { raw, manifest: manifest! };
 }

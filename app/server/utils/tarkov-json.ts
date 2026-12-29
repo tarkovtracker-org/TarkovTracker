@@ -20,6 +20,7 @@ export {
   createTarkovJsonHideoutFetcher,
   createTarkovJsonItemsFetcher,
   createTarkovJsonMapSpawnsFetcher,
+  createTarkovJsonMarketFetcher,
   createTarkovJsonPrestigeFetcher,
   createTarkovJsonTaskObjectivesFetcher,
   createTarkovJsonTaskRewardsFetcher,

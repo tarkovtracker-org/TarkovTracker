@@ -57,6 +57,7 @@
   };
   const handleKeydown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
+      if (event.defaultPrevented || event.isComposing) return;
       handleClose();
       return;
     }
