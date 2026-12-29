@@ -73,7 +73,14 @@ export async function authenticateUser(
       status: 401,
     };
   }
-  const { data, error } = await authSupabase.auth.getClaims(token);
+  // getClaims() throws, instead of returning an error, when a token part does not
+  // decode to UTF-8 text. That is a bad token, not a server failure.
+  const { data, error } = await authSupabase.auth.getClaims(token).catch(
+    (cause: unknown) => {
+      console.error("[auth] Token could not be decoded:", cause);
+      return { data: null, error: cause };
+    },
+  );
   const claims = data && typeof data === "object" && "claims" in data
     ? (data.claims as Record<string, unknown>)
     : null;
