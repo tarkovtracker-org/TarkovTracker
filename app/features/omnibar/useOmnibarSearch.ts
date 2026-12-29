@@ -1,6 +1,6 @@
 import { refDebounced } from '@vueuse/core';
 import { useMetadataStore } from '@/stores/useMetadata';
-import { fuzzyMatchScore } from '@/utils/fuzzySearch';
+import { fuzzyMatchScore, normalizeSearchText } from '@/utils/fuzzySearch';
 import { getTaskRewardItems } from '@/utils/taskNormalization';
 import type { ComputedRef, Ref } from '#imports';
 import type { Task, TarkovItem, HideoutStation } from '@/types/tarkov';
@@ -17,7 +17,7 @@ const RELATED_FIELD_SCORE = 0.3;
 const bestScore = (texts: (string | undefined)[], query: string): number =>
   Math.max(0, ...texts.map((text) => (text ? fuzzyMatchScore(text, query) : 0)));
 const includesQuery = (text: string | undefined, query: string): boolean =>
-  Boolean(text?.toLowerCase().includes(query));
+  Boolean(text && normalizeSearchText(text).includes(query));
 const taskRelatedFieldsMatch = (task: Task, query: string): boolean =>
   includesQuery(task.map?.name, query) ||
   includesQuery(task.trader?.name, query) ||
@@ -59,7 +59,7 @@ export function useOmnibarSearch(): {
   const debouncedQuery = refDebounced(searchQuery, 250);
   const isPending = computed(() => searchQuery.value !== debouncedQuery.value);
   const results = computed<SearchResult>(() => {
-    const query = debouncedQuery.value.trim().toLowerCase();
+    const query = normalizeSearchText(debouncedQuery.value.trim());
     if (query.length < 2) {
       return { tasks: [], items: [], hideout: [] };
     }
