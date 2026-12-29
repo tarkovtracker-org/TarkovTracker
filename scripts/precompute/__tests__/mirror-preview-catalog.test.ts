@@ -75,7 +75,7 @@ describe('preview catalog refresh', () => {
     await expect(mirrorPreviewCatalog(source, preview, overlay.sha256)).resolves.toEqual({
       completedAt: manifest.completedAt,
       overlaySha: overlay.sha256,
-      catalogObjects: 49,
+      catalogObjects: 52,
       importSnapshots: 3,
     });
     const keys = preview.put.mock.calls.map(([key]) => key);
@@ -103,7 +103,7 @@ describe('preview catalog refresh', () => {
     let catalogsDone = 0;
     preview.put.mockImplementation(async (key, ...rest) => {
       if (key.startsWith('neutral-catalog-v1/')) peak = Math.max(peak, ++inFlight);
-      else expect(catalogsDone).toBe(49);
+      else expect(catalogsDone).toBe(52);
       await put(key, ...rest);
     });
     preview.read.mockImplementation(async (key) => {
@@ -128,6 +128,24 @@ describe('preview catalog refresh', () => {
     source.rows.set(CATALOG_MANIFEST_KEY, json(manifest));
     source.rows.set(buildTaskImportKey('pve'), json({}));
     await expect(mirrorPreviewCatalog(source, preview)).rejects.toThrow(/import snapshot.*pve/);
+    expect(preview.put).not.toHaveBeenCalled();
+  });
+  it('mirrors a release published without an optional market catalog', async () => {
+    const { source, preview, manifest } = fixture();
+    delete manifest.entries['market/pve'];
+    source.rows.set(CATALOG_MANIFEST_KEY, json(manifest));
+    await expect(mirrorPreviewCatalog(source, preview)).resolves.toMatchObject({
+      catalogObjects: 51,
+    });
+    expect(preview.rows.get(CATALOG_MANIFEST_KEY)).toEqual(source.rows.get(CATALOG_MANIFEST_KEY));
+  });
+  it('refuses a release without a required catalog', async () => {
+    const { source, preview, manifest } = fixture();
+    delete manifest.entries['hideout/pve'];
+    source.rows.set(CATALOG_MANIFEST_KEY, json(manifest));
+    await expect(mirrorPreviewCatalog(source, preview)).rejects.toThrow(
+      /exact complete catalog scope/
+    );
     expect(preview.put).not.toHaveBeenCalled();
   });
   it('leaves the previous pointer active when a staged readback fails', async () => {

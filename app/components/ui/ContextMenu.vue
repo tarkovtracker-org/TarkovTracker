@@ -127,7 +127,7 @@
       focusFirstItem();
     }
   });
-  onClickOutside(menuRef, closeMenu);
+  onClickOutside(menuRef, close);
   const handleGlobalKeydown = (event: KeyboardEvent) => {
     if (event.key === 'Escape' && visible.value) {
       event.preventDefault();

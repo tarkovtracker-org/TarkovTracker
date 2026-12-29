@@ -1603,8 +1603,6 @@
     "supporter": {
       "season_pass_title": "Season 2 Supporter Pass",
       "season_pass_holiday": "Support in December 2026 UTC to earn the Christmas profile badge. Active subscribers already qualify.",
-      "season_pass_target": "Season 2 is tentatively scheduled for December 26, 2026. Your pass starts when payment is confirmed, even if the season starts later. Recurring subscriptions are separate.",
-      "season_pass_source": "December 17 update",
       "season_pass_description": "Pay $20 USD once. Timmy perks start at payment confirmation and last through Season 2, with a minimum of 90 days and a maximum of 365 days from payment. No automatic renewal. The in-game Battle Pass is not included.",
       "season_pass_original": "Your original terms still apply. Timmy perks last for 90 days from payment or through the end of Season 2, whichever is later. The 365-day limit does not apply.",
       "season_pass_deadline": "Current pass end date: {date}",
@@ -4262,6 +4260,8 @@
     "required_levels": "Required levels: {items}"
   },
   "game_settings": {
+    "untarnished": "Untarnished",
+    "season_identity": "{season} · {name}",
     "seasonal_label": "Seasonal",
     "seasonal_paused": "Seasonal unlocks once the new season is live",
     "select_game_mode_label": "Select game mode",

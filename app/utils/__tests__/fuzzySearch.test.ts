@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { fuzzyMatch, fuzzyMatchScore } from '@/utils/fuzzySearch';
 describe('fuzzySearch', () => {
+  it.each([
+    ['5.45x39', '5.45×39'],
+    ['5.45×39', '5.45X39'],
+  ])('matches %s and %s as the same caliber', (name, query) => {
+    expect(fuzzyMatch(`${name}mm BP gs`, `${query} BP`)).toBe(true);
+    expect(fuzzyMatchScore(name, query)).toBe(1);
+    expect(fuzzyMatch('7.62x39mm BP', query)).toBe(false);
+  });
   describe('fuzzyMatch', () => {
     it('returns true for exact match', () => {
       expect(fuzzyMatch('Hello World', 'Hello')).toBe(true);

@@ -1,7 +1,8 @@
 <template>
   <img
     v-if="isGameMode(mode)"
-    :src="`/img/game-modes/${mode}.png`"
+    :src="GAME_MODE_UI[mode].icon"
+    :class="active && mode === GAME_MODES.SEASONAL && ACTIVE_SEASON_UI.glow"
     alt=""
     :width="size"
     :height="size"
@@ -9,9 +10,20 @@
   />
 </template>
 <script setup lang="ts">
-  import { isGameMode, type GameMode } from '@/utils/constants';
-  const { mode, size = 36 } = defineProps<{
+  import {
+    ACTIVE_SEASON_UI,
+    GAME_MODE_UI,
+    GAME_MODES,
+    isGameMode,
+    type GameMode,
+  } from '@/utils/constants';
+  const {
+    mode,
+    active = false,
+    size = 36,
+  } = defineProps<{
     mode: GameMode | 'arena' | 'unknown';
     size?: number;
+    active?: boolean;
   }>();
 </script>

@@ -52,6 +52,7 @@ const NEUTRAL_CATALOG_DATASETS = [
   'editions',
   'map-spawns',
   'achievements',
+  'market',
 ];
 // UI locales mapped to API languages, including uk -> en and excluding duplicate en.
 const NEUTRAL_CATALOG_LANGUAGES = [
