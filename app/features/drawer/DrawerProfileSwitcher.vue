@@ -27,7 +27,7 @@
             v-if="selectedMode === GAME_MODES.SEASONAL"
             :class="ACTIVE_SEASON_UI.accent"
           />
-          <FactionWordmark :faction="currentFaction" class="text-muted my-0.5 block" />
+          <FactionWordmark :faction="currentFaction" class="text-highlighted my-0.5 block" />
         </span>
         <span
           class="-mr-1 flex shrink-0 rounded-sm p-0.5"
