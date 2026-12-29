@@ -208,16 +208,17 @@ const parseProgressTime = (value: unknown): number => {
 };
 const resolveRemotePrestigeLevel = (remote: RealtimeModeProgress, fallback: number): number =>
   remote.hasPrestigeLevel ? remote.progress.prestigeLevel : fallback;
-type ModeProgressPayload = { new: unknown; eventType?: string };
+type ModeProgressPayload = { new: unknown; snapshot?: true };
 /**
- * A fresh insert is normalized by a second update in the same transaction, and both carry the
- * same `updated_at`, so an insert alone does not prove that the final row was received.
+ * PostgreSQL now() is transaction-stable. Realtime events may reflect an intermediate write
+ * with the same timestamp as a later write that was missed. Only a committed snapshot can
+ * establish a version safe to omit; a live event invalidates that cached version.
  */
-const settledRowVersion = (eventType: string | undefined, updatedAt: unknown): string | null =>
-  eventType !== 'INSERT' && typeof updatedAt === 'string' ? updatedAt : null;
+const settledRowVersion = (snapshot: true | undefined, updatedAt: unknown): string | null =>
+  snapshot === true && typeof updatedAt === 'string' ? updatedAt : null;
 const parseRealtimeModeProgress = ({
   new: value,
-  eventType,
+  snapshot,
 }: ModeProgressPayload): RealtimeModeProgress | null => {
   if (!value || typeof value !== 'object') return null;
   const row = value as Record<string, unknown>;
@@ -229,7 +230,7 @@ const parseRealtimeModeProgress = ({
     hasPrestigeLevel: Number.isFinite(prestigeLevel),
     taskAvailability: (row.progress_data as UserProgressData).taskAvailability,
     updateTime: parseRealtimeUpdateTime(row.updated_at),
-    version: settledRowVersion(eventType, row.updated_at),
+    version: settledRowVersion(snapshot, row.updated_at),
     progressTime: parseProgressTime(row.progress_updated_at),
   };
 };
@@ -732,7 +733,7 @@ async function runSetupRealtimeListener(
   ) => {
     for (const row of modeRows ?? []) {
       const applied = handleModeProgressChange(
-        { new: row },
+        { new: row, snapshot: true },
         reconcile,
         () => !snapshotIsStale(request)
       );

@@ -1128,7 +1128,7 @@ describe('seasonal progress realtime synchronization', () => {
       progress_updated_at: '2026-10-05T11:00:00+00:00',
     });
     /** Records each mode read's row filters and answers from `rows`. */
-    const mockModeReads = (rows: () => unknown[]) => {
+    const mockModeReads = (rows: (filters: string[]) => unknown[]) => {
       const reads: string[][] = [];
       supabaseContext.client.from.mockImplementation((table: string) => ({
         select: () => ({
@@ -1140,9 +1140,12 @@ describe('seasonal progress realtime synchronization', () => {
               return { single: async () => ({ data: null, error: null }) };
             const filters: string[] = [];
             reads.push(filters);
-            return Object.assign(Promise.resolve({ data: rows(), error: null }), {
-              or: (filter: string) => filters.push(filter),
-            });
+            return Object.assign(
+              Promise.resolve().then(() => ({ data: rows(filters), error: null })),
+              {
+                or: (filter: string) => filters.push(filter),
+              }
+            );
           },
         }),
       }));
@@ -1169,9 +1172,12 @@ describe('seasonal progress realtime synchronization', () => {
       expect(reads.slice(-2)).toEqual([[omitPvp(mergedAt)], [omitPvp(newerAt)]]);
       expect(reads[0]).toEqual([]);
     });
-    it('omits a version received live but not one known only from its insert', async () => {
+    it('never omits a mode known only from live events, even an update', async () => {
       const { setupRealtimeListener } = await import('@/stores/tarkov/realtimeListener');
-      const reads = mockModeReads(() => []);
+      let committedRows: unknown[] = [];
+      const reads = mockModeReads((filters) =>
+        filters.includes(omitPvp(mergedAt)) ? [] : committedRows
+      );
       await setupRealtimeListener(store);
       const emit = (eventType: string) =>
         (handlers.get('user_game_mode_progress') as (payload: unknown) => void)({
@@ -1182,6 +1188,13 @@ describe('seasonal progress realtime synchronization', () => {
       await rejoin();
       expect(reads.at(-1)).toEqual([]);
       emit('UPDATE');
+      expect(state.pvp.level).toBe(12);
+      committedRows = [pvpRow(13, mergedAt)];
+      await rejoin();
+      // PostgreSQL now() is transaction-stable. An unseen later UPDATE in the same
+      // transaction can have an identical updated_at but different progress.
+      expect(reads.at(-1)).toEqual([]);
+      expect(state.pvp.level).toBe(13);
       await rejoin();
       expect(reads.at(-1)).toEqual([omitPvp(mergedAt)]);
     });
