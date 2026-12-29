@@ -148,6 +148,17 @@ describe('ContextMenu', () => {
     expect(document.activeElement).toBe(menu);
     wrapper.unmount();
   });
+  it('closes without taking focus from a clicked input outside the menu', async () => {
+    const { wrapper, openAt } = mountMenu();
+    const input = document.body.appendChild(document.createElement('input'));
+    await openAt();
+    input.focus();
+    input.click();
+    await flushPromises();
+    expect(menuElement()).toBeNull();
+    expect(document.activeElement).toBe(input);
+    wrapper.unmount();
+  });
   it('closes on Escape inside the menu without bubbling and refocuses the trigger', async () => {
     const { wrapper, trigger, openAt } = mountMenu();
     const outerListener = vi.fn();
