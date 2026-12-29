@@ -62,6 +62,7 @@ export const ACTIVE_SEASON_UI = {
   accent: 'text-info-200 light:text-info-800',
   highlight:
     'bg-info-900/50 light:bg-info-100 inset-ring inset-ring-info-400/50 enabled:hover:bg-info-800/60 light:enabled:hover:bg-info-200',
+  control: 'bg-info-950/90 text-info-100 light:bg-info-50 light:text-info-900',
   emblem:
     'bg-[url(/img/game-modes/untar-control.svg)] bg-size-[auto_140%] bg-position-[right_-1rem_center] bg-no-repeat',
   glow: 'drop-shadow-sm drop-shadow-info-400/60',

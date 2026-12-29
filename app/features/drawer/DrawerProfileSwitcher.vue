@@ -12,7 +12,12 @@
       :title="isCollapsed ? triggerLabel : undefined"
       :aria-busy="dataLoading"
     >
-      <GameModeBadge active :mode="selectedMode" :size="36" class="size-9" />
+      <GameModeBadge
+        active
+        :mode="selectedMode"
+        :size="isCollapsed ? 36 : 48"
+        :class="isCollapsed ? 'size-9' : '-mx-1.5 size-12'"
+      />
       <template v-if="!isCollapsed">
         <span class="min-w-0 flex-1 text-left">
           <span class="text-highlighted block truncate text-base leading-5 font-semibold">
@@ -24,11 +29,13 @@
           />
           <span class="text-muted block text-xs leading-4">{{ currentFaction }}</span>
         </span>
-        <UIcon
-          name="i-lucide-chevrons-up-down"
-          class="text-dimmed size-4 shrink-0"
+        <span
+          class="-mr-1 flex shrink-0 rounded-sm p-0.5"
+          :class="selectedMode === GAME_MODES.SEASONAL ? ACTIVE_SEASON_UI.control : 'text-dimmed'"
           aria-hidden="true"
-        />
+        >
+          <UIcon name="i-lucide-chevrons-up-down" class="size-4" />
+        </span>
       </template>
     </button>
     <template #content>
