@@ -184,6 +184,43 @@ describe('useTaskDeepLink', () => {
       }),
     }));
   });
+  it('moves the highlight immediately and gives the new task two full seconds', async () => {
+    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+    const { highlightTask } = useTaskDeepLink({ filteredTasks: ref([]) });
+    const first = document.createElement('div');
+    const second = document.createElement('div');
+    const ring = ['ring-2', 'ring-primary-400', 'ring-offset-2', 'ring-offset-surface-900'];
+    vi.useFakeTimers();
+    try {
+      highlightTask(first);
+      expect([...first.classList]).toEqual(expect.arrayContaining(ring));
+      vi.advanceTimersByTime(1000);
+      highlightTask(second);
+      expect(first.className).toBe('');
+      vi.advanceTimersByTime(1999);
+      expect([...second.classList]).toEqual(expect.arrayContaining(ring));
+      vi.advanceTimersByTime(1);
+      expect(second.className).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('removes the active task highlight and cancels its timer on cleanup', async () => {
+    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+    const { highlightTask, cleanup } = useTaskDeepLink({ filteredTasks: ref([]) });
+    const task = document.createElement('div');
+    task.className = 'task';
+    vi.useFakeTimers();
+    try {
+      highlightTask(task);
+      expect(vi.getTimerCount()).toBe(1);
+      cleanup();
+      expect(task.className).toBe('task');
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('does not clear required-keys preference before objectives hydrate', async () => {
     metadataTasks.value = [
       {

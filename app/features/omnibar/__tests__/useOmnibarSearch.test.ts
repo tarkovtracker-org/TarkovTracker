@@ -116,6 +116,15 @@ describe('useOmnibarSearch', () => {
     await vi.advanceTimersByTimeAsync(250);
     expect(results.value.items.map((item) => item.id)).toEqual(['i2']);
   });
+  it('finds both items and task rewards by the caliber shown on the ammo page', async () => {
+    metadataState.items = [createItem('i1', '5.45x39mm BP gs'), createItem('i2', '7.62x39mm BP')];
+    metadataState.tasks = [createTask('t1', 'Delivery', undefined, undefined, '5.45x39mm BP gs')];
+    const { searchQuery, results } = useOmnibarSearch();
+    searchQuery.value = '5.45×39';
+    await vi.advanceTimersByTimeAsync(250);
+    expect(results.value.items.map((item) => item.id)).toEqual(['i1']);
+    expect(results.value.tasks.map((task) => task.id)).toEqual(['t1']);
+  });
   it('caps each result group at five entries', async () => {
     metadataState.items = Array.from({ length: 8 }, (_, index) =>
       createItem(`bulk-${index}`, `Bulk Item ${index}`)
