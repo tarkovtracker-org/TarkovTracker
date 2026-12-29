@@ -1,7 +1,7 @@
 <template>
   <div class="flex w-full shrink-0 flex-col gap-2.5 lg:w-auto lg:min-w-75 lg:items-end">
     <div
-      class="border-line bg-surface-950/60 grid w-full grid-cols-[1fr_1fr_2fr] overflow-hidden rounded-md border"
+      class="border-line bg-surface-950/60 grid w-full grid-cols-4 overflow-hidden rounded-md border"
       role="group"
       :aria-label="t('page.profile.mode_toggle_label')"
     >
@@ -12,7 +12,7 @@
         :aria-pressed="selectedMode === item.mode"
         :disabled="!canSelectMode(item.mode)"
         :data-profile-mode="item.mode"
-        class="flex min-h-8 min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:flex-row"
+        class="flex min-h-8 min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold uppercase transition-colors last:col-span-2 focus:z-10 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:flex-row"
         :class="[item.focusClass, item.activeClass]"
         @click="emit('selectMode', item.mode)"
       >

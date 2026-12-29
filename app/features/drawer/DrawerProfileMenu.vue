@@ -13,13 +13,7 @@
         :key="option.value"
         type="button"
         class="text-highlighted focus-visible:outline-primary flex min-h-11 w-full items-center gap-2.5 rounded-sm px-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 md:min-h-10"
-        :class="
-          option.value === GAME_MODES.SEASONAL
-            ? mode === option.value
-              ? ACTIVE_SEASON_UI.highlight
-              : ACTIVE_SEASON_UI.inactive
-            : 'enabled:hover:bg-surface-800'
-        "
+        :class="modeButtonClass(option.value, mode)"
         :aria-pressed="mode === option.value"
         :aria-describedby="option.available ? undefined : pausedId"
         :disabled="disabled || !option.available"
@@ -107,5 +101,9 @@
   const modeOptions = useDrawerModeOptions();
   const hasUnavailableMode = computed(() => modeOptions.value.some((option) => !option.available));
   const pausedId = useId();
+  function modeButtonClass(option: GameMode, selected: GameMode): string {
+    if (option !== GAME_MODES.SEASONAL) return 'enabled:hover:bg-surface-800';
+    return option === selected ? ACTIVE_SEASON_UI.highlight : ACTIVE_SEASON_UI.inactive;
+  }
   const factions = [...PMC_FACTIONS].reverse();
 </script>
