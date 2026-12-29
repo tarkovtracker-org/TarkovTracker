@@ -113,6 +113,27 @@ describe('useInfiniteScroll', () => {
     expect(onLoadMore).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+  it('stops auto-fill after a rejection and allows a manual retry', async () => {
+    const onLoadMore = vi.fn<() => Promise<void>>().mockRejectedValueOnce(new Error('load failed'));
+    const { result, wrapper, sentinel } = await mountHarness(onLoadMore, {
+      autoFill: true,
+      autoLoadOnReady: false,
+      maxAutoLoads: 3,
+    });
+    await result.checkAndLoadMore();
+    await flushMicrotasks();
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+    expect(result.isLoading.value).toBe(false);
+    onLoadMore.mockImplementationOnce(async () => {
+      sentinel.remove();
+    });
+    await result.checkAndLoadMore();
+    await flushMicrotasks();
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
+    expect(sentinel.isConnected).toBe(false);
+    expect(result.isLoading.value).toBe(false);
+    wrapper.unmount();
+  });
   it('starts a fresh auto-load cycle on external checks', async () => {
     const onLoadMore = vi.fn();
     const { result, wrapper } = await mountHarness(onLoadMore, {

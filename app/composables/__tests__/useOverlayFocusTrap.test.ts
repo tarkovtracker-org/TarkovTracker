@@ -145,6 +145,37 @@ describe('useOverlayFocusTrap', () => {
     expect(pressTab(overlay, { shiftKey: true }).defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(wrapper.get('#last-button').element);
   });
+  it.each([
+    '<button hidden>Hidden</button>',
+    '<div inert><button>Inert</button></div>',
+    '<input type="hidden" tabindex="0" />',
+    '<div v-show="false"><button>Hidden</button></div>',
+    '<button style="visibility: hidden">Hidden</button>',
+    '<div style="visibility: collapse"><button>Collapsed</button></div>',
+  ])('wraps in both directions past %s at both edges', async (edge) => {
+    const wrapper = await mountFocused(true, edge + TWO_BUTTONS + edge);
+    const first = wrapper.get('#first-button').element as HTMLElement;
+    const last = wrapper.get('#last-button').element as HTMLElement;
+    last.focus();
+    expect(pressTab(last).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+    expect(pressTab(first, { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(last);
+  });
+  it('keeps an explicitly visible control inside a visibility:hidden ancestor in the trap', async () => {
+    const wrapper = await mountFocused(
+      true,
+      '<div style="visibility: hidden"><button id="visible-edge" style="visibility: visible">Edge</button></div>' +
+        TWO_BUTTONS
+    );
+    const visibleEdge = wrapper.get('#visible-edge').element as HTMLElement;
+    const last = wrapper.get('#last-button').element as HTMLElement;
+    last.focus();
+    expect(pressTab(last).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(visibleEdge);
+    expect(pressTab(visibleEdge, { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(last);
+  });
   it('lets Tab move normally away from the trap edges', async () => {
     const wrapper = await mountFocused(
       true,
