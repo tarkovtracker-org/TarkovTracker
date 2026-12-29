@@ -39,6 +39,31 @@ const getBearerToken = (req: Request): string | null => {
   }
   return token;
 };
+const JWT_PART = /^[A-Za-z0-9_-]+$/;
+function isEncodedPart(part: string): boolean {
+  return JWT_PART.test(part) && part.length % 4 !== 1;
+}
+function parseJwtObject(part: string): Record<string, unknown> | null {
+  const binary = atob(part.replaceAll("-", "+").replaceAll("_", "/"));
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  const decoded: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  return decoded !== null && typeof decoded === "object" && !Array.isArray(decoded)
+    ? (decoded as Record<string, unknown>)
+    : null;
+}
+function hasJwtJson(parts: string[]): boolean {
+  try {
+    const header = parseJwtObject(parts[0]);
+    const payload = parseJwtObject(parts[1]);
+    return typeof header?.alg === "string" && header.alg.length > 0 && payload !== null;
+  } catch {
+    return false;
+  }
+}
+function hasJwtEncoding(token: string): boolean {
+  const parts = token.split(".");
+  return parts.length === 3 && parts.every(isEncodedPart) && hasJwtJson(parts);
+}
 /**
  * Response type for authentication errors
  */
@@ -73,14 +98,12 @@ export async function authenticateUser(
       status: 401,
     };
   }
-  // getClaims() throws, instead of returning an error, when a token part does not
-  // decode to UTF-8 text. That is a bad token, not a server failure.
-  const { data, error } = await authSupabase.auth.getClaims(token).catch(
-    (cause: unknown) => {
-      console.error("[auth] Token could not be decoded:", cause);
-      return { data: null, error: cause };
-    },
-  );
+  // Reject malformed encodings before invoking the SDK. Only getClaims may
+  // establish trust; unexpected verifier failures must propagate to the caller.
+  if (!hasJwtEncoding(token)) {
+    return { error: "Invalid authentication token", status: 401 };
+  }
+  const { data, error } = await authSupabase.auth.getClaims(token);
   const claims = data && typeof data === "object" && "claims" in data
     ? (data.claims as Record<string, unknown>)
     : null;
