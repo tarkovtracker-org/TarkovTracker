@@ -218,9 +218,14 @@ mockNuxtImport('useNuxtApp', () => () => ({
       auth: {
         getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
       },
-      from: () => ({
+      from: (table: string) => ({
         upsert: vi.fn(),
-        select: () => ({ eq: () => ({ in: fetchVisibilityRows }) }),
+        select: () => ({
+          eq: () =>
+            table === 'season_modifier_picks'
+              ? { abortSignal: async () => ({ data: [], error: null }) }
+              : { in: fetchVisibilityRows },
+        }),
       }),
     },
   },
