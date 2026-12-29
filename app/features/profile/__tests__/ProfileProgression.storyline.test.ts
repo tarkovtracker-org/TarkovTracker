@@ -8,6 +8,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive, ref, type Ref } from 'vue';
+import { ACTIVE_SEASON_NUMBER } from '@/utils/constants';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { HideoutStation, Task } from '@/types/tarkov';
 const profileMetadataTasks = ref<Task[]>([]);
@@ -395,7 +396,11 @@ describe('ProfileProgression storyline chapter toggle', () => {
     const emblem = avatar.get('[role="img"]');
     expect(emblem.attributes('aria-label')).toBe(mode);
     expect(emblem.classes()).toContain('inset-2');
-    expect(emblem.get('img').attributes('src')).toBe(`/img/game-modes/${mode}.png`);
+    expect(emblem.get('img').attributes('src')).toBe(
+      mode === 'seasonal'
+        ? `/img/game-modes/seasonal.png?v=${ACTIVE_SEASON_NUMBER}`
+        : `/img/game-modes/${mode}.png`
+    );
     avatar.unmount();
   });
   it('keeps a selected trophy and custom bio without replacing the mode emblem', async () => {
@@ -748,7 +753,11 @@ describe('ProfileProgression storyline chapter toggle', () => {
         wrapper
           .get('section span[role="img"][tabindex="0"] img[src*="/game-modes/"]')
           .attributes('src')
-      ).toBe(`/img/game-modes/${mode}.png`);
+      ).toBe(
+        mode === 'seasonal'
+          ? `/img/game-modes/seasonal.png?v=${ACTIVE_SEASON_NUMBER}`
+          : `/img/game-modes/${mode}.png`
+      );
       wrapper.unmount();
     }
   );

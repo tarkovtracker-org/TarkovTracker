@@ -109,7 +109,7 @@ describe('DrawerProfileSwitcher', () => {
     expect(buttons.map((button) => button.get('img').attributes('src'))).toEqual([
       '/img/game-modes/pvp.png',
       '/img/game-modes/pve.png',
-      '/img/game-modes/seasonal.png',
+      `/img/game-modes/seasonal.png?v=${ACTIVE_SEASON_NUMBER}`,
     ]);
     expect(wrapper.get(`${MODES} [aria-pressed="true"]`).text()).toBe('PvP');
     await buttons[1]!.trigger('click');
@@ -145,11 +145,14 @@ describe('DrawerProfileSwitcher', () => {
     season.live = true;
     const wrapper = await mountOpen();
     const seasonal = wrapper.get(MODES).findAll('button')[2]!;
+    expect(seasonal.text()).toContain(`S${ACTIVE_SEASON_NUMBER} · Untarnished`);
     expect(seasonal.element.disabled).toBe(false);
     expect(seasonal.attributes('aria-describedby')).toBeUndefined();
     expect(wrapper.text()).not.toContain('Seasonal unlocks');
     await seasonal.trigger('click');
     await vi.waitFor(() => expect(switchGameModeMock).toHaveBeenCalledWith(GAME_MODES.SEASONAL));
+    expect(wrapper.get('button').text()).toContain(`S${ACTIVE_SEASON_NUMBER} · Untarnished`);
+    expect(wrapper.get('button img').classes()).toContain('drop-shadow-sm');
     wrapper.unmount();
   });
   it('lists BEAR before USEC with their emblems, then saves the choice and closes', async () => {
