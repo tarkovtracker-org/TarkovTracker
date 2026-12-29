@@ -47,7 +47,7 @@ overrides:
   lodash-es: '^4.18.1'
   lru-cache: '11.3.5'
   minimatch: '11.0.10'
-  node-forge: '1.4.4'
+  node-forge: '1.5.0'
   npm: '^11.18.0'
   # Source-verified backport for GHSA-fc5q-39xc-vjpf. Covers both transitive major lines.
   picomatch: 'npm:@ryotsu/picomatch@4.0.7-a'
@@ -84,6 +84,10 @@ allowBuilds:
   vue-demi: true
   workerd: true
 minimumReleaseAge: 10080
+# Exact name@version excludes only, each justified by scripts/checks/release-age-exceptions.mjs.
+minimumReleaseAgeExclude:
+  # Advisory fix published 2026-12-27; remove this and its dependency-reviews.json entry after 2027-01-03T18:29Z.
+  - 'node-forge@1.5.0'
 patchedDependencies:
   '@mapbox/node-pre-gyp@2.0.3': patches/@mapbox__node-pre-gyp@2.0.3.patch
   '@types/leaflet@1.9.23': patches/@types__leaflet@1.9.23.patch
