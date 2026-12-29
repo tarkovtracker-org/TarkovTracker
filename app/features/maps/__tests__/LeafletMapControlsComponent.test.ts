@@ -458,6 +458,31 @@ describe('LeafletMap controls', () => {
     expect(pin(2).getAttribute('aria-label')).not.toContain('Key Task');
     wrapper.unmount();
   });
+  it('closes Map options to make room for a map detail popup', async () => {
+    mapState.leaflet = L;
+    const layer = L.layerGroup();
+    mapState.tacticalLayer = layer;
+    const position = { x: 151.63, y: 24.66, z: -97.46 };
+    const wrapper = await mountMap({
+      map: {
+        id: '653e6760052c01c1c805532f',
+        name: 'Ground Zero',
+        svg: maps.groundzero.svg as unknown as MapSvgConfig,
+        switches: [{ id: 's', name: 'Alarm Switch', position }],
+      },
+    });
+    const row = await openLayersPanel(wrapper);
+    await row('switches').trigger('click');
+    await openOptionsTab(wrapper, 'Settings');
+    const options = () => wrapper.find('[data-testid="map-options-panel"]').exists();
+    expect(options()).toBe(true);
+    const popup = L.popup();
+    layer.getLayers()[0]!.fire('popupopen', { popup });
+    await nextTick();
+    expect(options()).toBe(false);
+    expect(popup.options.maxWidth).toBeGreaterThan(0);
+    wrapper.unmount();
+  });
   it('refits an open boss popup when the map viewport shrinks', async () => {
     const popup = { options: {}, isOpen: () => true, update: vi.fn() };
     const layer = () => ({ clearLayers: vi.fn(), addLayer: vi.fn() });

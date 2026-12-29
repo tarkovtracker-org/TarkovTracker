@@ -26,6 +26,18 @@ describe('MapSettingHelp', () => {
     await vi.waitFor(() => expect(isShown()).toBe(false));
     wrapper.unmount();
   });
+  it('stays open after a press that focuses the button before clicking it', async () => {
+    const { wrapper, button } = await mountHelp();
+    const element = button.element as HTMLElement;
+    const matches = vi.spyOn(element, 'matches').mockReturnValue(false);
+    element.focus();
+    await nextTick();
+    expect(isShown()).toBe(false);
+    await button.trigger('click');
+    await vi.waitFor(() => expect(isShown()).toBe(true));
+    matches.mockRestore();
+    wrapper.unmount();
+  });
   it('opens on keyboard focus and closes when focus moves on', async () => {
     const { wrapper, button } = await mountHelp();
     const element = button.element as HTMLElement;

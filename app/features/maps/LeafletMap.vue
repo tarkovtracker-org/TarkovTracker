@@ -557,7 +557,7 @@
     visibleMarks: () => props.marks.filter(isObjectiveMarkVisible).filter(hasVisibleLocation),
     neededColor: () => mapColors.value.SELF_OBJECTIVE,
     popupClass: LOCATION_POPUP_CLASS,
-    fitPopup: fitLocationPopup,
+    fitPopup: showLocationPopup,
     markElevation: addPinElevation,
     floorHint: (elevation) => elevationIndicator(elevation)?.getAttribute('aria-label') ?? null,
     t,
@@ -2009,6 +2009,10 @@
     });
     if (popup.isOpen()) popup.update();
   }
+  function showLocationPopup(popup: L.Popup): void {
+    makeRoomForPopup();
+    fitLocationPopup(popup);
+  }
   /** Place a glyph pin whose tail tip is the game position; its name shows on demand. */
   function createPinMarker(
     leafletApi: NonNullable<typeof leaflet.value>,
@@ -2061,8 +2065,7 @@
       offset: [0, -28],
     });
     marker.on('popupopen', (event: L.PopupEvent) => {
-      makeRoomForPopup();
-      fitLocationPopup(event.popup);
+      showLocationPopup(event.popup);
     });
   }
   const visibleTransits = computed(() =>
@@ -2081,8 +2084,7 @@
       const content = h(MapBossSpawnDetails, { bosses });
       content.appContext = appContext;
       render(content, container);
-      makeRoomForPopup();
-      fitLocationPopup(event.popup);
+      showLocationPopup(event.popup);
     });
     marker.on('popupclose', () => render(null, container));
     return marker;

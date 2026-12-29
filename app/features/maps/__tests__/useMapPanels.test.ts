@@ -66,6 +66,27 @@ describe('useMapPanels', () => {
     await nextTick();
     expect(panels.isOptionsOpen.value).toBe(true);
   });
+  it('keeps a small map as it was while it is hidden, without counting that as shrinking', async () => {
+    const { surface, panels } = setup(SMALL);
+    panels.setOptionsOpen(true);
+    for (const width of [0, SMALL]) {
+      surface.value = width;
+      await nextTick();
+      expect(panels.isOptionsOpen.value).toBe(true);
+    }
+    panels.toggleRailView('quests');
+    surface.value = 0;
+    await nextTick();
+    expect(panels.railView.value).toBe('quests');
+  });
+  it('uncovers a roomy map that comes back small', async () => {
+    const { surface, panels } = setup(ROOMY);
+    panels.setOptionsOpen(true);
+    surface.value = 0;
+    surface.value = SMALL;
+    await nextTick();
+    expect(panels.isOptionsOpen.value).toBe(false);
+  });
   it('honors a layers panel the user closed before the rail existed', () => {
     localStorage.setItem('map_layers_panel_open', 'false');
     expect(setup(ROOMY).panels.railView.value).toBeNull();

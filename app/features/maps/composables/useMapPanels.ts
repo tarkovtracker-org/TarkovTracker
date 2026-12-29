@@ -32,9 +32,12 @@ export function useMapPanels(surfaceWidth: Readonly<Ref<number>>, hasQuests: () 
     temporaryView.value = null;
     isOptionsOpen.value = false;
   };
+  // A hidden map has no width, which says nothing about its size, so the last known answer stays.
+  const isSmall = computed<boolean>((wasSmall) =>
+    surfaceWidth.value > 0 ? !isRoomy.value : (wasSmall ?? false)
+  );
   // A map that becomes small starts uncovered too, instead of keeping both panels open over it.
-  // A hidden map has no width, which says nothing about its size.
-  watch(() => surfaceWidth.value > 0 && !isRoomy.value, closeCoveringPanels, { flush: 'sync' });
+  watch(isSmall, closeCoveringPanels, { flush: 'sync' });
   const roomyView = (): MapRailView | null => {
     if (savedView.value === 'closed') return null;
     return savedView.value === 'quests' && hasQuests() ? 'quests' : 'layers';
