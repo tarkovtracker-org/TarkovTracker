@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ref } from 'vue';
+import FactionWordmark from '@/components/FactionWordmark.vue';
 import DrawerProfileSwitcher from '@/features/drawer/DrawerProfileSwitcher.vue';
 import DrawerSeasonCountdown from '@/features/drawer/DrawerSeasonCountdown.vue';
 import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
@@ -95,7 +96,8 @@ describe('DrawerProfileSwitcher', () => {
   });
   it('shows only the active mode and faction until opened', async () => {
     const wrapper = mountSwitcher();
-    expect(wrapper.get('button').text()).toBe('PvPUSEC');
+    expect(wrapper.get('button').text()).toBe('PvP');
+    expect(wrapper.getComponent(FactionWordmark).props('faction')).toBe('USEC');
     expect(wrapper.get('button').attributes('aria-label')).toBe(
       'PvP, USEC. Change game mode or faction'
     );
@@ -169,7 +171,7 @@ describe('DrawerProfileSwitcher', () => {
     await buttons[0]!.trigger('click');
     expect(setPMCFactionMock).toHaveBeenCalledWith('BEAR');
     expect(wrapper.find(MODES).exists()).toBe(false);
-    expect(wrapper.get('button').text()).toContain('BEAR');
+    expect(wrapper.getComponent(FactionWordmark).props('faction')).toBe('BEAR');
     wrapper.unmount();
   });
   it('names the mode and faction and opens the same menu in the collapsed drawer', async () => {

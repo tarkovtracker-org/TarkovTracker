@@ -27,7 +27,7 @@
             v-if="selectedMode === GAME_MODES.SEASONAL"
             :class="ACTIVE_SEASON_UI.accent"
           />
-          <span class="text-muted block text-xs leading-4">{{ currentFaction }}</span>
+          <FactionWordmark :faction="currentFaction" class="text-muted my-0.5 block" />
         </span>
         <span
           class="-mr-1 flex shrink-0 rounded-sm p-0.5"
@@ -52,6 +52,7 @@
   </UPopover>
 </template>
 <script setup lang="ts">
+  import FactionWordmark from '@/components/FactionWordmark.vue';
   import GameModeBadge from '@/components/GameModeBadge.vue';
   import SeasonIdentity from '@/components/SeasonIdentity.vue';
   import { useCurrentFaction } from '@/composables/useCurrentFaction';
