@@ -72,7 +72,7 @@ where a view asks.
 `eligible` is a usable source:
 
 - A Found in Raid requirement accepts crafts only. Flea, trader and barter items are not Found in
-  Raid ([wiki](https://escapefromtarkov.fandom.com/wiki/Found_in_raid)).
+  Raid ([acquisition tests](../../app/utils/__tests__/marketAcquisition.test.ts)).
 - A `noFlea` item has no flea offer even when upstream reports a price. The flea level is the higher
   of the global and per-item levels. The snapshot omits flea prices for banned items.
 - Traders often sell, barter or craft a weapon or armor only as a preset. Sources for the default
