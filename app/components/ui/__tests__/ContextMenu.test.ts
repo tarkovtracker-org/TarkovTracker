@@ -148,6 +148,17 @@ describe('ContextMenu', () => {
     expect(document.activeElement).toBe(menu);
     wrapper.unmount();
   });
+  it('closes without taking focus from a clicked input outside the menu', async () => {
+    const { wrapper, openAt } = mountMenu();
+    const input = document.body.appendChild(document.createElement('input'));
+    await openAt();
+    input.focus();
+    input.click();
+    await flushPromises();
+    expect(menuElement()).toBeNull();
+    expect(document.activeElement).toBe(input);
+    wrapper.unmount();
+  });
   it('closes on Escape inside the menu without bubbling and refocuses the trigger', async () => {
     const { wrapper, trigger, openAt } = mountMenu();
     const outerListener = vi.fn();
@@ -190,9 +201,10 @@ describe('ContextMenuItem', () => {
     'copy.svg',
     'copy.jpg',
     'copy.jpeg',
-  ])('renders %s as an image', (icon) => {
+  ])('renders %s as a decorative image alongside the label', (icon) => {
     const wrapper = mountItem({ icon });
-    expect(wrapper.get('img').attributes()).toMatchObject({ src: icon, alt: 'Copy' });
+    expect(wrapper.get('img').attributes()).toMatchObject({ src: icon, alt: '' });
+    expect(wrapper.get('[role="menuitem"]').text()).toBe('Copy');
     expect(wrapper.find('u-icon-stub').exists()).toBe(false);
   });
   it.each(['i-mdi-content-copy', 'copy.gif', 'copy.PNG'])('renders %s as an icon', (icon) => {
