@@ -1,6 +1,7 @@
+/** The ammo page displays calibers with × while item names often use x. */
+export const normalizeSearchText = (value: string) => value.toLowerCase().replaceAll('×', 'x');
 function normalize(str: string): string {
-  return str
-    .toLowerCase()
+  return normalizeSearchText(str)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 }
