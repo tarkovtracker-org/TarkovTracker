@@ -15,7 +15,8 @@
         class="text-highlighted focus-visible:outline-primary flex min-h-11 w-full items-center gap-2.5 rounded-sm px-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 md:min-h-10"
         :class="modeButtonClass(option.value, mode)"
         :aria-pressed="mode === option.value"
-        :aria-describedby="option.available ? undefined : pausedId"
+        :aria-label="option.label"
+        :aria-describedby="option.value === GAME_MODES.SEASONAL ? seasonDescriptionId : undefined"
         :disabled="disabled || !option.available"
         @click="emit('selectMode', option.value)"
       >
@@ -29,6 +30,7 @@
           {{ option.label }}
           <SeasonIdentity
             v-if="option.available && option.value === GAME_MODES.SEASONAL"
+            :id="seasonDescriptionId"
             :class="ACTIVE_SEASON_UI.accent"
           />
         </span>
@@ -42,7 +44,7 @@
           aria-hidden="true"
         />
       </button>
-      <p v-if="hasUnavailableMode" :id="pausedId" class="text-dimmed px-2 py-1 text-xs">
+      <p v-if="hasUnavailableMode" :id="seasonDescriptionId" class="text-dimmed px-2 py-1 text-xs">
         {{ t('game_settings.seasonal_paused', 'Seasonal unlocks once the new season is live') }}
       </p>
     </div>
@@ -100,7 +102,7 @@
   const { t } = useI18n({ useScope: 'global' });
   const modeOptions = useDrawerModeOptions();
   const hasUnavailableMode = computed(() => modeOptions.value.some((option) => !option.available));
-  const pausedId = useId();
+  const seasonDescriptionId = useId();
   function modeButtonClass(option: GameMode, selected: GameMode): string {
     if (option !== GAME_MODES.SEASONAL) return 'enabled:hover:bg-surface-800';
     return option === selected ? ACTIVE_SEASON_UI.highlight : ACTIVE_SEASON_UI.inactive;

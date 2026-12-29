@@ -146,8 +146,11 @@ describe('DrawerProfileSwitcher', () => {
     const wrapper = await mountOpen();
     const seasonal = wrapper.get(MODES).findAll('button')[2]!;
     expect(seasonal.text()).toContain(`S${ACTIVE_SEASON_NUMBER} · Untarnished`);
+    expect(seasonal.attributes('aria-label')).toBe('Seasonal');
     expect(seasonal.element.disabled).toBe(false);
-    expect(seasonal.attributes('aria-describedby')).toBeUndefined();
+    expect(wrapper.get(`[id="${seasonal.attributes('aria-describedby')}"]`).text()).toContain(
+      'Untarnished'
+    );
     expect(wrapper.text()).not.toContain('Seasonal unlocks');
     await seasonal.trigger('click');
     await vi.waitFor(() => expect(switchGameModeMock).toHaveBeenCalledWith(GAME_MODES.SEASONAL));
