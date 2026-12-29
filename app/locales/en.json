@@ -1608,6 +1608,7 @@
       "season_pass_deadline": "Current pass end date: {date}",
       "season_pass_warning": "Your Season 2 pass reaches its access limit on {date}. It will not renew automatically. Your Christmas badge and any separate subscription are unaffected.",
       "season_pass_buy": "Get the pass · {price}",
+      "season_pass_sales_closed": "Sales closed",
       "season_pass_owned": "Pass active",
       "season_pass_included": "Already included in your subscription",
       "season_pass_confirmation": "Waiting for Stripe to confirm your pass payment.",
