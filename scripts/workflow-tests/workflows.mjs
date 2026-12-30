@@ -123,7 +123,10 @@ test('Dependabot waits only for the authoritative aggregates supplied by reposit
   assert.doesNotMatch(wait, /merge_commit_sha|merge_sha/);
   assert.match(wait, /select\(\.context == "Preview Result"\)/);
   assert.match(wait, /preview_status_contexts/);
-  assert.match(wait, /gh workflow run preview\.yml.*--ref main -f "run_id=\$bound_run_id"/);
+  assert.match(
+    wait,
+    /gh workflow run preview\.yml.*--ref main -f "run_id=\$bound_run_id".*authorization=readiness.*ci_attempt=\$ci_attempt"/
+  );
   assert.match(wait, /\.path == "\.github\/workflows\/ci\.yml"/);
   assert.match(wait, /deadline=\$\(\(SECONDS \+ 3600\)\)/);
   assert.match(jobBlock(gate, 'auto-merge'), /timeout-minutes: 90/);

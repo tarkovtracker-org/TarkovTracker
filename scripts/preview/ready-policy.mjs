@@ -6,7 +6,7 @@ export function readinessEligible(pull, repo, request) {
     Number.isFinite(previewRolloutStart()),
     readyPull(current),
     sameRepositoryPull(current, repo),
-    ordinaryPull(current),
+    ordinaryPull(current) || dependabotPull(current),
     // Any live manual control owns authorization, including a fresh enable after a stop.
     // A queued readiness run must never borrow that grant; only its bound dispatch may resume.
     !request,
@@ -19,6 +19,14 @@ function readyPull(pull) {
 function sameRepositoryPull(pull, repo) {
   const head = pull.head ?? {};
   return head.repo?.full_name === `${repo.owner}/${repo.repo}`;
+}
+// The merge workflow still owns dispatch. Only the verified bot can use this branch family.
+function dependabotPull(pull) {
+  return [
+    pull.user?.id === 49699333,
+    pull.user?.type === 'Bot',
+    String(pull.head?.ref).startsWith('dependabot/'),
+  ].every(Boolean);
 }
 function ordinaryPull(pull) {
   const user = pull.user ?? {};

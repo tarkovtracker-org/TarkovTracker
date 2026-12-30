@@ -289,7 +289,8 @@ jobs:
                 echo "::error::CI run $bound_run_id is not successful on the validated head."
                 exit 1
               fi
-              gh workflow run preview.yml --repo "$GITHUB_REPOSITORY" --ref main -f "run_id=$bound_run_id"
+              ci_attempt="$(jq -er '.run_attempt | select(type == "number" and . > 0)' <<< "$ci_run")"
+              gh workflow run preview.yml --repo "$GITHUB_REPOSITORY" --ref main -f "run_id=$bound_run_id" -f authorization=readiness -f "ci_attempt=$ci_attempt"
               preview_requested=true
               echo "Requested one preview for validated Dependabot candidate $HEAD_SHA."
             fi

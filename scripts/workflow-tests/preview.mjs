@@ -18,6 +18,7 @@ import {
 } from '../preview/controller.mjs';
 import { deploymentRecordErrors, parseWranglerOutput } from '../preview/deployment.mjs';
 import { buildManifest, digestDirectory, manifestShapeErrors } from '../preview/manifest.mjs';
+import { readinessEligible } from '../preview/ready-policy.mjs';
 import { mergeRecordName } from '../preview/merge-record.mjs';
 import {
   ARTIFACT_NAME,
@@ -1029,6 +1030,41 @@ test('automatic readiness pins the tested merge through upload and smoke after m
   assert.equal(manifest.treeSha, TREE);
   assert.equal(f.core.outputs.smoke_ref, BASE);
   assert.equal(await lateResult(f, context, fakeCore()), 'success');
+});
+test('Dependabot readiness requires the bot, its branch, and an uncontrolled same-repo PR', () => {
+  const repo = workflowDispatchContext().repo;
+  const user = { id: 49699333, type: 'Bot' };
+  const head = { sha: HEAD, ref: 'dependabot/npm_and_yarn/group', repo: { full_name: REPO_NAME } };
+  const pull = pullFixture({ user, head });
+  assert.equal(readinessEligible(pull, repo), true);
+  for (const change of [
+    { user: { ...user, id: 99 } },
+    { user: { ...user, type: 'User' } },
+    { head: { ...head, ref: 'dependabot-lookalike/group' } },
+    { head: { ...head, repo: { full_name: FORK_NAME } } },
+    { draft: true },
+  ]) {
+    assert.equal(readinessEligible({ ...pull, ...change }, repo), false);
+  }
+  assert.equal(readinessEligible(pull, repo, { enabled: false }), false);
+});
+test('Dependabot pins verified PR CI across main movement without a second dispatcher', async (t) => {
+  const branch = 'dependabot/npm_and_yarn/nuxt-ecosystem-123';
+  const pull = {
+    user: { id: 49699333, type: 'Bot' },
+    head: { sha: HEAD, ref: branch, repo: { full_name: REPO_NAME } },
+  };
+  const run = { head_branch: branch };
+  const context = workflowDispatchContext();
+  const f = await plan(t, context, { pull, run, inputs: readyInputs });
+  assert.equal(f.decision.action, 'deploy');
+  assert.equal(f.decision.previewAuthorization, 'readiness');
+  await verifyForDeploy({ ...f, context, destination: tempDir(t) });
+  f.state.previewStatuses = [interimStatus(context.runId, 20)];
+  advanceMain(f.state);
+  assert.equal(await lateResult(f, context, fakeCore()), 'success');
+  const refresh = await plan(t, workflowRunContext(runFixture(run)), { pull, run });
+  assert.deepEqual(refresh.state.dispatches, []);
 });
 test('automatic readiness publishes a successful smoke when main advances after upload', async (t) => {
   const context = workflowDispatchContext();
