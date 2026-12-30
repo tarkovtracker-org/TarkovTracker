@@ -4260,6 +4260,8 @@
     "required_levels": "Required levels: {items}"
   },
   "game_settings": {
+    "untarnished": "Untarnished",
+    "season_identity": "{season} · {name}",
     "seasonal_label": "Seasonal",
     "seasonal_paused": "Seasonal unlocks once the new season is live",
     "select_game_mode_label": "Select game mode",

@@ -2,18 +2,25 @@
   <UPopover v-model:open="open" :content="contentOptions">
     <button
       type="button"
-      class="hover:bg-surface-800 focus-visible:outline-primary flex items-center rounded-md transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
-      :class="isCollapsed ? 'size-11 justify-center' : 'min-h-13 w-full gap-2.5 px-2 py-1.5'"
+      class="focus-visible:outline-primary flex items-center rounded-md transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
+      :class="[
+        selectedMode === GAME_MODES.SEASONAL ? ACTIVE_SEASON_UI.highlight : 'hover:bg-surface-800',
+        isCollapsed ? 'size-11 justify-center' : 'min-h-13 w-full gap-2.5 px-2 py-1.5',
+      ]"
       :aria-label="triggerLabel"
       :title="isCollapsed ? triggerLabel : undefined"
       :aria-busy="dataLoading"
     >
-      <GameModeBadge :mode="selectedMode" :size="36" class="size-9" />
+      <GameModeBadge active :mode="selectedMode" :size="36" class="size-9" />
       <template v-if="!isCollapsed">
         <span class="min-w-0 flex-1 text-left">
           <span class="text-highlighted block truncate text-base leading-5 font-semibold">
             {{ modeLabel }}
           </span>
+          <SeasonIdentity
+            v-if="selectedMode === GAME_MODES.SEASONAL"
+            :class="ACTIVE_SEASON_UI.accent"
+          />
           <span class="text-muted block text-xs leading-4">{{ currentFaction }}</span>
         </span>
         <UIcon
@@ -38,12 +45,14 @@
 </template>
 <script setup lang="ts">
   import GameModeBadge from '@/components/GameModeBadge.vue';
+  import SeasonIdentity from '@/components/SeasonIdentity.vue';
   import { useCurrentFaction } from '@/composables/useCurrentFaction';
   import { useGameModeSwitch } from '@/composables/useGameModeSwitch';
   import DrawerProfileMenu from '@/features/drawer/DrawerProfileMenu.vue';
   import { useDrawerModeOptions } from '@/features/drawer/useDrawerModeOptions';
   import { useTarkovStore } from '@/stores/useTarkov';
   import {
+    ACTIVE_SEASON_UI,
     GAME_MODES,
     TRACKING_GAME_MODES,
     type GameMode,

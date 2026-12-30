@@ -22,7 +22,9 @@ async function writeToClipboard(text: string, { fallback = true } = {}): Promise
     logger.warn('[Clipboard] Clipboard API failed, trying fallback:', error);
   }
   let textarea: HTMLTextAreaElement | undefined;
+  let previousFocus: Element | null = null;
   try {
+    previousFocus = document.activeElement;
     textarea = document.createElement('textarea');
     textarea.value = text;
     textarea.setAttribute('readonly', 'true');
@@ -36,7 +38,14 @@ async function writeToClipboard(text: string, { fallback = true } = {}): Promise
     logger.error('[Clipboard] Fallback copy failed:', error);
     return false;
   } finally {
-    textarea?.remove();
+    if (textarea) removeCopyTextarea(textarea, previousFocus);
+  }
+}
+function removeCopyTextarea(textarea: HTMLTextAreaElement, previousFocus: Element | null) {
+  const hadFocus = document.activeElement === textarea;
+  textarea.remove();
+  if (hadFocus && previousFocus instanceof HTMLElement) {
+    previousFocus.focus({ preventScroll: true });
   }
 }
 const supportsDeferredClipboard = (): boolean =>
