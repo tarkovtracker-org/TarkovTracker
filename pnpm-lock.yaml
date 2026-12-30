@@ -50,7 +50,7 @@ overrides:
   seroval: 1.6.12
   sharp@<0.35.5: 0.35.5
   shell-quote: 1.11.0
-  tar: 8.2.3
+  tar: 8.2.2
   terser: 5.51.3
   undici@6: ^6.29.2
   undici@7: ^7.30.4
@@ -7247,8 +7247,8 @@ packages:
   tar-stream@3.2.0:
     resolution: {integrity: sha512-ojzvCvVaNp6aOTFmG7jaRD0meowIAuPc3cMMhSgKiVWws1GyHbGd/xvnyuRKcKlMpt3qvxx6r0hreCNITP9hIg==}
 
-  tar@8.2.3:
-    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
+  tar@8.2.2:
+    resolution: {integrity: sha512-SD0n5qq4mQyn/g6I2TpxzUPzMiCquZOH2E6dRmJ/E9PfV6XFz9Al2lKnGjFIBEVG69k8xnkBCmw+RmD1y7M90w==}
     engines: {node: '>=22'}
 
   teex@1.0.1:
@@ -9245,7 +9245,7 @@ snapshots:
       node-fetch: 2.7.0
       nopt: 8.1.0
       semver: 7.8.6
-      tar: 8.2.3
+      tar: 8.2.2
     transitivePeerDependencies:
       - encoding
       - supports-color
@@ -16103,7 +16103,7 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  tar@8.2.3: {}
+  tar@8.2.2: {}
 
   teex@1.0.1:
     dependencies:
