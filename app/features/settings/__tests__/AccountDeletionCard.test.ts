@@ -8,7 +8,7 @@ const mockUserState = {
   id: 'user-12345678',
   username: 'testuser',
   email: 'test@example.com',
-  createdAt: '2026-05-09T12:00:00.000Z',
+  createdAt: new Date(2026, 4, 9, 12).toISOString(),
   providers: ['google', 'github', 'discord', 'twitch'] as string[],
 };
 mockNuxtImport('useNuxtApp', () => () => ({
