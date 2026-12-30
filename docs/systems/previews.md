@@ -162,7 +162,8 @@ still needs current revision evidence.
 - Every manifest field is a claim: repository, pull request, head SHA, base SHA, checked-out
   test-merge SHA, tree SHA, run id, run attempt, build-profile version, preview branch, app URL,
   and digest are compared with live GitHub state and the recomputed digest before planning and
-  again immediately before upload. Readiness for ordinary same-repository PRs and verified Dependabot branches binds
+  again immediately before upload. Readiness for ordinary same-repository PRs and Dependabot-authored PRs on
+  `dependabot/*` branches (the PR author is checked, not the head commit's author) binds
   the CI attempt and artifact to the PR head and CI base snapshot. At planning GitHub must
   identify the test merge, with exactly two ordered parents (main revision, PR head) and the
   artifact's tree. The first parent must equal live main or be a proven ancestor via GitHub's

@@ -26,7 +26,8 @@ function sameRepositoryPull(pull, repo) {
   const head = pull.head ?? {};
   return head.repo?.full_name === `${repo.owner}/${repo.repo}`;
 }
-// The merge workflow still owns dispatch. Only the verified bot can use this branch family.
+// The merge workflow still owns dispatch. This checks the PR author and branch family, not who
+// wrote the head commit: a maintainer push to a Dependabot PR stays eligible.
 function dependabotPull(pull) {
   return [
     pull.user?.id === 49699333,
