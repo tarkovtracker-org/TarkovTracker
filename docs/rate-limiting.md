@@ -250,6 +250,9 @@ Implementation notes:
 - The daily quota DO fails open when unavailable — the abuse gate still protects Supabase,
   and daily quotas are product entitlements, not database-integrity boundaries
 - Usage observability goes to `public.api_usage_daily` (not a limiter itself)
+- `authenticate_api_token_v2` also returns the account's reads and writes for the current UTC day
+  from `public.api_usage_daily`. Once a gateway release reads them, that table decides the daily
+  quota and the DO call remains only as the fallback while the function is missing
 - Usage-counter updates use table-specific autovacuum tuning in
   [`20260930150001_tune_api_usage_daily_autovacuum.sql`](../supabase/migrations/20260930150001_tune_api_usage_daily_autovacuum.sql)
   to reclaim obsolete row versions sooner. API accounting and retention behavior stay the same.

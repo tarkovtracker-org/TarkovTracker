@@ -1,5 +1,10 @@
 <template>
-  <div class="flex min-w-0 flex-1 items-center gap-1">
+  <div
+    class="flex min-w-0 flex-1 items-center gap-x-1 gap-y-0.5"
+    :class="{ '@max-md:flex-wrap': $slots.default }"
+  >
+    <!-- In tight rows the accepted-items button drops under the name instead of squeezing it. The
+         name then keeps room for two lines, so the row does not jump while the items cycle. -->
     <AppTooltip :text="tooltipText">
       <a
         v-if="primaryUrl"
@@ -7,15 +12,20 @@
         target="_blank"
         rel="noopener noreferrer"
         class="text-link hover:text-link-hover focus-visible:ring-primary-400 flex min-w-0 items-center gap-0.5 rounded-sm text-xs font-bold no-underline focus:outline-none focus-visible:ring-2"
+        :class="{ '@max-md:min-h-8 @max-md:basis-full': $slots.default }"
       >
-        <span class="truncate">{{ label }}</span>
+        <span class="min-w-0 break-words" :class="{ 'line-clamp-2': $slots.default }">
+          {{ label }}
+        </span>
         <UIcon
           name="i-mdi-open-in-new"
           class="text-surface-400 h-2.5 w-2.5 shrink-0"
           aria-hidden="true"
         />
       </a>
-      <span v-else class="text-surface-100 block truncate text-xs font-semibold">{{ label }}</span>
+      <span v-else class="text-surface-100 min-w-0 text-xs font-semibold break-words">
+        {{ label }}
+      </span>
     </AppTooltip>
     <slot />
     <AppTooltip v-if="devUrl" :text="t('common.view_on_tarkov_dev')">
