@@ -38,7 +38,7 @@
     </UButton>
     <template #content>
       <p class="font-semibold">{{ option.label }}</p>
-      <p v-for="line in option.details" :key="line">{{ line }}</p>
+      <p v-for="(line, index) in option.details" :key="index">{{ line }}</p>
     </template>
   </AppTooltip>
 </template>

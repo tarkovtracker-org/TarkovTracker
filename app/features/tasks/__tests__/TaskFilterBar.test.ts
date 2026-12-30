@@ -78,19 +78,18 @@ const setup = async (options: SetupOptions = {}) => {
   };
   const calculateStatusCounts = vi.fn(() => statusCounts);
   const calculateTraderCounts = vi.fn(() => traderCounts);
+  const calculateMapTaskCounts = vi.fn(
+    (_mergedMaps: unknown, _tasks: unknown, { hideCompleted }: { hideCompleted?: boolean }) =>
+      Object.fromEntries(
+        Object.entries(hideCompleted ? mapTaskTotalsHideCompleted : mapTaskTotals).map(
+          ([id, total]) => [id, { total, anyMap: 0, members: options.mapMembers ?? [] }]
+        )
+      )
+  );
   vi.resetModules();
   vi.doMock('@/composables/useTaskFiltering', () => ({
     useTaskFiltering: () => ({
-      calculateMapTaskCounts: (
-        _mergedMaps: unknown,
-        _tasks: unknown,
-        { hideCompleted }: { hideCompleted?: boolean }
-      ) =>
-        Object.fromEntries(
-          Object.entries(hideCompleted ? mapTaskTotalsHideCompleted : mapTaskTotals).map(
-            ([id, total]) => [id, { total, anyMap: 0, members: options.mapMembers ?? [] }]
-          )
-        ),
+      calculateMapTaskCounts,
       calculateMapStatusCounts: () => options.mapStatusCounts ?? statusCounts,
       calculateStatusCounts,
       calculateTraderCounts,
@@ -117,7 +116,13 @@ const setup = async (options: SetupOptions = {}) => {
     }),
   }));
   const { default: TaskFilterBar } = await import('@/features/tasks/TaskFilterBar.vue');
-  return { TaskFilterBar, calculateStatusCounts, calculateTraderCounts, preferencesStore };
+  return {
+    TaskFilterBar,
+    calculateMapTaskCounts,
+    calculateStatusCounts,
+    calculateTraderCounts,
+    preferencesStore,
+  };
 };
 const mountTaskFilterBar = (
   TaskFilterBar: typeof import('@/features/tasks/TaskFilterBar.vue').default,
@@ -495,6 +500,17 @@ describe('TaskFilterBar', () => {
     });
     mountTaskFilterBar(TaskFilterBar, true, { activeStatusView: 'all' });
     expect(calculateTraderCounts).toHaveBeenLastCalledWith('self', 'all');
+  });
+  it('counts maps for the status a search is showing', async () => {
+    const { TaskFilterBar, calculateMapTaskCounts } = await setup({
+      preferencesStore: { getTaskPrimaryView: 'maps', getTaskSecondaryView: 'available' },
+    });
+    mountTaskFilterBar(TaskFilterBar, true, { activeStatusView: 'completed' });
+    expect(calculateMapTaskCounts).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ secondaryView: 'completed' })
+    );
   });
   it('applies stronger selected styling to the active status view', async () => {
     const { TaskFilterBar } = await setup({

@@ -91,11 +91,7 @@
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { TASK_SORT_MODES } from '@/types/taskSort';
   import { ALL_TAB_ICON, getPickerTabClass } from '@/utils/statusTones';
-  import {
-    getTaskSecondaryViewForPrimaryView,
-    normalizeSecondaryView,
-    normalizeSortMode,
-  } from '@/utils/taskTypeFilters';
+  import { getTaskSecondaryViewForPrimaryView, normalizeSortMode } from '@/utils/taskTypeFilters';
   import type { TaskStatusCounts } from '@/features/tasks/composables/useTaskFilters';
   import type { TaskSecondaryView } from '@/types/taskFilter';
   import type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';
@@ -229,7 +225,7 @@
     canCountMaps.value
       ? calculateMapTaskCounts(mergedMaps.value, metadataStore.tasks, {
           ...mapCountOptions.value,
-          secondaryView: normalizeSecondaryView(preferencesStore.getTaskSecondaryView),
+          secondaryView: selectedStatusView.value,
         })
       : {}
   );

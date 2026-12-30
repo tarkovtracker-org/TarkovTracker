@@ -14,6 +14,7 @@ const unlockedTasks = ref<Record<string, Record<string, boolean>>>({});
 const visibleTeamStores = ref<Record<string, Record<string, unknown>>>({ self: {} });
 const objectiveMaps = ref<Record<string, Array<{ objectiveID: string; mapID: string }>>>({});
 const objectiveGPS = ref<Record<string, ObjectiveGPSInfo[]>>({});
+const metadataTasks = ref<Task[]>([]);
 const mapTeamAllHidden = ref(false);
 const pinnedTaskIds = ref<string[]>([]);
 const taskUserView = ref('all');
@@ -35,6 +36,7 @@ const setup = async (mapsWithSvg: { id: string; mergedIds: string[] }[] = []) =>
   visibleTeamStores.value = { self: {} };
   objectiveMaps.value = {};
   objectiveGPS.value = {};
+  metadataTasks.value = [];
   mapTeamAllHidden.value = false;
   pinnedTaskIds.value = [];
   taskUserView.value = 'all';
@@ -66,6 +68,7 @@ const setup = async (mapsWithSvg: { id: string; mergedIds: string[] }[] = []) =>
       mapsWithSvg,
       objectiveMaps: objectiveMaps.value,
       objectiveGPS: objectiveGPS.value,
+      tasks: metadataTasks.value,
     }),
   }));
   vi.doMock('@/stores/usePreferences', () => ({
@@ -175,6 +178,21 @@ describe('useMapObjectiveMarks', () => {
     expect(marks.mapTaskIds.value).toEqual(['b']);
     expect(marks.mapObjectiveMarks.value.map((mark) => mark.id)).toEqual(['b1']);
     expect(marks.eligibleTaskIds.value).toEqual(['a', 'b']);
+    expect(marks.hasMapQuests.value).toBe(true);
+    mapId.value = 'woods';
+    expect(marks.hasMapQuests.value).toBe(false);
+  });
+  it('knows a map has quests when they only name zones or possible locations', async () => {
+    const { useMapObjectiveMarks } = await setup();
+    metadataTasks.value = [
+      { id: 'a', name: 'a', objectives: [objectiveWithLocation('a1', 'customs')] },
+    ];
+    const mapId = ref('customs');
+    const marks = useMapObjectiveMarks({
+      mapId: computed(() => mapId.value),
+      tasks: computed(() => []),
+      shouldShowCompletedObjectives: computed(() => false),
+    });
     expect(marks.hasMapQuests.value).toBe(true);
     mapId.value = 'woods';
     expect(marks.hasMapQuests.value).toBe(false);

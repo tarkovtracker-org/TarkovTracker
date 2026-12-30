@@ -12,7 +12,7 @@
       <span class="text-surface-100 min-w-0 flex-1 font-semibold">
         {{ t('maps.story.title') }}
       </span>
-      <span class="text-surface-400 shrink-0 text-[11px] tabular-nums">
+      <span class="text-surface-400 shrink-0 text-xs tabular-nums">
         {{ t('maps.story.steps_here', storyLayer.marks.value.length) }}
       </span>
     </button>

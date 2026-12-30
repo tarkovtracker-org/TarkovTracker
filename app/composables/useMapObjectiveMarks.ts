@@ -8,6 +8,7 @@ import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import {
+  getDrawnMapIds,
   hasZoneArea,
   isDrawablePlace,
   isDrawableZone,
@@ -340,11 +341,16 @@ export function useMapObjectiveMarks({
   const selectedMapIds = computed(() =>
     mapId.value ? resolveSelectedMapIds(mapId.value, metadataStore.mapsWithSvg) : []
   );
-  const hasMapQuests = computed(() =>
+  const isSelectedMap = (id: string) => selectedMapIds.value.includes(id);
+  const hasListedQuests = () =>
     Object.values(metadataStore.objectiveMaps ?? {}).some((objectives) =>
-      objectives.some(({ mapID }) => selectedMapIds.value.includes(mapID))
-    )
-  );
+      objectives.some(({ mapID }) => isSelectedMap(mapID))
+    );
+  const hasDrawnQuests = () =>
+    (metadataStore.tasks ?? []).some((task) =>
+      task.objectives?.some((objective) => getDrawnMapIds(objective).some(isSelectedMap))
+    );
+  const hasMapQuests = computed(() => hasListedQuests() || hasDrawnQuests());
   const eligibleEntries = computed<MapObjectiveEntry[]>(() => {
     if (!mapId.value) return [];
     const selectedMap = { id: mapId.value, ids: selectedMapIds.value };
