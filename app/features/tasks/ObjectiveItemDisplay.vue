@@ -29,13 +29,14 @@
       :label="displayName"
       :tooltip-text="cyclingTooltip"
     >
-      <AcceptedItemsPopover
-        v-if="hasAlternatives"
-        v-model:open="acceptedItemsOpen"
-        :items="acceptedItems"
-        :cycling="isCycling"
-        trigger-class="bg-surface-700/80 text-surface-200 px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase ring-1 ring-white/5"
-      />
+      <template v-if="hasAlternatives" #default>
+        <AcceptedItemsPopover
+          v-model:open="acceptedItemsOpen"
+          :items="acceptedItems"
+          :cycling="isCycling"
+          trigger-class="bg-surface-700/80 text-surface-200 px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase ring-1 ring-white/5"
+        />
+      </template>
     </TaskItemLinks>
   </span>
 </template>
