@@ -116,10 +116,10 @@ pnpm run lint:fallow
 For a bug fix, confirm the new test fails without the fix. Fix failures at their cause. Don't skip
 hooks, weaken a check or delete a test to get a pass.
 
-Run these one at a time, because lint and typecheck share generated files. On Windows, some tests
-under `scripts/` and `app/server/__tests__/server-utils-imports.test.ts` fail without any change. If a
-test you didn't affect fails, run it on `upstream/main` too. If it fails there as well, leave it alone
-and list it in the PR. CI runs the full suite on Linux.
+Run these one at a time, because lint and typecheck share generated files. `pnpm run test` passes on
+Windows, where a few tests that need Linux tools are skipped. CI runs those on Linux. If a test you
+didn't affect fails, run it on `upstream/main` too. If it fails there as well, leave it alone and list
+it in the PR.
 
 Then use the feature in a real browser. Take before and after screenshots at phone and desktop
 widths, and check the browser console for errors. Let the person try it and wait for their
