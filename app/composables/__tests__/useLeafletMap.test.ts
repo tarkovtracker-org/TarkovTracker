@@ -1467,12 +1467,14 @@ describe('useLeafletMap', () => {
       // The 100-unit wide map spans `mapWidth` pixels at the lowest zoom of an 800 px container.
       const measureMap = (mapWidth: number) =>
         Object.assign(mockMapInstance, {
+          options: { zoomDelta: 0.35, zoomSnap: 0.25 },
           getSize: vi.fn(() => ({ x: 800, y: 600 })),
           project: vi.fn(([, lng]: [number, number]) => ({ x: (lng / 100) * mapWidth, y: 0 })),
         });
       afterEach(() => {
         const instance = mockMapInstance as Partial<Record<'getSize' | 'project', unknown>>;
         delete instance.getSize;
+        mockMapInstance.options = { zoomDelta: 1, zoomSnap: 1 };
         delete instance.project;
       });
       it('fits the map into the free space, and again when that space changes', async () => {
@@ -1490,10 +1492,17 @@ describe('useLeafletMap', () => {
         });
         wrapper.unmount();
       });
-      it('uses the full width for a map too wide for the free space', async () => {
-        measureMap(501);
+      it.each([
+        { width: 500, minZoom: 0, expected: padding },
+        { width: 501, minZoom: -0.25, expected: padding },
+        { width: 1000, minZoom: -1, expected: padding },
+        // More than one level further out would be too small: use the full width instead.
+        { width: 1001, minZoom: 0, expected: {} },
+      ])('fits a $width px wide map from zoom $minZoom', async ({ width, minZoom, expected }) => {
+        measureMap(width);
         const { wrapper } = await mountWithResizeObserver({ lat: 50, lng: 50 }, () => padding);
-        expect(mockMapInstance.fitBounds).toHaveBeenLastCalledWith(expect.anything(), {});
+        expect(mockMapInstance.fitBounds).toHaveBeenLastCalledWith(expect.anything(), expected);
+        expect(mockMapInstance.options).toMatchObject({ minZoom });
         wrapper.unmount();
       });
       it('leaves a view the user moved alone', async () => {
