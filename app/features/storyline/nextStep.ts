@@ -47,6 +47,7 @@ const isExcludedRoute = (
   chapter: StorylineNormalizedChapterView,
   objective: StorylineObjectiveProgress
 ): boolean =>
+  objective.routeState === 'blocked' ||
   questRoutes(chapter, objective).some(
     (choice) => choice.chosenBranchId && choice.chosenBranchId !== objective.sourceQuestId
   );

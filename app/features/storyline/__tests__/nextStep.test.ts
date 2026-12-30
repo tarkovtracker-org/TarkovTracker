@@ -149,6 +149,14 @@ describe('Storyline next step', () => {
     metadata.storyChapters = [chapter({ objectives: undefined })];
     expect(next()?.kind).toBe('review');
   });
+  it('skips a blocked main objective and recommends the next open one', () => {
+    metadata.storyChapters = [
+      chapter({ objectives: { talk: objective('talk', 1), visit: objective('visit', 2) } }),
+    ];
+    const { normalizedChapters, next } = setup();
+    normalizedChapters.value[0]!.objectives[0]!.routeState = 'blocked';
+    expect(next()).toMatchObject({ kind: 'objective', objectiveId: 'visit' });
+  });
   it('never selects an unresolved objective route or a missing alternative', () => {
     metadata.storyChapters = [
       chapter({
