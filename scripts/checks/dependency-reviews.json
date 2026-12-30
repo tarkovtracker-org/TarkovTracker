@@ -406,6 +406,69 @@
           "method": "identical"
         }
       ]
+    },
+    "@isaacs/nonrecursive-glob-match@1.1.13": {
+      "parent": "minimatch@11.0.25",
+      "integrity": "sha512-ap2HdFYRGVOtvlEWco4U6rroKG8eFIjVCZPggbCBzctGQ/b/U6AFpfYiQazEkpo7aHxf6e7rJjjuRttbcgCylQ==",
+      "reviewedAt": "2026-12-30T11:05:22.163Z",
+      "expires": "2027-01-02T17:59:00.000Z",
+      "source": {
+        "repository": "isaacs/nonrecursive-glob-match",
+        "commit": "d3211aa9d110a4ea2633d425ed4d1fdb921b4391",
+        "tag": "v1.1.13",
+        "comparisonSha256": "d1d6a0191622f4620754158e05215609bcc468e7838a6a9cc304f615aa15bba0"
+      },
+      "evidence": "Required by minimatch 11.0.25 (^1.1.13), with no mature compatible release. The npm tarball SHA-512 matches its npm provenance, which names upstream tag v1.1.13 at the npm gitHead; this covers the whole tarball, including the default minified entry points. All six unminified CommonJS and ESM runtime modules match upstream via TypeScript 6.0.3 AST comparison; the minified files are outside that comparison. No runtime dependencies or install hooks.",
+      "comparison": [
+        {
+          "file": "dist/commonjs/index.js",
+          "publishedSha256": "e66f7e1c789b8e9084272f81df4182a40ad0f8b2d70d0818cbe5e0ea0e5ab13f",
+          "source": "src/index.ts",
+          "sourceSha256": "b9a3685d9a7188e304893787c4e80367de33231eb96eb0af868c182620929bb6",
+          "sourceBlob": "f79655549f848b76513c23342429e32746d8b813",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/commonjs/numeric-range.js",
+          "publishedSha256": "63149659524006fa8fc8502e8c3873305a949c3e97acf5af3e291bc96dd6b840",
+          "source": "src/numeric-range.ts",
+          "sourceSha256": "41079d0374ed497a778a1a746e6c8ad31949106efc4eb076d5f77029dbfc7335",
+          "sourceBlob": "a5c684b0a6fda7fc8cc0fb2246af8cc84cef386a",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/commonjs/parse-class.js",
+          "publishedSha256": "4faa88f3b2d25a64dbec0deace2caa5f0b3e649e50d2ab6e0ca83fa47a376a5d",
+          "source": "src/parse-class.ts",
+          "sourceSha256": "022190610c8ef408fa601861fee7044469256403bad7bc1b602f0a6faebc6f93",
+          "sourceBlob": "451a0ff1618db69a1861b67068d3aa433aa097ba",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/index.js",
+          "publishedSha256": "7e9694d7d387d9968e820c1da203cd0d7807716b3957e5a0fa606b3b255e8642",
+          "source": "src/index.ts",
+          "sourceSha256": "b9a3685d9a7188e304893787c4e80367de33231eb96eb0af868c182620929bb6",
+          "sourceBlob": "f79655549f848b76513c23342429e32746d8b813",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/numeric-range.js",
+          "publishedSha256": "7498535a3a6b17c3eeafb8181878da5d6f4c2a57b2dce78354e05c87e47fd8b3",
+          "source": "src/numeric-range.ts",
+          "sourceSha256": "41079d0374ed497a778a1a746e6c8ad31949106efc4eb076d5f77029dbfc7335",
+          "sourceBlob": "a5c684b0a6fda7fc8cc0fb2246af8cc84cef386a",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/parse-class.js",
+          "publishedSha256": "5ce7d72d72b8e9f2cfebf4c8bab2dbff99c01ac297acef6b71bef15941317962",
+          "source": "src/parse-class.ts",
+          "sourceSha256": "022190610c8ef408fa601861fee7044469256403bad7bc1b602f0a6faebc6f93",
+          "sourceBlob": "451a0ff1618db69a1861b67068d3aa433aa097ba",
+          "method": "typescript-6.0.3-ast-parity"
+        }
+      ]
     }
   },
   "socket": {
