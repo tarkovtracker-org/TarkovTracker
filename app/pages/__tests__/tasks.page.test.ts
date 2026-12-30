@@ -153,6 +153,7 @@ const mapTaskCountsMock = {
 const visibleTasksRef = ref<Task[]>([defaultTask]);
 const focusedTaskRef = ref<Task | null>(null);
 const updateVisibleTasksMock = vi.fn();
+const appLocale = ref('en');
 const isGlobalTaskMock = vi.fn((_task: Task) => false);
 const clearPinnedTaskMock = vi.fn(() => {
   focusedTaskRef.value = null;
@@ -315,6 +316,7 @@ vi.mock('@/stores/useTarkov', () => ({
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({
+    locale: appLocale,
     n: (value: number) => value.toFixed(2),
     t: (key: string, fallback?: string | Record<string, unknown>) =>
       typeof fallback === 'string' ? fallback : key,
@@ -931,6 +933,16 @@ describe('tasks page', () => {
       await vi.waitFor(() => expect(updateVisibleTasksMock).toHaveBeenCalled());
     } finally {
       taskUserView.value = 'self';
+    }
+  });
+  it('re-sorts the list when only the app locale changes', async () => {
+    await vi.waitFor(() => expect(updateVisibleTasksMock).toHaveBeenCalled());
+    updateVisibleTasksMock.mockClear();
+    appLocale.value = 'uk';
+    try {
+      await vi.waitFor(() => expect(updateVisibleTasksMock).toHaveBeenCalled());
+    } finally {
+      appLocale.value = 'en';
     }
   });
   it('refreshes after initialization changes even when the task array is unchanged', async () => {
