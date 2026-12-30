@@ -1188,7 +1188,7 @@
       "current_floor_only": "Hide off-floor pins and zones",
       "current_floor_only_hint": "Follows the selected floor, including during raid tracking. Unknown floors stay visible.",
       "coop": "Co-op",
-      "coop_hint": "PMC and Scav together",
+      "coop_hint": "PMC with Scav",
       "groups": {
         "details": "Map details",
         "exits": "Extracts / Transits",
@@ -1197,8 +1197,8 @@
         "interactables": "Interactables"
       },
       "locks": "Locked doors",
-      "switches": "Switches and controls",
-      "switches_hint": "Power, alarms, valves, and buttons",
+      "switches": "Switches",
+      "switches_hint": "Power, alarms, valves, buttons",
       "minefields": "Minefields",
       "snipers": "Sniper zones",
       "other_hazards": "Other hazards",

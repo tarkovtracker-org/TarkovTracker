@@ -45,7 +45,8 @@
             :id="railPanelId"
             v-model:scroll-offsets="railScrollOffsets"
             :view="railView"
-            class="max-h-full w-72 @max-[30rem]:w-auto"
+            class="max-h-full @max-[30rem]:w-auto"
+            :class="railView === 'layers' ? 'w-64' : 'w-72'"
             @close="closeRailPanel"
           >
             <template #quests><slot name="quests" /></template>
@@ -712,12 +713,15 @@
   const { width: leftColumnWidth } = useElementSize(leftColumnRef);
   const isOverlayLayout = computed(() => mapSurfaceWidth.value >= PANEL_OVERLAY_MIN_WIDTH);
   const optionsCoverMap = computed(() => isOverlayLayout.value && isOptionsOpen.value);
-  /** `w-72` and `w-80` panels with the 8 px gaps around them. */
-  const RAIL_PANEL_SPACE = 304;
+  /** The `w-72`, `w-64` and `w-80` panels with the 8 px gaps around them. */
+  const RAIL_PANEL_SPACE: Record<MapRailView, number> = { quests: 304, layers: 272 };
   const OPTIONS_PANEL_SPACE = 336;
   /** Map width covered by open panels, so popups and jumps stay clear of them. */
   const coveredSpace = computed(() => ({
-    left: isOverlayLayout.value && railView.value ? leftColumnWidth.value + RAIL_PANEL_SPACE : 0,
+    left:
+      isOverlayLayout.value && railView.value
+        ? leftColumnWidth.value + RAIL_PANEL_SPACE[railView.value]
+        : 0,
     right: optionsCoverMap.value ? OPTIONS_PANEL_SPACE : 0,
   }));
   /** Below this much free width the whole map is fitted under the panels instead of beside them. */

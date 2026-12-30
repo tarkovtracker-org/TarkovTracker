@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-3 text-xs" data-testid="map-legend">
-    <MapPanelSection :title="t('maps.panel.marker_colors')">
+    <MapPanelSection v-if="colorMode !== 'category'" :title="t('maps.panel.marker_colors')">
       <template #action>
         <button
           type="button"
@@ -92,7 +92,8 @@
   import type { MapObjectiveColorMode } from '@/utils/maps/objectiveColors';
   /**
    * Legend tab: what the icons inside markers mean. Marker colors are not repeated here, because
-   * every Layers row and quest already shows its own; Settings owns appearance.
+   * every Layers row and quest already shows its own; a note says where to look when chips are not
+   * colored by category. Settings owns appearance.
    */
   const props = defineProps<{
     colorMode: MapObjectiveColorMode;

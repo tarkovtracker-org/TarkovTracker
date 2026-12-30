@@ -4,7 +4,7 @@
       type="button"
       data-testid="map-boss-spawn-info"
       :aria-label="t('maps.boss_spawns.show_chances')"
-      class="focus-visible:ring-primary-400 text-surface-300 hover:text-surface-100 mr-1 flex size-7 shrink-0 items-center justify-center rounded-md transition-colors focus:outline-hidden focus-visible:ring-2"
+      class="focus-visible:ring-primary-400 text-surface-300 hover:text-surface-100 flex size-7 shrink-0 items-center justify-center rounded-md transition-colors focus:outline-hidden focus-visible:ring-2 pointer-coarse:size-9"
     >
       <UIcon name="i-mdi-information-outline" class="size-4" />
     </button>

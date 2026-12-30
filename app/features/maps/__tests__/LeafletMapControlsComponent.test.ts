@@ -12,6 +12,7 @@ import type { MapSvgConfig, TarkovMap } from '@/types/tarkov';
 // Saved Layers rows, shared by every map the test mounts and reactive like the real store. The
 // preferences mock reads it lazily, after module evaluation.
 const savedLayers = shallowRef<Record<string, boolean>>({});
+const objectiveColorMode = shallowRef<'category' | 'task' | 'type'>('category');
 const baseTasks = [
   { id: 'task-a', name: 'Task A' },
   { id: 'task-b', name: 'Task B' },
@@ -152,7 +153,9 @@ vi.mock('@/stores/usePreferences', () => ({
       BOSS_SPAWN: '#b23434',
     },
     getMapTooltipDensity: 'default',
-    getMapObjectiveColorMode: 'category',
+    get getMapObjectiveColorMode() {
+      return objectiveColorMode.value;
+    },
     getMapObjectivePalette: 'okabe_ito',
     setMapObjectiveColorMode: vi.fn(),
     setMapObjectivePalette: vi.fn(),
@@ -263,6 +266,7 @@ describe('LeafletMap controls', () => {
     mapState.artworkAttribution = undefined;
     localStorage.clear();
     savedLayers.value = {};
+    objectiveColorMode.value = 'category';
     metadataTasks.value = baseTasks;
     resetExtractRuleData();
     mockTarkovApiFetch.mockReset();
@@ -651,7 +655,7 @@ describe('LeafletMap controls', () => {
         .findAll('svg path')
         .map((path) => path.attributes('d'))
     ).toEqual([MAP_MARKER_GLYPH_PATHS.shared]);
-    expect(row('coop').text()).toContain('PMC and Scav together');
+    expect(row('coop').text()).toContain('PMC with Scav');
     await row('pmc').trigger('click');
     await row('shared').trigger('click');
     expect(row('pmc').attributes('aria-checked')).toBe('false');
@@ -698,12 +702,14 @@ describe('LeafletMap controls', () => {
     expect(wrapper.find('[data-testid="map-layers-panel"]').exists()).toBe(false);
     const legend = wrapper.get('[data-testid="map-legend"]');
     expect(legend.find('[role="checkbox"]').exists()).toBe(false);
-    expect(legend.get('[data-testid="map-legend-color-mode"]').text()).toContain(
-      'shown beside each layer'
-    );
+    // Layers already shows the category colors, so Legend does not repeat them.
+    expect(legend.find('[data-testid="map-legend-color-mode"]').exists()).toBe(false);
     expect(legend.get('[data-testid="map-objective-icon-legend"]').text()).toContain('Visit');
     expect(legend.get('[data-testid="map-extract-icon-legend"]').text()).toContain('Money');
-    // Its Change link jumps to the Settings tab, where the color controls live.
+    // In other color modes it says where the colors are, and links to the color controls.
+    objectiveColorMode.value = 'task';
+    await nextTick();
+    expect(legend.get('[data-testid="map-legend-color-mode"]').text()).toContain('Quests panel');
     await legend.get('[data-testid="map-legend-change-colors"]').trigger('click');
     expect(wrapper.find('[data-testid="map-view-settings"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="map-objective-color-controls"]').exists()).toBe(true);
@@ -749,8 +755,12 @@ describe('LeafletMap controls', () => {
     try {
       const wide = await mountMap();
       expect(wide.find('[data-testid="map-layers-panel"]').exists()).toBe(true);
-      expect(fitPadding()).toEqual({ paddingTopLeft: [404, 0], paddingBottomRight: [0, 0] });
+      expect(fitPadding()).toEqual({ paddingTopLeft: [372, 0], paddingBottomRight: [0, 0] });
       await wide.get('[data-testid="map-options-toggle"]').trigger('click');
+      expect(fitPadding()).toEqual({ paddingTopLeft: [372, 0], paddingBottomRight: [336, 0] });
+      // The Quests panel is wider than Layers.
+      await wide.setProps({ questCount: { shown: 1, total: 1 } });
+      await wide.get('[data-testid="map-quests-toggle"]').trigger('click');
       expect(fitPadding()).toEqual({ paddingTopLeft: [404, 0], paddingBottomRight: [336, 0] });
       wide.unmount();
       width = 1000;

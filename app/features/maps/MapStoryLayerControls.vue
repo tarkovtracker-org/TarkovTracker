@@ -1,29 +1,34 @@
 <template>
   <section
     v-if="storyLayer?.total.value"
-    class="border-line-subtle mb-2 space-y-2 border-b px-2 pb-2 text-xs"
+    class="border-line-subtle mb-1 border-b pb-1 text-xs"
     data-testid="story-map-controls"
   >
-    <label class="flex min-h-9 cursor-pointer items-center justify-between gap-2 font-semibold">
-      <span>{{ t('maps.story.title') }}</span>
-      <span class="flex items-center gap-2">
-        <span class="text-surface-400 text-xs font-normal tabular-nums">
-          {{ t('maps.story.steps_here', storyLayer.marks.value.length) }}
-        </span>
-        <input
-          v-model="storyLayer.enabled.value"
-          type="checkbox"
-          data-testid="story-map-toggle"
-          class="accent-warning-400 focus-visible:ring-primary-400 size-4 shrink-0 rounded focus-visible:ring-2"
-        />
+    <button
+      type="button"
+      role="checkbox"
+      :aria-checked="storyLayer.enabled.value"
+      data-testid="story-map-toggle"
+      class="focus-visible:ring-primary-400 hover:bg-state-hover flex min-h-7 w-full items-center gap-2 rounded-md px-1.5 text-left transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-9"
+      @click="storyLayer.enabled.value = !storyLayer.enabled.value"
+    >
+      <MapCheckboxMark :state="storyLayer.enabled.value" />
+      <span class="text-surface-100 min-w-0 flex-1 font-semibold">
+        {{ t('maps.story.title') }}
       </span>
-    </label>
-    <template v-if="storyLayer.enabled.value">
-      <p v-if="!storyLayer.marks.value.length" class="text-surface-300" role="status">
+      <span class="text-surface-400 shrink-0 text-[11px] tabular-nums">
+        {{ t('maps.story.steps_here', storyLayer.marks.value.length) }}
+      </span>
+    </button>
+    <div v-if="storyLayer.enabled.value" class="border-line-strong ml-3.5 border-l py-1 pl-1.5">
+      <p v-if="!storyLayer.marks.value.length" class="text-surface-300 px-1.5" role="status">
         {{ t('maps.story.none_for_status') }}
       </p>
       <template v-else>
-        <ul class="flex flex-wrap gap-x-3 gap-y-1" :aria-label="t('maps.story.legend_label')">
+        <ul
+          class="mb-1 flex flex-wrap gap-x-3 gap-y-1 px-1.5"
+          :aria-label="t('maps.story.legend_label')"
+        >
           <li v-for="status in shownStatuses" :key="status" class="flex items-center gap-1">
             <b class="text-warning-300 w-3 text-center" aria-hidden="true">
               {{ storyGlyph[status] }}
@@ -41,10 +46,11 @@
           </li>
         </ul>
       </template>
-    </template>
+    </div>
   </section>
 </template>
 <script setup lang="ts">
+  import MapCheckboxMark from '@/features/maps/MapCheckboxMark.vue';
   import MapStoryStepButton from '@/features/maps/MapStoryStepButton.vue';
   import { storyGlyph, storyLayerKey } from '@/features/maps/storyLayer';
   /**

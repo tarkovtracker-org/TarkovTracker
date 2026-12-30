@@ -21,7 +21,6 @@
       <MapLayerGroupSection
         v-for="subgroup in group.subgroups"
         :key="subgroup.key"
-        class="-ml-1.5"
         :group="subgroup"
         :collapsed="isCollapsed(subgroup.key)"
         @toggle-collapsed="toggleSection"

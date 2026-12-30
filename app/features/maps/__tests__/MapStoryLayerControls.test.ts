@@ -31,16 +31,17 @@ describe('storyline steps in the Layers panel', () => {
   it('lists steps only while the layer is on', async () => {
     const { enabled, wrapper } = setup([mark('a', 'available')]);
     expect(wrapper.find(STEP).exists()).toBe(false);
-    await wrapper.get(TOGGLE).setValue(true);
+    await wrapper.get(TOGGLE).trigger('click');
     expect(enabled.value).toBe(true);
+    expect(wrapper.get(TOGGLE).attributes('aria-checked')).toBe('true');
     await wrapper.get(STEP).trigger('click');
     expect(wrapper.emitted('locate')).toEqual([['a']]);
-    await wrapper.get(TOGGLE).setValue(false);
+    await wrapper.get(TOGGLE).trigger('click');
     expect(wrapper.find(STEP).exists()).toBe(false);
   });
   it('explains only the icons in use and keeps an unknown status unknown', async () => {
     const { wrapper } = setup([mark('a', 'uncertain'), mark('b', 'uncertain')]);
-    await wrapper.get(TOGGLE).setValue(true);
+    await wrapper.get(TOGGLE).trigger('click');
     const legend = wrapper.get('[aria-label="maps.story.legend_label"]');
     expect(legend.findAll('li').map((item) => item.text())).toEqual([
       '?page.tasks.storyline.uncertain',
@@ -49,13 +50,13 @@ describe('storyline steps in the Layers panel', () => {
   });
   it('marks the selected step', async () => {
     const { wrapper } = setup([mark('a', 'available'), mark('b', 'locked')], 2, 'b');
-    await wrapper.get(TOGGLE).setValue(true);
+    await wrapper.get(TOGGLE).trigger('click');
     const pressed = wrapper.findAll(STEP).map((step) => step.attributes('aria-pressed'));
     expect(pressed).toEqual(['false', 'true']);
   });
   it('says when the task status filter hides every step, and hides itself with no steps', async () => {
     const filtered = setup([], 3).wrapper;
-    await filtered.get(TOGGLE).setValue(true);
+    await filtered.get(TOGGLE).trigger('click');
     expect(filtered.get('[role="status"]').text()).toBe('maps.story.none_for_status');
     expect(setup([], 0).wrapper.find(TOGGLE).exists()).toBe(false);
   });

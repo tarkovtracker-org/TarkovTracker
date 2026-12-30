@@ -782,10 +782,12 @@ starts with Layers open, can show the rail and Map options together, and remembe
 this browser. A smaller map starts with both closed, shows one at a time and remembers nothing. The
 first fit and Reset center the map in the space beside open panels, unless the map is too wide for it.
 
-Folding a group or settings section only hides its rows; the group checkbox beside it is what changes
-the map. A group checkbox is mixed while some rows are hidden; clicking it shows the hidden rows, or
-hides the group once all show. Legend explains chip colors for the current color mode and lists only
-objective icons present in the map's marks. Zoom, reset, full screen and the controls help share the
+Layers rows nest: each group's rows sit indented under a line from its checkbox, with checkboxes on
+the left and folding arrows on the right. Folding a group or settings section only hides its rows; the
+group checkbox is what changes the map. A group checkbox is mixed while some rows are hidden;
+clicking it shows the hidden rows, or hides the group once all show. Layers is the key for marker
+colors, so Legend mentions chip colors only when they follow the quest or objective type. Legend lists
+only objective icons present in the map's marks. Zoom, reset, full screen and the controls help share the
 bottom-right corner.
 
 `app/features/maps/utils/mapLayerGroups.ts` owns the Layers rows. Task rows are always

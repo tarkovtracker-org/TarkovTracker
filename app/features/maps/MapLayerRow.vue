@@ -1,16 +1,18 @@
 <template>
-  <div class="hover:bg-state-hover flex min-h-8 items-center rounded-md transition-colors">
+  <div
+    class="hover:bg-state-hover flex min-h-7 items-center rounded-md transition-colors pointer-coarse:min-h-9"
+  >
     <button
       type="button"
       role="checkbox"
       :aria-checked="visible"
       :data-layer="item.key"
-      class="focus-visible:ring-primary-400 flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-left text-xs focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
+      class="focus-visible:ring-primary-400 flex min-h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-0.5 text-left text-xs focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-9"
       @click="emit('toggle', item)"
     >
       <MapCheckboxMark :state="visible" />
       <span
-        class="flex size-6 shrink-0 items-center justify-center"
+        class="flex w-5 shrink-0 items-center justify-center"
         data-testid="map-layer-swatch"
         aria-hidden="true"
       >
@@ -24,7 +26,7 @@
         <MapMarkerGlyph v-else :kind="item.swatch" :color="item.color" />
       </span>
       <span class="flex min-w-0 flex-1 flex-col">
-        <span class="font-medium" :class="visible ? 'text-surface-100' : 'text-surface-300'">
+        <span :class="visible ? 'text-surface-100' : 'text-surface-300'">
           {{ item.label }}
         </span>
         <span v-if="item.hint" class="text-surface-400 text-[11px] leading-snug">

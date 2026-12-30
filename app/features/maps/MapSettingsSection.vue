@@ -12,16 +12,16 @@
         class="focus-visible:ring-primary-400 text-surface-200 hover:text-surface-50 flex min-h-10 w-full items-center gap-1.5 rounded-md text-left text-xs font-semibold focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
         @click="emit('toggle', name)"
       >
+        <span class="min-w-0 flex-1">{{ title }}</span>
         <UIcon
           name="i-mdi-chevron-down"
           class="size-4 shrink-0 transition-transform motion-reduce:transition-none"
-          :class="{ '-rotate-90': collapsed }"
+          :class="{ 'rotate-180': !collapsed }"
           aria-hidden="true"
         />
-        {{ title }}
       </button>
     </h3>
-    <div v-show="!collapsed" :id="contentId" class="space-y-2 pt-1 pb-3 pl-1">
+    <div v-show="!collapsed" :id="contentId" class="space-y-2 pt-1 pb-3">
       <slot />
     </div>
   </section>
