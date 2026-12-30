@@ -120,7 +120,7 @@
   const draftError = computed(() => {
     const time = parsedDraft.value;
     if (time === undefined) return '';
-    // NaN: a filled-in time that does not exist, such as one skipped by a clock change.
+    // NaN: a filled-in value that is not a real local time, such as one a clock change skipped.
     if (Number.isNaN(time)) return t('settings.prestige.start_time_invalid_error');
     return isFuturePrestigeStart(time, Date.now())
       ? t('settings.prestige.start_time_future_error')

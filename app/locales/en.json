@@ -3741,7 +3741,7 @@
       "start_time_save_cta": "Save start time",
       "start_time_input_label": "Prestige {level} start time",
       "start_time_future_error": "The start time can't be in the future.",
-      "start_time_invalid_error": "That date and time doesn't exist. Check that the clocks didn't skip it.",
+      "start_time_invalid_error": "Enter a valid date and time. A clock change can skip some times.",
       "start_time_saved": "Prestige start time saved.",
       "start_time_save_error": "Failed to save the prestige start time. Please try again.",
       "confirm_word": "PRESTIGE",
