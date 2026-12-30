@@ -14,7 +14,7 @@
     inheritAttrs: false,
   });
   const { $supabase } = useNuxtApp();
-  const { t } = useI18n({ useScope: 'global' });
+  const { locale, t } = useI18n({ useScope: 'global' });
   const toast = useToast();
   const {
     isLoggedIn,
@@ -64,7 +64,7 @@
   );
   const formatDate = (dateString: string | null | undefined) => {
     if (!dateString) return 'Unknown';
-    return new Date(dateString).toLocaleDateString();
+    return new Date(dateString).toLocaleDateString(locale.value);
   };
   const copyAccountId = async () => {
     if (await writeToClipboard($supabase.user.id || '', { fallback: false })) {
