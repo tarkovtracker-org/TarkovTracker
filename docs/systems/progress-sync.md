@@ -174,6 +174,10 @@ existing accounts. It also verifies local save while offline and automatic cloud
 reconnect, without clicking Retry. A backup round trip exports real PvP progress, confirms
 its restore through Settings, and verifies the restored level in Supabase and a clean browser.
 
+`task-item-names.signed-in.mjs` shares the suite's app and Chromium but stays signed out. With a
+fixture catalog it checks, in seven languages from 320 to 768px, that task rows show whole item
+names and keep their controls inside the row.
+
 ### Invariants
 
 #### Merge and acknowledgement
