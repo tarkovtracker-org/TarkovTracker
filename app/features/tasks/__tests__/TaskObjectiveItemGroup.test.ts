@@ -111,6 +111,14 @@ describe('TaskObjectiveItemGroup', () => {
     expect(tarkovStoreMock.setTaskObjectiveComplete).not.toHaveBeenCalled();
     expect(tarkovStoreMock.setTaskObjectiveUncomplete).not.toHaveBeenCalled();
   });
+  it('reserves readable room for the item before the counter shares its line', () => {
+    const wrapper = mountComponent();
+    const row = wrapper.get('[data-objective-ids="obj-1"]');
+    expect(row.classes()).toContain('flex-wrap');
+    expect(row.get('div').classes()).toEqual(expect.arrayContaining(['min-w-0', 'basis-68']));
+    // The accepted-items badge stacks on the width of this list, not of the viewport.
+    expect(row.element.parentElement?.classList.contains('@container')).toBe(true);
+  });
   it('shows the full handover count while checked and restores partial progress on undo', async () => {
     const wrapper = mountComponent();
     const toggle = wrapper.get('[data-testid="toggle"]');
