@@ -470,6 +470,16 @@ describe('read-only raid position session', () => {
     expect(session.consumeMapTrigger('raid:two:200')).toBe(true);
     secondTab.unmount();
   });
+  it('does not reopen the map for a screenshot another tab answered before a newer one', () => {
+    const firstTab = session;
+    const secondTab = mountSession();
+    expect(firstTab.consumeMapTrigger('screenshot:one:100')).toBe(true);
+    expect(firstTab.consumeMapTrigger('screenshot:one:200')).toBe(true);
+    expect(session.consumeMapTrigger('screenshot:one:100')).toBe(false);
+    expect(session.consumeMapTrigger('screenshot:one:300')).toBe(true);
+    expect(session.consumeMapTrigger('screenshot:two:50')).toBe(true);
+    secondTab.unmount();
+  });
   it('requests read access, ignores old and unrelated files, and shows the newest capture', async () => {
     const old = fakeFile(firstName, Date.now() - 1);
     entries.push(old);
