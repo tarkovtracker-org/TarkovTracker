@@ -20,7 +20,7 @@
       class="flex min-w-0 flex-1 flex-wrap gap-2"
       :class="{ 'items-center': isWeaponBuild, 'items-start': !isWeaponBuild }"
     >
-      <div class="min-w-0 flex-1 basis-48">
+      <div class="@container min-w-0 flex-1 basis-48">
         <div class="text-surface-100 text-sm leading-5">
           {{ props.objective?.description }}
           <AppTooltip v-if="objectiveModeCountDifference" :text="objectiveModeCountDifferenceText">
