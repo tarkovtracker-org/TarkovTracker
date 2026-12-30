@@ -246,7 +246,7 @@
   import type { Task } from '@/types/tarkov';
   import type { TaskFilterAndSortOptions, TaskPrimaryView } from '@/types/taskFilter';
   const TaskGraphScope = defineAsyncComponent(() => import('@/features/tasks/TaskGraphScope.vue'));
-  const { t } = useI18n({ useScope: 'global' });
+  const { t, locale } = useI18n({ useScope: 'global' });
   const preferencesStore = usePreferencesStore();
   const {
     getTaskPrimaryView,
@@ -933,6 +933,7 @@
       teamMapAccounts,
       userGameEdition,
       editions,
+      locale,
     ],
     () => {
       if (!canRefreshVisibleTasks.value) {

@@ -174,6 +174,11 @@ existing accounts. It also verifies local save while offline and automatic cloud
 reconnect, without clicking Retry. A backup round trip exports real PvP progress, confirms
 its restore through Settings, and verifies the restored level in Supabase and a clean browser.
 
+`snapshot-reads.signed-in.mjs` drops and restores Realtime, then checks what PostgREST returns for
+each reconnect read: nothing when unchanged, or only the modes saved elsewhere. It also checks that
+an unsaved edit and a change to another mode both survive, and that version filters omit only exact
+matches in all three modes.
+
 `task-item-names.signed-in.mjs` shares the suite's app and Chromium but stays signed out. With a
 fixture catalog it checks, in seven languages from 320 to 768px, that task rows show whole item
 names and keep their controls inside the row.
@@ -220,7 +225,14 @@ names and keep their controls inside the row.
   warning after 15 seconds, behind unsaved work. Foreground online fallback polls at
   30–45 seconds using a single-flight read and 15-second snapshot deadline. Join/rejoin
   requests a fresh snapshot, even when an older read is pending. Clear the warning only
-  after the catch-up succeeds. Pause when hidden/offline, refresh on return and cancel on teardown.
+  after the catch-up succeeds. Pause when hidden/offline and cancel on teardown.
+- On return, skip the read if the channel stayed joined, the page was hidden for under
+  60 seconds without a connectivity change, and the last snapshot is under 10 minutes old.
+  After a normal suspension, allow 3 seconds for the rejoin so that its one read covers the
+  return. If live updates are degraded, read immediately. These reads leave out a mode row only
+  when its `updated_at` matches a previously merged committed snapshot. Live events invalidate
+  that cached version because multiple writes in one transaction can share the same timestamp.
+  Reads before a save retry and stash import always fetch every mode.
 - After 60 seconds hidden, the shared transport disconnects without removing its channels.
   Wait for the pending disconnect and access token when visible. Gate new subscriptions on
   that token. Retry a thrown session read/connect once. The SDK owns socket retry; auth,

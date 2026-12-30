@@ -278,6 +278,9 @@ const normalizeStoryObjective = (raw: Record<string, unknown>): TaskOtherRequire
 };
 const NORMALIZERS: Record<string, (raw: Record<string, unknown>) => TaskOtherRequirement> = {
   globalVariable: normalizeVariable,
+  // Upstream's newer form of the same gate, with a `quests` list added. The list is unverified, so
+  // it is dropped: only the overlay registry may derive a counter from quest completions.
+  questPool: normalizeVariable,
   dialogue: normalizeDialogue,
   storyObjective: normalizeStoryObjective,
 };

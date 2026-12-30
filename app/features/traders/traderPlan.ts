@@ -21,7 +21,10 @@ function netRewards(task: Task) {
 export function formatStandingGap(gap: number) {
   return (Math.ceil(Math.max(0, gap) * 100 - 1e-9) / 100).toFixed(2);
 }
-const roundReputation = (standing: number) => Math.round(standing * 100) / 100;
+function roundReputation(standing: number) {
+  const magnitude = Math.round(Math.abs(standing) * 100 + 1e-12) / 100;
+  return magnitude === 0 ? 0 : Math.sign(standing) * magnitude;
+}
 export function reputationTasks(tasks: Task[], id: string, hidden: string[], remaining = 0) {
   const excluded = new Set(hidden);
   return tasks
