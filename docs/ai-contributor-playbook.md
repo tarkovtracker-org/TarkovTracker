@@ -24,14 +24,15 @@ Search open and closed [issues](https://github.com/tarkovtracker-org/TarkovTrack
 and [PRs](https://github.com/tarkovtracker-org/TarkovTracker/pulls?q=is%3Apr), and check whether the
 site already does it. Read the comments and assignee of any match, then choose:
 
-| You find                                                                          | Do this                                                                               |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| An open PR, or an issue assigned to someone else                                  | Stop. Draft a comment offering help and wait for an answer.                           |
-| An issue that needs a decision, such as hosting, licensing or design              | Stop. Draft a comment that helps settle the decision.                                 |
-| An unassigned issue with clear scope                                              | Draft a comment asking to be assigned, then follow the issue's slices and acceptance. |
-| Nothing, and the change is small                                                  | Continue. Describe the problem in the PR.                                             |
-| Nothing, and it adds a page, a new data source or more than one PR of work        | Draft a feature request and wait for the maintainer to agree on the direction.        |
-| Work in a [sensitive area](merge-queue-rollout.md#review-admission) or public API | Get a maintainer's agreement in an issue before writing code.                         |
+| You find                                                                          | Do this                                                                                                                                  |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| The person's own open PR                                                          | Continue on its branch from [Follow through](#7-follow-through).                                                                         |
+| Someone else's open PR, or an issue assigned to someone else                      | Stop. Draft a comment offering help and wait for an answer.                                                                              |
+| An issue that needs a decision, such as hosting, licensing or design              | Stop. Draft a comment that helps settle the decision.                                                                                    |
+| An unassigned issue with clear scope                                              | Draft a comment asking to be assigned. Once the person agrees and it is posted, start work and follow the issue's slices and acceptance. |
+| Nothing, and the change is small                                                  | Continue. Describe the problem in the PR.                                                                                                |
+| Nothing, and it adds a page, a new data source or more than one PR of work        | Draft a feature request and wait for the maintainer to agree on the direction.                                                           |
+| Work in a [sensitive area](merge-queue-rollout.md#review-admission) or public API | Get a maintainer's agreement in an issue before writing code.                                                                            |
 
 Then agree on one outcome with the person: who it helps, what they will see, and what is left for
 later. Keep it within the [PR size guide](contributing.md#batch-changes-before-opening-a-pr). For a

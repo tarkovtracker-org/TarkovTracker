@@ -44,13 +44,13 @@ for (const objective of task.objectives) {
 
 ### Locations
 
-| Need                         | Field                                                              |
-| ---------------------------- | ------------------------------------------------------------------ |
-| Where to go for an objective | `objective.zones[]`: `map`, `position`, `outline`, `top`, `bottom` |
-| Where a quest item can be    | `objective.possibleLocations[]`: `map`, `positions[]`              |
-| Player spawns on a map       | `map.spawns[]` with `pmc` in `sides`                               |
-| Extracts                     | `map.extracts[]`: `position`, `faction` (`pmc`, `scav`, `shared`)  |
-| Keys for a task              | `task.neededKeys`, `objective.requiredKeys`                        |
+| Need                         | Field                                                                                |
+| ---------------------------- | ------------------------------------------------------------------------------------ |
+| Where to go for an objective | `objective.zones[]`: `map`, `position`, `outline`, `top`, `bottom`                   |
+| Where a quest item can be    | `objective.possibleLocations[]`: `map`, `positions[]`                                |
+| Player spawns on a map       | `map.spawns[]` with `pmc` or `all` in `sides`, and `player` or `all` in `categories` |
+| Extracts                     | `map.extracts[]`: `position`, `faction` (`pmc`, `scav`, `shared`)                    |
+| Keys for a task              | `task.neededKeys`, `objective.requiredKeys`                                          |
 
 `x` and `z` are the position on the ground, and `y` is height. Zones and locations use map IDs, so
 match them with `map.id`. An objective can have several zones or none, and one place can appear on
@@ -71,18 +71,10 @@ In the site, map drawing goes through [`mapCoordinates.ts`](../app/utils/mapCoor
 
 For tools outside the site. The [interactive docs](https://api.tarkovtracker.org/docs) and
 [OpenAPI file](https://api.tarkovtracker.org/openapi.json) are the contract, so read them before
-writing a client.
-
-| Request                                                | Permission |
-| ------------------------------------------------------ | ---------- |
-| `GET /token`, `GET /progress`                          | `GP`       |
-| `GET /team/progress`                                   | `TP`       |
-| `POST /progress/task/{taskId}`, `POST /progress/tasks` | `WP`       |
-| `POST /progress/task/objective/{objectiveId}`          | `WP`       |
-| `POST /progress/level/{level}`                         | `WP`       |
+writing a client. Each operation there states the token permission it needs.
 
 - The player creates a token in **Settings → API**. Each token belongs to one mode (`PVP_`, `PVE_`
-  or `SZN_`). Ask only for the permissions you need; reading progress needs `GP`.
+  or `SZN_`). Ask only for the permissions you need.
 - Send `Authorization: Bearer <token>` and a `User-Agent` that names your tool.
 - Keep the token in an environment variable. Never put it in code, a URL, a screenshot or a chat.
 - Poll at most once a minute and send `If-None-Match`. Daily limits are in the
