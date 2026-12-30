@@ -1,13 +1,33 @@
 import type { Task } from '@/types/tarkov';
 const isPositiveReputation = (amount: number): boolean => Number.isFinite(amount) && amount > 0;
-/** The selectable minimums come from individual rewards across the current mode's catalog. */
-export const getMapReputationOptions = (
-  tasks: readonly Pick<Task, 'finishRewards'>[]
-): number[] => {
-  const amounts = tasks.flatMap((task) =>
-    (task.finishRewards?.traderStanding ?? []).map(({ standing }) => standing)
+/** A quest's largest reward from a single trader; it alone decides which minimums the quest meets. */
+const bestReputationReward = (task: Pick<Task, 'finishRewards'>): number =>
+  Math.max(
+    0,
+    ...(task.finishRewards?.traderStanding ?? [])
+      .map(({ standing }) => standing)
+      .filter(isPositiveReputation)
   );
-  return [...new Set(amounts.filter(isPositiveReputation))].sort((first, second) => first - second);
+/**
+ * Minimums that each match a different set of these quests, smallest first. The first one matches
+ * every quest that grants reputation; each later one drops at least one more quest.
+ */
+export const getMapReputationLevels = (tasks: readonly Pick<Task, 'finishRewards'>[]): number[] =>
+  [...new Set(tasks.map(bestReputationReward).filter(isPositiveReputation))].sort(
+    (first, second) => first - second
+  );
+/**
+ * The offered choice that matches the same quests as the requested minimum: null for all quests, 0
+ * for any reputation gain, otherwise a level. A minimum no quest reaches falls back to all quests.
+ */
+export const resolveMapReputation = (
+  requested: number | null,
+  levels: readonly number[]
+): number | null => {
+  if (requested === null) return null;
+  const index = levels.findIndex((level) => level >= requested);
+  if (index < 0) return null;
+  return index === 0 ? 0 : levels[index]!;
 };
 /** A quest matches when at least one individual trader reward meets the minimum. */
 export const meetsMapReputationMinimum = (task: Task, minimum: number | null): boolean => {

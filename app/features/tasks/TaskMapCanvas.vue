@@ -19,7 +19,9 @@
     <template #quests>
       <MapTaskVisibilityPanel
         v-model:minimum-reputation="minimumReputation"
-        :reputation-options="view.reputationOptions"
+        :reputation-levels="view.reputationLevels"
+        :reputation-ready="view.reputationReady"
+        :has-map-quests="view.hasMapQuests"
         :tasks="view.planTasks"
         :hidden-task-ids="view.hiddenTaskIds"
         :task-colors="view.taskColors"

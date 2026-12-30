@@ -1,10 +1,13 @@
 <template>
-  <div data-testid="map-raid-plan" class="space-y-2">
-    <div class="flex min-h-7 flex-wrap items-center justify-between gap-2 px-1">
+  <div data-testid="map-raid-plan" class="space-y-1.5">
+    <!-- One fixed-height row in every state, so hiding quests never moves the list below it. -->
+    <div
+      class="bg-surface-850 border-line-subtle sticky top-0 z-1 flex h-9 items-center justify-between gap-2 border-b px-1.5"
+    >
       <span
         data-testid="map-raid-plan-summary"
-        class="text-xs"
-        :class="hiddenCount > 0 ? 'text-warning-200' : 'text-surface-300'"
+        class="min-w-0 truncate text-xs font-medium"
+        :class="hiddenCount > 0 ? 'text-warning-200' : 'text-surface-200'"
         role="status"
       >
         {{ summaryText }}
@@ -15,46 +18,17 @@
         size="xs"
         color="warning"
         variant="soft"
-        icon="i-mdi-eye-refresh-outline"
+        class="shrink-0"
         @click="showAll"
       >
         {{ t('page.tasks.map.raid_plan.show_all') }}
       </UButton>
     </div>
-    <div class="text-surface-300 flex items-center justify-between gap-2 px-1 text-xs">
-      <label :for="reputationFilterId">
-        {{ t('page.tasks.map.raid_plan.trader_reputation') }}
-      </label>
-      <select
-        :id="reputationFilterId"
-        v-model="minimumReputation"
-        class="bg-surface-800 border-surface-700 text-surface-100 focus-visible:ring-primary-400 min-h-8 min-w-0 rounded-md border px-2 text-xs focus-visible:ring-2"
-      >
-        <option :value="null">
-          {{ t('page.tasks.map.raid_plan.any_reward', 'Any reward') }}
-        </option>
-        <option :value="0">
-          {{ t('page.tasks.map.raid_plan.any_reputation_gain', 'Any gain') }}
-        </option>
-        <option v-for="amount in reputationOptions" :key="amount" :value="amount">
-          {{
-            t(
-              'page.tasks.map.raid_plan.minimum_reputation',
-              { amount: n(amount, { minimumFractionDigits: 2, maximumFractionDigits: 20 }) },
-              '+{amount} or more'
-            )
-          }}
-        </option>
-      </select>
-    </div>
-    <p
-      v-if="allHidden"
-      data-testid="map-raid-plan-all-hidden"
-      class="text-warning-300 px-1 text-xs"
-      role="status"
-    >
-      {{ t('page.tasks.map.raid_plan.all_hidden_hint') }}
-    </p>
+    <MapReputationFilter
+      v-model="minimumReputation"
+      :levels="reputationLevels"
+      :ready="reputationReady"
+    />
     <ul v-if="rows.length > 0" :aria-label="t('page.tasks.map.raid_plan.title')">
       <MapQuestRow
         v-for="row in rows"
@@ -90,6 +64,7 @@
 <script setup lang="ts">
   import { useQuestRowHighlight } from '@/features/maps/composables/useQuestRowHighlight';
   import MapQuestRow from '@/features/maps/MapQuestRow.vue';
+  import MapReputationFilter from '@/features/maps/MapReputationFilter.vue';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import type { Task } from '@/types/tarkov';
   /**
@@ -100,7 +75,11 @@
     defineProps<{
       tasks: Task[];
       hiddenTaskIds: ReadonlySet<string>;
-      reputationOptions: readonly number[];
+      /** Reputation minimums these quests can meet before the filter applies, smallest first. */
+      reputationLevels: readonly number[];
+      reputationReady: boolean;
+      /** The game has quests on this map, so an empty list means the filters left none. */
+      hasMapQuests: boolean;
       /** Quest colors while chips are colored by quest (#920); empty in the other modes. */
       taskColors?: ReadonlyMap<string, string>;
       /** Quest whose markers the map highlights, from its row or a hovered marker. */
@@ -115,8 +94,7 @@
     'toggle-highlight-lock': [taskId: string];
   }>();
   const minimumReputation = defineModel<number | null>('minimumReputation', { default: null });
-  const reputationFilterId = useId();
-  const { n, t } = useI18n({ useScope: 'global' });
+  const { t } = useI18n({ useScope: 'global' });
   const preferencesStore = usePreferencesStore();
   const taskColorOverrides = computed(() => preferencesStore.getMapTaskColors);
   const rows = computed(() =>
@@ -136,20 +114,16 @@
   );
   const taskIds = computed(() => props.tasks.map((task) => task.id));
   const hiddenCount = computed(() => rows.value.filter((row) => !row.isShown).length);
-  const allHidden = computed(
-    () => rows.value.length > 0 && hiddenCount.value === rows.value.length
+  const emptyText = computed(() =>
+    props.hasMapQuests
+      ? t('page.tasks.map.raid_plan.no_quests_match')
+      : t('page.tasks.map.raid_plan.no_quests')
   );
   const summaryText = computed(() => {
-    const params = { hidden: hiddenCount.value, total: rows.value.length };
-    if (params.hidden > 0) return t('page.tasks.map.raid_plan.summary_hidden', params);
-    if (minimumReputation.value === null) return t('page.tasks.map.raid_plan.summary_all', params);
-    if (params.total === 0) {
-      return t(
-        'page.tasks.map.raid_plan.no_reputation_matches',
-        'No mapped quests match this filter.'
-      );
-    }
-    return t('page.tasks.map.raid_plan.reputation_quests_shown', params.total);
+    const total = rows.value.length;
+    if (total === 0) return emptyText.value;
+    if (hiddenCount.value === 0) return t('page.tasks.map.raid_plan.quests_on_map', total);
+    return t('page.tasks.map.raid_plan.summary_hidden', { hidden: hiddenCount.value, total });
   });
   const showOnly = (taskId: string) => {
     preferencesStore.showOnlyMapTask(taskId, taskIds.value);

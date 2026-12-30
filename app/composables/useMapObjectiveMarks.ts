@@ -61,6 +61,8 @@ interface MapObjectiveMarksOptions {
   // The Locked and All filters list tasks the player has not unlocked; draw their objectives too.
   shouldShowLockedObjectives?: ComputedRef<boolean>;
   tasks: ComputedRef<Task[]>;
+  /** A last filter over the quests with markers here; `eligibleTaskIds` ignores it. */
+  isTaskIncluded?: (taskId: string) => boolean;
 }
 type SelectedMap = { id: string; ids: readonly string[] };
 interface ObjectiveLocations {
@@ -303,10 +305,14 @@ export function useMapObjectiveMarks({
   shouldShowCompletedObjectives,
   shouldShowLockedObjectives,
   tasks,
+  isTaskIncluded = () => true,
 }: MapObjectiveMarksOptions): {
   mapObjectiveMarks: ComputedRef<MapObjectiveMark[]>;
   mapObjectiveVisibility: ComputedRef<ReadonlyMap<string, MapObjectiveVisibility>>;
   mapTaskIds: ComputedRef<string[]>;
+  eligibleTaskIds: ComputedRef<string[]>;
+  /** The game has quests on this map, whether or not the current filters list any. */
+  hasMapQuests: ComputedRef<boolean>;
   hiddenTaskIds: ComputedRef<ReadonlySet<string>>;
   mapTaskColors: ComputedRef<ReadonlyMap<string, string>>;
 } {
@@ -331,12 +337,17 @@ export function useMapObjectiveMarks({
     };
     return { ...state, selfNeedsObjective: includeSelf && selfStillNeedsObjective(state) };
   };
-  const mapObjectiveEntries = computed<MapObjectiveEntry[]>(() => {
+  const selectedMapIds = computed(() =>
+    mapId.value ? resolveSelectedMapIds(mapId.value, metadataStore.mapsWithSvg) : []
+  );
+  const hasMapQuests = computed(() =>
+    Object.values(metadataStore.objectiveMaps ?? {}).some((objectives) =>
+      objectives.some(({ mapID }) => selectedMapIds.value.includes(mapID))
+    )
+  );
+  const eligibleEntries = computed<MapObjectiveEntry[]>(() => {
     if (!mapId.value) return [];
-    const selectedMap = {
-      id: mapId.value,
-      ids: resolveSelectedMapIds(mapId.value, metadataStore.mapsWithSvg),
-    };
+    const selectedMap = { id: mapId.value, ids: selectedMapIds.value };
     const map = metadataStore.mapsWithSvg?.find(({ id }) => id === selectedMap.id);
     const entries: MapObjectiveEntry[] = [];
     const includeTeammates =
@@ -406,6 +417,9 @@ export function useMapObjectiveMarks({
     });
     return entries;
   });
+  const mapObjectiveEntries = computed(() =>
+    eligibleEntries.value.filter((entry) => isTaskIncluded(entry.taskId))
+  );
   // Tasks that draw at least one marker in an enabled category on this map, before the user's
   // hidden list is applied. Mirrors LeafletMap's category gate, so quests without a drawable
   // marker here (e.g. global quests) never get hide controls or count toward "show only".
@@ -416,6 +430,9 @@ export function useMapObjectiveMarks({
   }));
   const mapTaskIds = computed(() =>
     collectMapTaskIds(mapObjectiveEntries.value, categoryEnabled.value)
+  );
+  const eligibleTaskIds = computed(() =>
+    collectMapTaskIds(eligibleEntries.value, categoryEnabled.value)
   );
   const hiddenTaskIds = computed<ReadonlySet<string>>(
     () => new Set(preferencesStore.getMapHiddenTaskIds ?? [])
@@ -452,6 +469,8 @@ export function useMapObjectiveMarks({
     mapObjectiveMarks,
     mapObjectiveVisibility,
     mapTaskIds,
+    eligibleTaskIds,
+    hasMapQuests,
     hiddenTaskIds,
     mapTaskColors,
   };

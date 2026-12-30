@@ -151,6 +151,34 @@ describe('useMapObjectiveMarks', () => {
     expect(objectiveHasMapLocation(objective)).toBe(located);
     expect(targets).toEqual(located ? ['customs'] : []);
   });
+  it('drops filtered quests while still reporting which quests the map could list', async () => {
+    const { useMapObjectiveMarks } = await setup();
+    unlockedTasks.value = { a: { self: true }, b: { self: true } };
+    objectiveMaps.value = { a: [{ objectiveID: 'a1', mapID: 'customs' }] };
+    const included = ref(['a', 'b']);
+    const mapId = ref('customs');
+    const marks = useMapObjectiveMarks({
+      mapId: computed(() => mapId.value),
+      tasks: computed(
+        () =>
+          ['a', 'b'].map((id) => ({
+            id,
+            name: id,
+            objectives: [objectiveWithLocation(`${id}1`, 'customs')],
+          })) as Task[]
+      ),
+      shouldShowCompletedObjectives: computed(() => false),
+      isTaskIncluded: (taskId) => included.value.includes(taskId),
+    });
+    expect(marks.mapTaskIds.value).toEqual(['a', 'b']);
+    included.value = ['b'];
+    expect(marks.mapTaskIds.value).toEqual(['b']);
+    expect(marks.mapObjectiveMarks.value.map((mark) => mark.id)).toEqual(['b1']);
+    expect(marks.eligibleTaskIds.value).toEqual(['a', 'b']);
+    expect(marks.hasMapQuests.value).toBe(true);
+    mapId.value = 'woods';
+    expect(marks.hasMapQuests.value).toBe(false);
+  });
   it('projects variant zones, points and GPS onto the selected map without duplicate markers', async () => {
     const { useMapObjectiveMarks } = await setup([{ id: 'factory', mergedIds: ['night'] }]);
     unlockedTasks.value = { task: { self: true } };

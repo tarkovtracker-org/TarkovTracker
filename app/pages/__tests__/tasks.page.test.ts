@@ -2072,6 +2072,11 @@ describe('tasks page', () => {
         finishRewards: { traderStanding: [{ trader, standing: 0.2 }] },
       }),
       createDefaultTask({
+        id: 'task-small-gain',
+        objectives: [createMapObjective({ id: 'obj-small-gain', taskId: 'task-small-gain' })],
+        finishRewards: { traderStanding: [{ trader, standing: 0.02 }] },
+      }),
+      createDefaultTask({
         id: 'task-no-gain',
         objectives: [createMapObjective({ id: 'obj-no-gain', taskId: 'task-no-gain' })],
       }),
@@ -2095,9 +2100,23 @@ describe('tasks page', () => {
     );
     await mountPage();
     const filter = () => wrapper.get('[data-testid="map-raid-plan"] select');
-    expect(getLeafletMarks().map((mark) => mark.id)).toEqual(['obj-gain', 'obj-no-gain']);
+    const markIds = () => getLeafletMarks().map((mark) => mark.id);
+    const all = ['obj-gain', 'obj-small-gain', 'obj-no-gain'];
+    expect(markIds()).toEqual(all);
+    // The reward of a quest without markers on this map is not a choice.
+    const amounts = () =>
+      filter()
+        .findAll('option')
+        .map((option: { attributes: (name: string) => string | undefined }) =>
+          option.attributes('value')
+        );
+    expect(amounts().slice(1)).toEqual(['0', '0.2']);
+    await filter().setValue('0');
+    expect(markIds()).toEqual(['obj-gain', 'obj-small-gain']);
     await filter().setValue('0.2');
-    expect(getLeafletMarks().map((mark) => mark.id)).toEqual(['obj-gain']);
+    expect(markIds()).toEqual(['obj-gain']);
+    // Filtering does not remove the other choices.
+    expect(amounts().slice(1)).toEqual(['0', '0.2']);
     expect(wrapper.findAll('[data-testid="task-card"]')).toHaveLength(1);
     expect(wrapper.get('[data-testid="task-card"]').text()).toBe('task-gain');
     let finishRewards!: () => void;
@@ -2123,14 +2142,22 @@ describe('tasks page', () => {
     } finally {
       vi.useRealTimers();
     }
-    metadataStoreMock.tasks = [offMapQuest];
+    // Without a quest that reaches the minimum the map shows all quests, and the choice returns with it.
+    visibleTasksRef.value = quests.slice(1);
     await nextTick();
-    expect(getLeafletMarks().map((mark) => mark.id)).toEqual(['obj-gain', 'obj-no-gain']);
-    await filter().setValue('0.25');
-    expect(getLeafletMarks()).toHaveLength(0);
-    await hideMap();
-    await wrapper.get('[data-testid="clear-map-reputation"]').trigger('click');
-    expect(getLeafletMarks().map((mark) => mark.id)).toEqual(['obj-gain', 'obj-no-gain']);
+    expect(amounts().slice(1)).toEqual(['0']);
+    expect(markIds()).toEqual(['obj-small-gain', 'obj-no-gain']);
+    visibleTasksRef.value = quests.slice(2);
+    await nextTick();
+    expect(filter().attributes('disabled')).toBeDefined();
+    expect(markIds()).toEqual(['obj-no-gain']);
+    visibleTasksRef.value = quests;
+    await nextTick();
+    expect(filter().attributes('disabled')).toBeUndefined();
+    expect(markIds()).toEqual(['obj-gain']);
+    expect(wrapper.find('[data-testid="map-hidden-tasks-section"]').exists()).toBe(false);
+    await filter().setValue(null);
+    expect(markIds()).toEqual(all);
     expect(wrapper.find('[data-testid="map-hidden-tasks-section"]').exists()).toBe(true);
   });
   it('offers the completed-objective toggle when all remaining map quests are manually hidden', async () => {
