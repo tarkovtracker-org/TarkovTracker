@@ -1,3 +1,4 @@
+import { useSafeLocale } from '@/composables/i18nHelpers';
 import { useHideoutStationStatus } from '@/composables/useHideoutStationStatus';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useProgressStore } from '@/stores/useProgress';
@@ -23,6 +24,7 @@ export interface SortValues {
   category: string;
 }
 export interface UseNeededItemsSortingOptions {
+  locale?: Ref<string> | ComputedRef<string> | Readonly<Ref<string>>;
   sortBy: Ref<NeededItemsSortBy> | ComputedRef<NeededItemsSortBy>;
   sortDirection: Ref<NeededItemsSortDirection> | ComputedRef<NeededItemsSortDirection>;
 }
@@ -37,22 +39,19 @@ export interface UseNeededItemsSortingReturn {
 export function useNeededItemsSorting(
   options: UseNeededItemsSortingOptions
 ): UseNeededItemsSortingReturn {
-  const { sortBy, sortDirection } = options;
+  const { locale = useSafeLocale(), sortBy, sortDirection } = options;
+  const collator = computed(() => new Intl.Collator(locale.value, { sensitivity: 'base' }));
   const metadataStore = useMetadataStore();
   const progressStore = useProgressStore();
   const { arePrereqsMet } = useHideoutStationStatus();
   const getSortComparison = (sort: NeededItemsSortBy, a: SortValues, b: SortValues): number => {
     switch (sort) {
-      case 'priority':
-        return a.priority - b.priority;
-      case 'count':
-        return a.count - b.count;
       case 'name':
-        return a.name.localeCompare(b.name);
+        return collator.value.compare(a.name, b.name);
       case 'category':
-        return a.category.localeCompare(b.category);
+        return collator.value.compare(a.category, b.category);
       default:
-        return 0;
+        return a[sort] - b[sort];
     }
   };
   const createSorter = <T>(getValues: (item: T) => SortValues) => {
