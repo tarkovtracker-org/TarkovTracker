@@ -407,18 +407,18 @@
         }
       ]
     },
-    "@isaacs/nonrecursive-glob-match@1.1.14": {
-      "parent": "minimatch@11.0.31",
-      "integrity": "sha512-eqjzNmPw1AyLqUOgS+CPLPCYk05vmZ1yXZeUg+Mv0Fg2YTCtPWVT87/Mf9Ybmhdvp4MSpUQofsme45w6pj+p9Q==",
-      "reviewedAt": "2026-12-30T07:32:06.548Z",
-      "expires": "2027-01-06T22:06:00.000Z",
+    "@isaacs/nonrecursive-glob-match@1.1.13": {
+      "parent": "minimatch@11.0.25",
+      "integrity": "sha512-ap2HdFYRGVOtvlEWco4U6rroKG8eFIjVCZPggbCBzctGQ/b/U6AFpfYiQazEkpo7aHxf6e7rJjjuRttbcgCylQ==",
+      "reviewedAt": "2026-12-30T11:05:22.163Z",
+      "expires": "2027-01-02T17:59:00.000Z",
       "source": {
         "repository": "isaacs/nonrecursive-glob-match",
-        "commit": "4dbe8f691b185c7a7f4e8a560065b45baa25bab0",
-        "tag": "v1.1.14",
-        "comparisonSha256": "298102bf3a3a03639e5bb49995849dc3eb2a149b7fa0366fd2c0ddd5d09d0303"
+        "commit": "d3211aa9d110a4ea2633d425ed4d1fdb921b4391",
+        "tag": "v1.1.13",
+        "comparisonSha256": "d1d6a0191622f4620754158e05215609bcc468e7838a6a9cc304f615aa15bba0"
       },
-      "evidence": "Required by minimatch 11.0.31 (^1.1.14), with no mature compatible release. Verified npm SHA-512 and upstream tag against gitHead. All six raw CommonJS and ESM runtime modules match upstream via TypeScript 6.0.3 AST comparison. Default minified entrypoints are outside the AST comparison. They matched the raw modules in 400 isolated matching checks across both formats, including character classes, extglobs, case handling and Unicode. No runtime dependencies or install hooks.",
+      "evidence": "Required by minimatch 11.0.25 (^1.1.13), with no mature compatible release. The npm tarball SHA-512 matches its npm provenance, which names upstream tag v1.1.13 at the npm gitHead; this covers the whole tarball, including the default minified entry points. All six unminified CommonJS and ESM runtime modules match upstream via TypeScript 6.0.3 AST comparison; the minified files are outside that comparison. No runtime dependencies or install hooks.",
       "comparison": [
         {
           "file": "dist/commonjs/index.js",
@@ -438,10 +438,10 @@
         },
         {
           "file": "dist/commonjs/parse-class.js",
-          "publishedSha256": "ae2b48284912f724613cc4f6e10eaac073ef740c4456b3e753c1da48847436a9",
+          "publishedSha256": "4faa88f3b2d25a64dbec0deace2caa5f0b3e649e50d2ab6e0ca83fa47a376a5d",
           "source": "src/parse-class.ts",
-          "sourceSha256": "342d14b9d9280095858e517bac6022c97ca51c60c8f3ae0aa127d9f8f3158b2a",
-          "sourceBlob": "df1632ce8705a95dad9e7d2403d7fd76432538b2",
+          "sourceSha256": "022190610c8ef408fa601861fee7044469256403bad7bc1b602f0a6faebc6f93",
+          "sourceBlob": "451a0ff1618db69a1861b67068d3aa433aa097ba",
           "method": "typescript-6.0.3-ast-parity"
         },
         {
@@ -462,10 +462,10 @@
         },
         {
           "file": "dist/esm/parse-class.js",
-          "publishedSha256": "79cd814b2b777a82666a21d46410bc8531f19fc822d65cbb69d4ae79eef3b57d",
+          "publishedSha256": "5ce7d72d72b8e9f2cfebf4c8bab2dbff99c01ac297acef6b71bef15941317962",
           "source": "src/parse-class.ts",
-          "sourceSha256": "342d14b9d9280095858e517bac6022c97ca51c60c8f3ae0aa127d9f8f3158b2a",
-          "sourceBlob": "df1632ce8705a95dad9e7d2403d7fd76432538b2",
+          "sourceSha256": "022190610c8ef408fa601861fee7044469256403bad7bc1b602f0a6faebc6f93",
+          "sourceBlob": "451a0ff1618db69a1861b67068d3aa433aa097ba",
           "method": "typescript-6.0.3-ast-parity"
         }
       ]
