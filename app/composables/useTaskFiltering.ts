@@ -1,3 +1,4 @@
+import { useSafeLocale } from '@/composables/i18nHelpers';
 import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
 import { useTaskCounts } from '@/composables/useTaskCounts';
 import {
@@ -67,6 +68,7 @@ type MapTaskIndex = {
   globalIds: ReadonlySet<string>;
 };
 export function useTaskFiltering() {
+  const locale = useSafeLocale();
   const {
     isTeamMap,
     matchesMember,
@@ -572,6 +574,7 @@ export function useTaskFiltering() {
       : undefined;
     const applySort = (tasks: Task[]) =>
       sortTaskList(tasks, sortMode, sortDirection, {
+        locale: locale.value,
         evaluations: progressStore.taskEvaluations,
         teamIds: isAllUsersView(userView) ? Object.keys(shownTeamStores()) : [userView],
         traderOrderMap: getTraderOrderMap(),
