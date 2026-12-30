@@ -17,13 +17,12 @@ export interface MapLayerItem {
 export interface MapLayerGroup {
   key: string;
   label: string;
-  /** Rows listed directly under the group. */
   items: MapLayerItem[];
-  /** Named sets of further rows, each with its own checkbox. */
-  subgroups?: MapLayerGroup[];
-  /** Extras that start off: they are not counted as hidden, and Show all leaves them alone. */
-  optIn?: true;
+  /** A single row that needs no heading of its own. */
+  standalone?: true;
 }
+/** What the checkboxes read: whether one kind of marker is shown. */
+export type MapLayerToggle = Pick<MapLayerItem, 'key' | 'visible'>;
 export interface MapLayerGroupsInput {
   t: TranslateFn;
   colors: MapMarkerColors;
@@ -219,27 +218,6 @@ const interactableItems = ({ t, switches, locks, available }: MapLayerGroupsInpu
     available: available.switches,
   },
 ];
-const withRows = (groups: MapLayerGroup[]): MapLayerGroup[] =>
-  groups.filter((group) => groupLayers(group).length > 0);
-/** Static points and areas: landmarks, then hazards and things to interact with as subgroups. */
-const detailsGroup = (input: MapLayerGroupsInput): MapLayerGroup => ({
-  key: 'details',
-  label: input.t('maps.layers.groups.details'),
-  items: keepAvailable([landmarkItem(input)]),
-  subgroups: withRows([
-    {
-      key: 'hazards',
-      label: input.t('maps.layers.groups.hazards'),
-      items: keepAvailable(hazardItems(input)),
-    },
-    {
-      key: 'interactables',
-      label: input.t('maps.layers.groups.interactables'),
-      items: keepAvailable(interactableItems(input)),
-    },
-  ]),
-  optIn: true,
-});
 /**
  * One list for both the legend and the layer toggles: every row toggles exactly one marker type
  * and shows it as the map draws it, except that the Regular, Pinned and Team rows show a neutral
@@ -247,7 +225,7 @@ const detailsGroup = (input: MapLayerGroupsInput): MapLayerGroup => ({
  * omitted.
  */
 export function buildMapLayerGroups(input: MapLayerGroupsInput): MapLayerGroup[] {
-  return withRows([
+  const groups: MapLayerGroup[] = [
     { key: 'tasks', label: input.t('common.tasks'), items: keepAvailable(objectiveItems(input)) },
     {
       key: 'extracts',
@@ -259,38 +237,32 @@ export function buildMapLayerGroups(input: MapLayerGroupsInput): MapLayerGroup[]
       label: input.t('maps.layers.groups.spawns'),
       items: keepAvailable(spawnItems(input)),
     },
-    detailsGroup(input),
-  ]);
+    {
+      key: 'landmarks',
+      label: input.t('maps.layers.landmarks'),
+      items: keepAvailable([landmarkItem(input)]),
+      standalone: true,
+    },
+    {
+      key: 'hazards',
+      label: input.t('maps.layers.groups.hazards'),
+      items: keepAvailable(hazardItems(input)),
+    },
+    {
+      key: 'interactables',
+      label: input.t('maps.layers.groups.interactables'),
+      items: keepAvailable(interactableItems(input)),
+    },
+  ];
+  return groups.filter((group) => group.items.length > 0);
 }
-/** Every row a group owns, including the rows of its subgroups. */
-export function groupLayers(group: MapLayerGroup): MapLayerItem[] {
-  return [...group.items, ...(group.subgroups ?? []).flatMap(groupLayers)];
-}
-/** Number of rows in a group whose markers are drawn. */
-export const countVisibleLayers = (group: MapLayerGroup): number =>
-  groupLayers(group).filter((item) => item.visible.value).length;
-/** Groups the hidden count and Show all layers cover: every group except the opt-in extras. */
-export const standardLayerGroups = (groups: MapLayerGroup[]): MapLayerGroup[] =>
-  groups.filter((group) => !group.optIn);
-/** Number of standard rows currently hidden, shown on the collapsed Layers button. */
-export function countHiddenLayers(groups: MapLayerGroup[]): number {
-  return standardLayerGroups(groups).reduce(
-    (total, group) => total + groupLayers(group).length - countVisibleLayers(group),
-    0
-  );
-}
-/** A group checkbox reads checked, unchecked, or mixed from its rows. */
+/** Number of rows whose markers are drawn. */
+export const countVisibleLayers = (layers: readonly MapLayerToggle[]): number =>
+  layers.filter((layer) => layer.visible.value).length;
+/** A checkbox over several rows reads checked, unchecked, or mixed from them. */
 export type MapLayerGroupState = boolean | 'mixed';
-export function getLayerGroupState(group: MapLayerGroup): MapLayerGroupState {
-  const visible = countVisibleLayers(group);
+export function getLayerGroupState(layers: readonly MapLayerToggle[]): MapLayerGroupState {
+  const visible = countVisibleLayers(layers);
   if (visible === 0) return false;
-  return visible === groupLayers(group).length ? true : 'mixed';
-}
-/**
- * Rows a group checkbox click changes: a fully shown group hides every row, otherwise every hidden
- * row is shown, as checkbox groups in other apps do.
- */
-export function getLayerGroupToggleTargets(group: MapLayerGroup): MapLayerItem[] {
-  const showAll = getLayerGroupState(group) !== true;
-  return groupLayers(group).filter((item) => item.visible.value !== showAll);
+  return visible === layers.length ? true : 'mixed';
 }

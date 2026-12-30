@@ -57,6 +57,7 @@ export function useMapPanels(surfaceWidth: Readonly<Ref<number>>, hasQuests: () 
     if (open && !isRoomy.value) temporaryView.value = null;
   };
   return {
+    isRoomy,
     railView,
     setRailView,
     toggleRailView,

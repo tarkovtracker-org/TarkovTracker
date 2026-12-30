@@ -4,7 +4,7 @@
     :content="{ side: 'right' }"
   >
     <div
-      class="bg-surface-850/95 border-line-subtle pointer-events-auto flex max-h-full min-h-20 flex-col gap-1 rounded-lg border p-1.5 shadow-lg @max-[30rem]:min-h-0 @max-[30rem]:w-full"
+      class="bg-surface-850/95 border-line-subtle pointer-events-auto flex max-h-[45%] min-h-20 shrink-0 flex-col gap-1 rounded-lg border p-1.5 shadow-lg @max-[30rem]:max-h-full @max-[30rem]:min-h-0 @max-[30rem]:w-full"
       :class="{
         '@max-[30rem]:flex-row @max-[30rem]:items-center': !activeGroup && !currentFloorOnly,
       }"
@@ -77,7 +77,8 @@
   import type { MapFloorGroup } from '@/types/tarkov';
   /**
    * Floor picker: one button per floor, highest at the top. Maps with deck groups (Icebreaker)
-   * switch the group above the list, so the list stays short.
+   * switch the group above the list, so the list stays short. Tall lists scroll, which leaves the rail
+   * below room to open.
    */
   const props = defineProps<{
     floors: string[];

@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildMapLayerGroups,
-  countHiddenLayers,
   countVisibleLayers,
   getLayerGroupState,
-  getLayerGroupToggleTargets,
   NEUTRAL_OBJECTIVE_SWATCH,
-  standardLayerGroups,
-  type MapLayerGroup,
   type MapLayerGroupsInput,
 } from '@/features/maps/utils/mapLayerGroups';
 import { MAP_MARKER_COLORS } from '@/utils/theme-colors';
@@ -83,63 +79,42 @@ describe('buildMapLayerGroups', () => {
       ['spawns', ['spawns']],
     ]);
   });
-  it('counts hidden rows', () => {
-    expect(countHiddenLayers(buildMapLayerGroups(createInput()))).toBe(3);
-    expect(countHiddenLayers(buildMapLayerGroups(createInput({ spawns: false })))).toBe(2);
-  });
-  it('nests hazards and interactables under map details, only with data', () => {
-    const details = (available: Partial<MapLayerGroupsInput['available']>) =>
-      buildMapLayerGroups(createInput(available)).find((group) => group.key === 'details');
-    const nested = (group: MapLayerGroup | undefined) =>
-      group?.subgroups?.map((sub) => [sub.key, sub.items.map((item) => item.key)]);
-    expect(details({})).toBeUndefined();
-    const some = details({ snipers: true });
-    expect(some?.items).toEqual([]);
-    expect(nested(some)).toEqual([['hazards', ['snipers']]]);
-    const all = details({
+  it('lists landmarks alone and hazards and interactables as their own groups, only with data', () => {
+    const extras = (available: Partial<MapLayerGroupsInput['available']>) =>
+      keysOf(createInput(available)).slice(3);
+    expect(extras({})).toEqual([]);
+    expect(extras({ snipers: true })).toEqual([['hazards', ['snipers']]]);
+    const all = {
       landmarks: true,
       minefields: true,
       snipers: true,
       otherHazards: true,
       locks: true,
       switches: true,
-    });
-    expect(all?.items.map((item) => item.key)).toEqual(['landmarks']);
-    expect(nested(all)).toEqual([
+    };
+    expect(extras(all)).toEqual([
+      ['landmarks', ['landmarks']],
       ['hazards', ['minefields', 'snipers', 'otherHazards']],
       ['interactables', ['locks', 'switches']],
     ]);
-    const hazardColors = all!.subgroups![0]!.items.map((item) => item.color);
-    expect(new Set(hazardColors).size).toBe(3);
-  });
-  it('leaves map details out of the hidden count and Show all', () => {
-    const all = buildMapLayerGroups(createInput({ minefields: true, switches: true, locks: true }));
-    expect(countHiddenLayers(all)).toBe(countHiddenLayers(buildMapLayerGroups(createInput())));
-    expect(standardLayerGroups(all).map((group) => group.key)).not.toContain('details');
-  });
-  it('reads a group checkbox from its rows and shows hidden rows before hiding all', () => {
-    const [tasks, extracts, spawns] = buildMapLayerGroups(createInput());
-    expect(countVisibleLayers(tasks!)).toBe(2);
-    expect(getLayerGroupState(tasks!)).toBe('mixed');
-    expect(getLayerGroupToggleTargets(tasks!).map((item) => item.key)).toEqual(['team']);
-    expect(getLayerGroupState(extracts!)).toBe('mixed');
-    extracts!.items.find((item) => item.key === 'scav')!.visible.value = true;
-    expect(getLayerGroupState(extracts!)).toBe(true);
-    expect(getLayerGroupToggleTargets(extracts!)).toHaveLength(5);
-    expect(getLayerGroupState(spawns!)).toBe(false);
-    expect(getLayerGroupToggleTargets(spawns!).map((item) => item.key)).toEqual(['spawns']);
-  });
-  it('reads and toggles a group through the rows of its subgroups', () => {
-    const input = createInput({ landmarks: true, minefields: true, locks: true });
-    const details = buildMapLayerGroups(input).at(-1)!;
-    expect(getLayerGroupState(details)).toBe(false);
-    input.minefields.value = true;
-    expect(getLayerGroupState(details)).toBe('mixed');
-    expect(getLayerGroupState(details.subgroups![0]!)).toBe(true);
-    expect(getLayerGroupToggleTargets(details).map((item) => item.key)).toEqual([
+    const groups = buildMapLayerGroups(createInput(all));
+    expect(groups.filter((group) => group.standalone).map((group) => group.key)).toEqual([
       'landmarks',
-      'locks',
     ]);
+    const hazards = groups.find((group) => group.key === 'hazards')!;
+    expect(new Set(hazards.items.map((item) => item.color)).size).toBe(3);
+  });
+  it('reads a checkbox over several rows as all, some or none shown', () => {
+    const layers = [toggle(true), toggle(false)].map((visible, index) => ({
+      key: String(index),
+      visible,
+    }));
+    expect(countVisibleLayers(layers)).toBe(1);
+    expect(getLayerGroupState(layers)).toBe('mixed');
+    layers[1]!.visible.value = true;
+    expect(getLayerGroupState(layers)).toBe(true);
+    layers.forEach((layer) => (layer.visible.value = false));
+    expect(getLayerGroupState(layers)).toBe(false);
   });
   it('shows task category colors only while chips are colored by category', () => {
     const colorsOf = (objectiveColorMode?: MapLayerGroupsInput['objectiveColorMode']) =>

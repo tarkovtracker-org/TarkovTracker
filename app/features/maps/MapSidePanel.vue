@@ -21,7 +21,7 @@
 </template>
 <script setup lang="ts">
   /**
-   * Frame for a panel beside the map. On narrow maps it becomes a drawer that drops over the map
+   * Frame for the Map options panel over the map. On narrow maps it becomes a drawer that drops over the map
    * from the buttons that open it, so it is always in view and never moves the map.
    */
   defineProps<{ title: string }>();

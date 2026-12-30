@@ -51,7 +51,6 @@
   import {
     countVisibleLayers,
     getLayerGroupState,
-    groupLayers,
     type MapLayerGroup,
   } from '@/features/maps/utils/mapLayerGroups';
   /**
@@ -65,9 +64,9 @@
     'toggle-group': [group: MapLayerGroup];
   }>();
   const { t } = useI18n({ useScope: 'global' });
-  const state = computed(() => getLayerGroupState(props.group));
-  const shown = computed(() => countVisibleLayers(props.group));
-  const total = computed(() => groupLayers(props.group).length);
+  const state = computed(() => getLayerGroupState(props.group.items));
+  const shown = computed(() => countVisibleLayers(props.group.items));
+  const total = computed(() => props.group.items.length);
   const id = `map-layer-group-${useId()}`;
   const labelId = `${id}-label`;
   const rowsId = `${id}-rows`;

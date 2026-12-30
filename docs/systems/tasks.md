@@ -511,8 +511,7 @@ Transits belong to their containing source map; their `map` field identifies the
 Other maps retain edge extracts outside artwork bounds. Existing cached catalogs receive the
 same presentation validation, without waiting for a server cache refresh.
 
-**Layers → Map details → Landmarks** remembers an opt-in separately from Show all and the hidden
-count. Upstream place names sit below pins on both basemaps. Overlapping names yield to earlier
+**Layers → Landmarks** is a row of its own that starts off and remembers the player's choice. Upstream place names sit below pins on both basemaps. Overlapping names yield to earlier
 entries at the current zoom. The source is the interactive maps' `labels` in
 [tarkov.dev maps.json](https://github.com/the-hideout/tarkov-dev/blob/1ad8184dd784a878235ce7be2445e0b1e0c49934/src/data/maps.json)
 ([MIT notice](../../public/licenses/tarkov-dev.txt)). To refresh, review the upstream license and
@@ -704,8 +703,8 @@ lists, and `app/features/maps/composables/useTacticalMapLayers.ts` draws them.
 ## Map markers, legend, and sizing
 
 The map links to the creator of the active artwork using the credits in
-[`app/data/maps.json`](../../app/data/maps.json). Maps with a `satellite` entry offer a Map style choice
-(Satellite or Illustrated) under the floor buttons. The choice is stored locally as
+[`app/data/maps.json`](../../app/data/maps.json). Maps with a `satellite` entry offer a two-part Map style
+switch (Satellite or Illustrated) under the floor buttons. The choice is stored locally as
 `map_basemap_style` and shared by every map, inline and full screen. Satellite mode uses a shared basemap
 and a raster floor overlay when one is configured. The drawing stays visible until the satellite
 basemap loads and on floors without imagery. If the basemap has no loaded tiles in the current
@@ -774,13 +773,19 @@ item/gear, quantity, FIR and key-group details. Multi-count objectives show prog
 popups omit toggles/progress. Editable popups mark/unmark, jump to the task list and hide or
 show only that quest. Compact density uses icon-only footer controls.
 
-What the map draws is chosen in the left rail (`MapRailButtons.vue`, `MapRailPanel.vue`): **Quests**
-lists the quests on the open map and **Layers** lists its markers. **Map options**
+What the map draws is chosen in the left rail (`MapRail.vue`, `MapRailPanel.vue`): **Quests**
+lists the quests on the open map and **Layers** lists its markers. Each opens downward inside the
+rail, one at a time, and scrolls there, so the rail keeps its width and the map stays put. **Map options**
 (`MapOptionsPanel.vue`) holds the rest: Legend (reference only) and Settings, whose foldable sections
 apply to the open map at once. `useMapPanels.ts` owns what is open. A map at least 880 px wide
 starts with Layers open, can show the rail and Map options together, and remembers the rail choice in
 this browser. A smaller map starts with both closed, shows one at a time and remembers nothing. The
-first fit and Reset center the map in the space beside open panels, unless the map is too wide for it.
+first fit and Reset center the map in the space beside the rail and open panels, zooming out up to one level past
+the map's lowest zoom. A map that still does not fit uses the full width.
+
+**All layers** is a checkbox above the list: checked, unchecked or mixed from what is shown. Pressing it
+shows every layer listed for the map, storyline objectives included, or hides them all once
+everything shows. Only a press changes or saves choices; opening the list never does.
 
 Layers rows nest: each group's rows sit indented under a line from its checkbox, with checkboxes on
 the left and folding arrows on the right. Folding a group or settings section only hides its rows; the
@@ -792,8 +797,7 @@ bottom-right corner.
 
 `app/features/maps/utils/mapLayerGroups.ts` owns the Layers rows. Task rows are always
 listed; extract/location/detail rows depend on drawable markers. Hidden rows remain listed.
-The opt-in Map details group (Landmarks, Hazards and Interactables) is left out of the hidden count
-and Show all layers.
+Landmarks, Hazards and Interactables start off and follow Spawns.
 Shared/unknown and co-op start visible when either faction's extracts starts visible.
 The shared row shows “unknown” only when the map contains unclassified markers. Local
 `mapLayerVisibility` overrides defaults across refresh, navigation and fullscreen. Changing
@@ -896,8 +900,11 @@ a quest, or changing color mode, drops its lock without automatic restoration. S
 across inline/fullscreen and update chip classes without rebuilding markers.
 
 Trader reputation filters the same tasks, marks and item summary by mode-scoped completion
-rewards. Any gain is always offered. Clear an unavailable numbered minimum or the filter
-when leaving Tasks → Maps. Preserve hidden state and direct-link focus. The empty state can
+rewards. `useMapReputationFilter.ts` offers All quests, Grants trader reputation, and one minimum
+per larger reward among the quests the open map could list before this filter, so every choice changes
+the result. A map without such rewards disables the filter and says so. A chosen minimum is kept while
+switching maps: it reads as the next reward offered, or as All quests when no quest reaches it. Clear
+the filter when leaving Tasks → Maps. Preserve hidden state and direct-link focus. The empty state can
 reset the filter even with the map closed.
 
 Hit-test visible points and zones in container pixels. Count a zone/center as one. For
@@ -929,7 +936,7 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 
 ### Storyline map layer
 
-**Layers → Storyline objectives** starts off until the player turns it on, and this browser remembers
+**Layers → Storyline objectives** starts off until the player turns it or All layers on, and this browser remembers
 the choice. The toggle is shared by inline and fullscreen maps. It hides only storyline markers. The count stays visible when the
 layer is off and counts each objective once across alternate spawns. Search matches chapter or
 objective text.

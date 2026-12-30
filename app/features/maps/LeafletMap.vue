@@ -17,53 +17,42 @@
         data-map-controls
         class="pointer-events-none absolute inset-2 z-1000 flex items-start justify-between gap-2 @max-[30rem]:relative @max-[30rem]:inset-auto @max-[30rem]:z-1002 @max-[30rem]:mb-2 @max-[30rem]:flex-wrap @max-[30rem]:gap-1.5"
       >
-        <div class="flex h-full min-h-0 min-w-0 items-start gap-2 @max-[30rem]:contents">
-          <div
-            ref="leftColumnRef"
-            class="flex max-h-full min-h-0 min-w-28 shrink-0 flex-col gap-2 @max-[30rem]:contents"
-          >
-            <MapFloorControl
-              v-if="hasMultipleFloors"
-              v-model:current-floor-only="currentFloorOnly"
-              :floors="floors"
-              :groups="floorGroups"
-              :selected-floor="selectedFloor"
-              @select="setFloor"
-            />
-            <MapBasemapControl v-if="basemap" v-bind="basemap" @select="setSatellitePreferred" />
-            <MapRailButtons
-              :active="railView"
-              :panel-id="railPanelId"
-              :quests="props.questCount"
-              :hidden-layers="hiddenLayerCount"
-              :has-layers="layerGroups.length > 0"
-              @toggle="toggleRailView"
-            />
-          </div>
-          <MapRailPanel
-            v-if="railView"
-            :id="railPanelId"
+        <div
+          ref="leftColumnRef"
+          class="flex h-full min-h-0 w-64 shrink-0 flex-col gap-2 @max-[30rem]:contents"
+        >
+          <MapFloorControl
+            v-if="hasMultipleFloors"
+            v-model:current-floor-only="currentFloorOnly"
+            :floors="floors"
+            :groups="floorGroups"
+            :selected-floor="selectedFloor"
+            @select="setFloor"
+          />
+          <MapBasemapControl v-if="basemap" v-bind="basemap" @select="setSatellitePreferred" />
+          <MapRail
             v-model:scroll-offsets="railScrollOffsets"
-            :view="railView"
-            class="max-h-full @max-[30rem]:w-auto"
-            :class="railView === 'layers' ? 'w-64' : 'w-72'"
+            :active="railView"
+            :panel-id="railPanelId"
+            :quests="props.questCount"
+            :layers="layerCount"
+            @toggle="toggleRailView"
             @close="closeRailPanel"
           >
             <template #quests><slot name="quests" /></template>
             <template #layers>
               <MapLayersPanel
                 :groups="layerGroups"
+                :state="getLayerGroupState(allLayers)"
                 :boss-spawns="props.map.bossSpawns"
                 :selected-story-id="selectedStoryId"
                 @locate-story="locateStory"
                 @toggle="toggleLayer"
-                @toggle-group="toggleLayerGroup"
+                @toggle-group="toggleLayers($event.items)"
+                @toggle-all="toggleLayers(allLayers)"
               />
             </template>
-            <template #layers-footer>
-              <MapLayersFooter :hidden="hiddenLayerCount" @show-all="showAllLayers" />
-            </template>
-          </MapRailPanel>
+          </MapRail>
         </div>
         <div
           class="flex h-full min-h-0 shrink-0 flex-col items-end gap-2 @max-[30rem]:ml-auto @max-[30rem]:contents"
@@ -193,17 +182,15 @@
   import MapCursorCoordinates from '@/features/maps/MapCursorCoordinates.vue';
   import MapFloorControl from '@/features/maps/MapFloorControl.vue';
   import MapHelpButton from '@/features/maps/MapHelpButton.vue';
-  import MapLayersFooter from '@/features/maps/MapLayersFooter.vue';
   import MapLayersPanel from '@/features/maps/MapLayersPanel.vue';
   import MapNavControls from '@/features/maps/MapNavControls.vue';
   import MapOptionsButton from '@/features/maps/MapOptionsButton.vue';
   import MapOptionsPanel, { type MapOptionsTab } from '@/features/maps/MapOptionsPanel.vue';
   import MapRaidPositionControl from '@/features/maps/MapRaidPositionControl.vue';
-  import MapRailButtons from '@/features/maps/MapRailButtons.vue';
-  import MapRailPanel from '@/features/maps/MapRailPanel.vue';
+  import MapRail from '@/features/maps/MapRail.vue';
   import MapSourceNotes from '@/features/maps/MapSourceNotes.vue';
   import MapUnavailable from '@/features/maps/MapUnavailable.vue';
-  import { storyGlyph, storySpawnAt } from '@/features/maps/storyLayer';
+  import { storyGlyph, storyLayerKey, storySpawnAt } from '@/features/maps/storyLayer';
   import StoryMapPopup from '@/features/maps/StoryMapPopup.vue';
   import {
     appendExtractRequirementTags,
@@ -228,11 +215,9 @@
   import { applyMapKeyboardFrame } from '@/features/maps/utils/mapKeyboardPanZoom';
   import {
     buildMapLayerGroups,
-    countHiddenLayers,
-    getLayerGroupToggleTargets,
-    standardLayerGroups,
-    type MapLayerGroup,
-    type MapLayerItem,
+    countVisibleLayers,
+    getLayerGroupState,
+    type MapLayerToggle,
   } from '@/features/maps/utils/mapLayerGroups';
   import {
     objectiveAreas,
@@ -614,7 +599,16 @@
       },
     })
   );
-  const hiddenLayerCount = computed(() => countHiddenLayers(layerGroups.value));
+  const storyLayer = inject(storyLayerKey, null);
+  /** Every layer this map lists, storyline steps included, for the All layers checkbox. */
+  const allLayers = computed<MapLayerToggle[]>(() => [
+    ...layerGroups.value.flatMap((group) => group.items),
+    ...(storyLayer?.total.value ? [{ key: 'story', visible: storyLayer.enabled }] : []),
+  ]);
+  const layerCount = computed(() => ({
+    shown: countVisibleLayers(allLayers.value),
+    total: allLayers.value.length,
+  }));
   /** Objective icons the map can draw, so the Legend tab skips types this map never shows. */
   const objectiveKinds = computed(
     () => new Set(props.marks.map((mark) => getObjectiveGlyphKind(mark.type)))
@@ -655,30 +649,21 @@
     if (!source || !anyExtractsVisible.value) return null;
     return describeExtractSource(source, t);
   });
-  /** Extract, transit and spawn rows remember the user's choice across visits. */
-  const rememberLayer = (item: MapLayerItem) => {
-    if (isSavedMapLayerKey(item.key))
-      preferencesStore.setMapLayerVisible(item.key, item.visible.value);
+  const setLayer = (layer: MapLayerToggle, shown: boolean) => {
+    if (layer.visible.value !== shown) layer.visible.value = shown;
+    // Extract, transit, spawn and detail rows are remembered across visits, even when they already
+    // had this state, so a later default change cannot undo the user's choice.
+    if (isSavedMapLayerKey(layer.key)) preferencesStore.setMapLayerVisible(layer.key, shown);
   };
-  const toggleLayer = (item: MapLayerItem) => {
-    item.visible.value = !item.visible.value;
-    rememberLayer(item);
-  };
-  const showAllLayers = () => {
-    standardLayerGroups(layerGroups.value).forEach((group) => group.items.forEach(showLayer));
-  };
-  /** A group checkbox shows the group's hidden rows, or hides every row once all are shown. */
-  const toggleLayerGroup = (group: MapLayerGroup) => {
-    getLayerGroupToggleTargets(group).forEach(toggleLayer);
-  };
-  const showLayer = (item: MapLayerItem) => {
-    // Every row is saved, including ones already visible by default, so a later default change
-    // cannot hide what the user chose to show.
-    if (!item.visible.value) item.visible.value = true;
-    rememberLayer(item);
+  const toggleLayer = (layer: MapLayerToggle) => setLayer(layer, !layer.visible.value);
+  /** A checkbox over several rows shows all of them, or hides all once every one is shown. */
+  const toggleLayers = (layers: readonly MapLayerToggle[]) => {
+    const shown = getLayerGroupState(layers) !== true;
+    layers.forEach((layer) => setLayer(layer, shown));
   };
   const { width: mapSurfaceWidth } = useElementSize(mapSurfaceRef);
   const {
+    isRoomy,
     railView,
     setRailView,
     toggleRailView,
@@ -713,15 +698,15 @@
   const { width: leftColumnWidth } = useElementSize(leftColumnRef);
   const isOverlayLayout = computed(() => mapSurfaceWidth.value >= PANEL_OVERLAY_MIN_WIDTH);
   const optionsCoverMap = computed(() => isOverlayLayout.value && isOptionsOpen.value);
-  /** The `w-72`, `w-64` and `w-80` panels with the 8 px gaps around them. */
-  const RAIL_PANEL_SPACE: Record<MapRailView, number> = { quests: 304, layers: 272 };
+  /** The `w-80` Map options panel with the 8 px gaps around it. */
   const OPTIONS_PANEL_SPACE = 336;
-  /** Map width covered by open panels, so popups and jumps stay clear of them. */
+  /** A roomy map always leaves space for the rail, so opening a section never moves the map. */
+  const railCoversMap = computed(
+    () => isRoomy.value || (isOverlayLayout.value && railView.value !== null)
+  );
+  /** Map width covered by the rail and open panels, so popups and jumps stay clear of them. */
   const coveredSpace = computed(() => ({
-    left:
-      isOverlayLayout.value && railView.value
-        ? leftColumnWidth.value + RAIL_PANEL_SPACE[railView.value]
-        : 0,
+    left: railCoversMap.value ? leftColumnWidth.value + 16 : 0,
     right: optionsCoverMap.value ? OPTIONS_PANEL_SPACE : 0,
   }));
   /** Below this much free width the whole map is fitted under the panels instead of beside them. */
@@ -732,7 +717,7 @@
     return { paddingTopLeft: [left, 0], paddingBottomRight: [right, 0] };
   });
   watch(fitPadding, () => refitUntouchedView());
-  /** The bottom-left readout moves beside an open rail panel and stops before the zoom buttons. */
+  /** The bottom-left readout stays beside the rail and stops before the zoom buttons. */
   const readoutStyle = computed(() => {
     const { left, right } = coveredSpace.value;
     const start = left || 8;

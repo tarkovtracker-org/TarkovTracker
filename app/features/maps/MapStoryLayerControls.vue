@@ -1,9 +1,5 @@
 <template>
-  <section
-    v-if="storyLayer?.total.value"
-    class="border-line-subtle mb-1 border-b pb-1 text-xs"
-    data-testid="story-map-controls"
-  >
+  <section v-if="storyLayer?.total.value" class="text-xs" data-testid="story-map-controls">
     <button
       type="button"
       role="checkbox"

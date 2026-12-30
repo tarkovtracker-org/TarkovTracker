@@ -1,46 +1,28 @@
 <template>
-  <div class="space-y-1.5">
-    <MapLayerGroupSection
-      v-for="group in groups"
-      :key="group.key"
-      :group="group"
-      :collapsed="isCollapsed(group.key)"
-      @toggle-collapsed="toggleSection"
-      @toggle-group="emit('toggle-group', $event)"
-    >
-      <MapLayerRow
-        v-for="item in group.items"
-        :key="item.key"
-        :item="item"
-        @toggle="emit('toggle', $event)"
-      >
-        <template v-if="item.key === 'bosses' && bossSpawns?.length" #trailing>
-          <MapBossSpawnInfo :bosses="bossSpawns" />
-        </template>
-      </MapLayerRow>
+  <div class="space-y-1">
+    <template v-for="group in groups" :key="group.key">
+      <MapLayerRows v-if="group.standalone" :items="group.items" @toggle="emit('toggle', $event)" />
       <MapLayerGroupSection
-        v-for="subgroup in group.subgroups"
-        :key="subgroup.key"
-        :group="subgroup"
-        :collapsed="isCollapsed(subgroup.key)"
+        v-else
+        :group="group"
+        :collapsed="isCollapsed(group.key)"
         @toggle-collapsed="toggleSection"
         @toggle-group="emit('toggle-group', $event)"
       >
-        <MapLayerRow
-          v-for="item in subgroup.items"
-          :key="item.key"
-          :item="item"
+        <MapLayerRows
+          :items="group.items"
+          :boss-spawns="bossSpawns"
           @toggle="emit('toggle', $event)"
         />
       </MapLayerGroupSection>
-    </MapLayerGroupSection>
+      <slot v-if="group.key === 'tasks'" name="after-tasks" />
+    </template>
   </div>
 </template>
 <script setup lang="ts">
   import { useCollapsedMapSections } from '@/features/maps/composables/useCollapsedMapSections';
-  import MapBossSpawnInfo from '@/features/maps/MapBossSpawnInfo.vue';
   import MapLayerGroupSection from '@/features/maps/MapLayerGroupSection.vue';
-  import MapLayerRow from '@/features/maps/MapLayerRow.vue';
+  import MapLayerRows from '@/features/maps/MapLayerRows.vue';
   import type { MapLayerGroup, MapLayerItem } from '@/features/maps/utils/mapLayerGroups';
   import type { MapBossSpawn } from '@/types/tarkov';
   /** Layers list: each group and row is a checkbox that shows or hides one marker type. */

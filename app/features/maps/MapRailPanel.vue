@@ -1,42 +1,27 @@
 <template>
-  <MapSidePanel :title="title" :data-testid="`map-${view}-panel`" @close="emit('close')">
-    <div
-      ref="scroller"
-      class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
-      @scroll.passive="rememberScroll"
-    >
-      <slot v-if="view === 'quests'" name="quests" />
-      <slot v-else name="layers" />
-    </div>
-    <slot v-if="view === 'layers'" name="layers-footer" />
-  </MapSidePanel>
+  <section
+    ref="scroller"
+    :aria-label="title"
+    class="@max-[30rem]:bg-surface-850 @max-[30rem]:border-line-subtle min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1.5 @max-[30rem]:absolute @max-[30rem]:inset-x-0 @max-[30rem]:top-full @max-[30rem]:mt-1.5 @max-[30rem]:max-h-[min(55dvh,26rem)] @max-[30rem]:rounded-lg @max-[30rem]:border @max-[30rem]:px-1 @max-[30rem]:shadow-lg"
+    @keydown.esc.stop="emit('close')"
+    @scroll.passive="rememberScroll"
+  >
+    <slot />
+  </section>
 </template>
 <script setup lang="ts">
-  import MapSidePanel from '@/features/maps/MapSidePanel.vue';
-  import type { MapRailView } from '@/features/maps/composables/useMapPanels';
-  const props = defineProps<{ view: MapRailView }>();
+  /**
+   * The open part of a rail section. It scrolls within the height the rail has left. On narrow maps,
+   * where the rail is a row of buttons, it drops over the map below them instead.
+   */
+  defineProps<{ title: string }>();
   const emit = defineEmits<{ close: [] }>();
-  /** Scroll offset per view, owned by the map so closing the rail does not lose it. */
-  const scrollOffsets = defineModel<Record<MapRailView, number>>('scrollOffsets', {
-    required: true,
-  });
-  const { t } = useI18n({ useScope: 'global' });
+  const scrollOffset = defineModel<number>('scrollOffset', { required: true });
   const scroller = useTemplateRef<HTMLElement>('scroller');
-  const title = computed(() =>
-    props.view === 'quests' ? t('page.tasks.map.raid_plan.title') : t('maps.layers.title')
-  );
   const rememberScroll = () => {
-    if (scroller.value) scrollOffsets.value[props.view] = scroller.value.scrollTop;
+    if (scroller.value) scrollOffset.value = scroller.value.scrollTop;
   };
-  // Runs after the new view is in the page, and before a scroll event can report its reset offset.
-  watch(
-    () => props.view,
-    (view) => {
-      if (scroller.value) scroller.value.scrollTop = scrollOffsets.value[view];
-    },
-    { flush: 'post' }
-  );
   onMounted(() => {
-    if (scroller.value) scroller.value.scrollTop = scrollOffsets.value[props.view];
+    if (scroller.value) scroller.value.scrollTop = scrollOffset.value;
   });
 </script>
