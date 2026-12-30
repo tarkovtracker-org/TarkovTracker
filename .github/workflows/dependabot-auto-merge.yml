@@ -154,21 +154,15 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-      - name: Bind preview authorization
-        id: preview
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.gate.outputs.eligible == 'true'
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          PREVIEW_OPT_IN_START: ${{ vars.PREVIEW_OPT_IN_START }}
         with:
-          result-encoding: string
-          script: |
-            const { dependabotPreviewInput } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/preview/ready-policy.mjs`);
-            return dependabotPreviewInput(github, context.repo, Number(process.env.PR_NUMBER));
+          node-version-file: .nvmrc
+          package-manager-cache: false
       - name: Wait for checks
         id: checks
         env:
-          PREVIEW_INPUT: ${{ steps.preview.outputs.result }}
+          PREVIEW_OPT_IN_START: ${{ vars.PREVIEW_OPT_IN_START }}
         if: steps.gate.outputs.eligible == 'true'
         shell: bash
         run: |
@@ -303,7 +297,8 @@ jobs:
                 exit 1
               fi
               ci_attempt="$(jq -er '.run_attempt | select(type == "number" and . > 0)' <<< "$ci_run")"
-              gh workflow run preview.yml --repo "$GITHUB_REPOSITORY" --ref main -f "run_id=$bound_run_id" -f "$PREVIEW_INPUT" -f "ci_attempt=$ci_attempt"
+              preview_input="$(node scripts/preview/dependabot-input.mjs)"
+              gh workflow run preview.yml --repo "$GITHUB_REPOSITORY" --ref main -f "run_id=$bound_run_id" -f "$preview_input" -f "ci_attempt=$ci_attempt"
               preview_requested=true
               echo "Requested one preview for validated Dependabot candidate $HEAD_SHA."
             fi

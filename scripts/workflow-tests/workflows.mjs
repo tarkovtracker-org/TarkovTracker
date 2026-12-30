@@ -119,13 +119,16 @@ test('Dependabot waits only for the authoritative aggregates supplied by reposit
     assert.ok(wait.includes(`.name != "${job}"`));
   assert.match(gate, /^ {2}actions: write$/m);
   assert.match(wait, /preview_requested=false/);
+  const bind = wait.indexOf('node scripts/preview/dependabot-input.mjs');
+  assert.ok(bind > wait.indexOf('if [ "$preview_requested" = false ]'), 'bind only after waiting');
+  assert.ok(bind < wait.indexOf('gh workflow run preview.yml'), 'bind before dispatch');
   assert.match(wait, /commits\/\$HEAD_SHA\/status/);
   assert.doesNotMatch(wait, /merge_commit_sha|merge_sha/);
   assert.match(wait, /select\(\.context == "Preview Result"\)/);
   assert.match(wait, /preview_status_contexts/);
   assert.match(
     wait,
-    /gh workflow run preview\.yml.*--ref main -f "run_id=\$bound_run_id".*"\$PREVIEW_INPUT".*ci_attempt=\$ci_attempt"/
+    /gh workflow run preview\.yml.*--ref main -f "run_id=\$bound_run_id".*"\$preview_input".*ci_attempt=\$ci_attempt"/
   );
   assert.match(wait, /\.path == "\.github\/workflows\/ci\.yml"/);
   assert.match(wait, /deadline=\$\(\(SECONDS \+ 3600\)\)/);
