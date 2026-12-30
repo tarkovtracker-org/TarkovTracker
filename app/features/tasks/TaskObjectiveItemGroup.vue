@@ -11,7 +11,7 @@
         </div>
       </div>
     </div>
-    <div class="-mr-1.5 space-y-1.5 pl-6">
+    <div class="@container -mr-1.5 space-y-1.5 pl-6">
       <div
         v-for="row in consolidatedRows"
         :id="rowElementId(row)"
@@ -20,7 +20,9 @@
         class="flex w-full max-w-full flex-wrap items-center gap-1.5 rounded-md border px-1.5 py-1 transition-colors"
         :class="rowClasses(row)"
       >
-        <div class="flex min-w-0 grow basis-36 items-center gap-1.5">
+        <!-- The basis is what the name needs to stay readable; without that much room the badges and
+             counter move below the item. -->
+        <div class="flex min-w-0 grow basis-68 items-center gap-1.5">
           <ObjectiveItemDisplay
             :primary-item="getRowPrimaryItem(row)"
             :accepted-items="getRowAcceptedItems(row)"
