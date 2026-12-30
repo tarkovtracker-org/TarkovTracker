@@ -206,7 +206,9 @@ still needs current revision evidence.
   freshness checks. Crowdin and release staging dispatch once after their own exact-SHA CI passes;
   allowlisted Dependabot auto-merge candidates dispatch from a trusted post-CI `workflow_run` after
   prerequisite checks pass. Dependabot's dedicated workflow remains its sole automatic request owner.
-  It passes `authorization=readiness` and the verified CI `ci_attempt` so advancing main does not
+  A live `/preview` binds the dispatch to the current grant and keeps live-main validation.
+  A stop blocks the dispatcher until a new enable. Without a command, the workflow
+  passes `authorization=readiness` and the verified CI `ci_attempt` so advancing main does not
   invalidate an authenticated test merge. For a manually reviewed Dependabot PR outside the
   allowlist, dispatch Preview on main with the same two inputs and the successful PR CI `run_id`.
   The merge queue still validates integration with current main.

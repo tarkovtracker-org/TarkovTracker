@@ -125,7 +125,7 @@ test('Dependabot waits only for the authoritative aggregates supplied by reposit
   assert.match(wait, /preview_status_contexts/);
   assert.match(
     wait,
-    /gh workflow run preview\.yml.*--ref main -f "run_id=\$bound_run_id".*authorization=readiness.*ci_attempt=\$ci_attempt"/
+    /gh workflow run preview\.yml.*--ref main -f "run_id=\$bound_run_id".*"\$PREVIEW_INPUT".*ci_attempt=\$ci_attempt"/
   );
   assert.match(wait, /\.path == "\.github\/workflows\/ci\.yml"/);
   assert.match(wait, /deadline=\$\(\(SECONDS \+ 3600\)\)/);

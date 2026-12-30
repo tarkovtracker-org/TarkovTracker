@@ -18,7 +18,7 @@ import {
 } from '../preview/controller.mjs';
 import { deploymentRecordErrors, parseWranglerOutput } from '../preview/deployment.mjs';
 import { buildManifest, digestDirectory, manifestShapeErrors } from '../preview/manifest.mjs';
-import { readinessEligible } from '../preview/ready-policy.mjs';
+import { dependabotPreviewInput, readinessEligible } from '../preview/ready-policy.mjs';
 import { mergeRecordName } from '../preview/merge-record.mjs';
 import {
   ARTIFACT_NAME,
@@ -1047,6 +1047,30 @@ test('Dependabot readiness requires the bot, its branch, and an uncontrolled sam
     assert.equal(readinessEligible({ ...pull, ...change }, repo), false);
   }
   assert.equal(readinessEligible(pull, repo, { enabled: false }), false);
+});
+test('Dependabot binds a live enable and cannot cross a stop or borrow a later enable', async (t) => {
+  const context = workflowDispatchContext();
+  const comments = [previewRequestComment(1), previewRequestComment(2)];
+  const fake = fakeGithub(t, { comments });
+  const binding = () => dependabotPreviewInput(fake.github, context.repo, 42);
+  const field = await binding();
+  assert.equal(field, 'request_comment_id=1');
+  const inputs = { run_id: '900', ci_attempt: '1', ...Object.fromEntries([field.split('=')]) };
+  const pull = { user: { id: 49699333, type: 'Bot' } };
+  const f = await plan(t, context, { inputs, comments, pull });
+  assert.equal(f.decision.previewAuthorization, 'request');
+  assert.equal(f.decision.action, 'deploy');
+  f.state.comments.push(previewRequestComment(3, '/preview stop'));
+  await assert.rejects(verifyForDeploy({ ...f, context, destination: tempDir(t) }), /revoked/);
+  fake.state.comments = [...comments.slice(0, 2), previewRequestComment(3, '/preview stop')];
+  await assert.rejects(binding(), /stopped/);
+  fake.state.comments.push(previewRequestComment(4));
+  assert.equal(await binding(), 'request_comment_id=4');
+  const stale = await plan(t, context, { inputs, comments: fake.state.comments, pull });
+  assert.equal(stale.decision.action, 'fail');
+  assert.match(stale.decision.description, /revoked or superseded/);
+  fake.state.comments = [];
+  assert.equal(await binding(), 'authorization=readiness');
 });
 test('Dependabot pins verified PR CI across main movement without a second dispatcher', async (t) => {
   const branch = 'dependabot/npm_and_yarn/nuxt-ecosystem-123';

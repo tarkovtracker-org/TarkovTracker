@@ -1,4 +1,10 @@
-import { previewRolloutStart } from './request-authorization.mjs';
+import { previewRolloutStart, previewGrant, readPreviewRequest } from './request-authorization.mjs';
+export async function dependabotPreviewInput(github, repo, number) {
+  const request = await readPreviewRequest(github, repo, number);
+  if (!request) return 'authorization=readiness';
+  if (!request.enabled) throw new Error('Dependabot preview stopped by a maintainer.');
+  return `request_comment_id=${previewGrant(request).commentId}`;
+}
 /** Automation-owned candidates retain their dedicated dispatchers. */
 export function readinessEligible(pull, repo, request) {
   const current = pull ?? {};
