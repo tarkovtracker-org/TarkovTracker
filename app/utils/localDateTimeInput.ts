@@ -9,7 +9,38 @@ export function toLocalDateTimeInput(time: number | null | undefined): string {
   // East of UTC the shift can step past the Date range near its limits.
   return isRenderableTime(shifted) ? new Date(shifted).toISOString().slice(0, 19) : '';
 }
+const LOCAL_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/;
+type LocalDateParts = [number, number, number, number, number, number, number];
+function localParts(date: Date): number[] {
+  return [
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+    date.getMilliseconds(),
+  ];
+}
+function parseLocalDateParts(value: string): LocalDateParts | null {
+  const match = LOCAL_DATE_TIME.exec(value);
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second = '0', fraction = ''] = match;
+  return [
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour),
+    Number(minute),
+    Number(second),
+    Number(fraction.padEnd(3, '0')),
+  ];
+}
 /** Parses a `datetime-local` value as local time; empty input is `undefined`, bad input is NaN. */
 export function fromLocalDateTimeInput(value: string): number | undefined {
-  return value ? Date.parse(value) : undefined;
+  if (!value) return undefined;
+  const parts = parseLocalDateParts(value);
+  if (!parts) return NaN;
+  const date = new Date(...parts);
+  return localParts(date).every((part, index) => part === parts[index]) ? date.getTime() : NaN;
 }

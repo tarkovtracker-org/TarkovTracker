@@ -88,18 +88,24 @@ function mapMemberCategoryToEdition(memberCategory: unknown): number | null {
       return null;
   }
 }
+function isPlayerSkill(entry: { Id: string }): boolean {
+  return typeof entry?.Id === 'string' && !BOT_SKILLS.has(entry.Id);
+}
+function readSkills(entries: Array<{ Id: string; Progress: number }>): Record<string, number> {
+  const skills: Record<string, number> = {};
+  for (const entry of entries.filter(isPlayerSkill)) {
+    if (!Number.isFinite(entry.Progress) || entry.Progress < 0) continue;
+    skills[entry.Id] = Math.min(51, Math.floor(entry.Progress / 100));
+  }
+  return skills;
+}
+function readPrestigeLevel(value = 0): number {
+  return Number.isFinite(value) ? Math.max(0, Math.min(6, Math.floor(value))) : 0;
+}
 export function parseTarkovDevProfile(data: unknown): ParseResult {
   if (!validateTarkovDevProfile(data)) {
     return { ok: false, error: 'Invalid tarkov.dev profile format' };
   }
-  const skills: Record<string, number> = {};
-  for (const entry of data.skills.Common) {
-    if (!entry || typeof entry.Id !== 'string' || typeof entry.Progress !== 'number') continue;
-    if (BOT_SKILLS.has(entry.Id)) continue;
-    skills[entry.Id] = Math.min(51, Math.floor(entry.Progress / 100));
-  }
-  const prestigeRaw = typeof data.info.prestigeLevel === 'number' ? data.info.prestigeLevel : 0;
-  const prestigeLevel = Math.max(0, Math.min(6, Math.floor(prestigeRaw)));
   return {
     ok: true,
     data: {
@@ -107,8 +113,8 @@ export function parseTarkovDevProfile(data: unknown): ParseResult {
       displayName: typeof data.info.nickname === 'string' ? data.info.nickname : '',
       pmcFaction: normalizePMCFaction(data.info.side),
       totalXP: data.info.experience,
-      prestigeLevel,
-      skills,
+      prestigeLevel: readPrestigeLevel(data.info.prestigeLevel),
+      skills: readSkills(data.skills.Common),
       achievementIds: readAchievementIds(data.achievements),
       seasonalModifierIds: readModifierIds(data.selectedSeasonalPerkIds),
       gameEditionGuess: mapMemberCategoryToEdition(data.info.memberCategory),

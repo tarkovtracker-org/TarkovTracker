@@ -144,6 +144,21 @@ describe('parseTarkovDevProfile', () => {
     expect(result.data.skills.Endurance).toBe(4);
     expect(result.data.skills.Strength).toBe(6);
   });
+  it('skips negative and non-finite progress while keeping valid skill levels', () => {
+    const profile = buildValidProfile({
+      skills: {
+        Common: [
+          { Id: 'Strength', Progress: -1 },
+          { Id: 'Health', Progress: NaN },
+          { Id: 'Vitality', Progress: Infinity },
+          { Id: 'Pistol', Progress: 0 },
+          { Id: 'Endurance', Progress: 5200 },
+        ],
+      },
+    });
+    const result = parseTarkovDevProfile(profile);
+    expect(result.ok && result.data.skills).toEqual({ Pistol: 0, Endurance: 51 });
+  });
   it('filters out bot skills', () => {
     const result = parseTarkovDevProfile(buildValidProfile());
     expect(result.ok).toBe(true);
@@ -273,6 +288,12 @@ describe('parseTarkovDevProfile', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.prestigeLevel).toBe(6);
+  });
+  it.each([NaN, Infinity, -Infinity])('defaults non-finite prestige %s to 0', (prestigeLevel) => {
+    const profile = buildValidProfile();
+    profile.info.prestigeLevel = prestigeLevel;
+    const result = parseTarkovDevProfile(profile);
+    expect(result.ok && result.data.prestigeLevel).toBe(0);
   });
   it('defaults prestige to 0 when missing', () => {
     const profile = buildValidProfile({
