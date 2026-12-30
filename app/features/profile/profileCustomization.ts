@@ -104,9 +104,13 @@ const writeProfileCustomization = (ownerKey: string, value: ProfileCustomization
  */
 export const useProfileCustomization = (ownerKey: Ref<string>) => {
   const customization = ref<ProfileCustomization>(readProfileCustomization(ownerKey.value));
-  watch(ownerKey, (key) => {
-    customization.value = readProfileCustomization(key);
-  });
+  watch(
+    ownerKey,
+    (key) => {
+      customization.value = readProfileCustomization(key);
+    },
+    { flush: 'sync' }
+  );
   const update = (patch: Partial<ProfileCustomization>): void => {
     customization.value = sanitizeProfileCustomization({ ...customization.value, ...patch });
     writeProfileCustomization(ownerKey.value, customization.value);

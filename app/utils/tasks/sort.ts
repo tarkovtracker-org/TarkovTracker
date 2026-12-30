@@ -105,23 +105,16 @@ function getDirectionFactor(direction: TaskSortDirection): number {
   return direction === 'desc' ? -1 : 1;
 }
 /**
- * Compare two strings for sorting
- */
-function compareStrings(a: string, b: string, factor: number): number {
-  return a.localeCompare(b) * factor;
-}
-/**
  * Compare two numbers for sorting
  */
 function compareNumbers(a: number, b: number, factor: number): number {
   return (a - b) * factor;
 }
-/** Lowercased name used for alphabetical ordering; a missing name sorts as empty. */
-const getTaskSortName = (task: Task): string => task.name?.toLowerCase() ?? '';
-/** Final tie-breakers of every sort mode: name, then ID, both in the sort direction. */
-const compareByNameThenId = (a: Task, b: Task, factor: number): number =>
-  compareStrings(getTaskSortName(a), getTaskSortName(b), factor) ||
-  compareStrings(a.id, b.id, factor);
+const createNameComparator = (factor: number, locale?: string) => {
+  const collator = new Intl.Collator(locale, { sensitivity: 'base' });
+  return (a: Task, b: Task): number =>
+    (collator.compare(a.name ?? '', b.name ?? '') || a.id.localeCompare(b.id)) * factor;
+};
 /** Compares one numeric sort key; `undefined` means a tie, so the next criterion decides. */
 const compareNumericKeys = (valueA: number, valueB: number, factor: number): number | undefined =>
   valueA !== valueB ? compareNumbers(valueA, valueB, factor) : undefined;
@@ -129,11 +122,13 @@ const compareNumericKeys = (valueA: number, valueB: number, factor: number): num
 function sortTasksByNumericKey(
   tasks: Task[],
   getKey: (task: Task) => number,
-  direction: TaskSortDirection
+  direction: TaskSortDirection,
+  locale?: string
 ): Task[] {
   const factor = getDirectionFactor(direction);
+  const compareNames = createNameComparator(factor, locale);
   return [...tasks].sort(
-    (a, b) => compareNumericKeys(getKey(a), getKey(b), factor) ?? compareByNameThenId(a, b, factor)
+    (a, b) => compareNumericKeys(getKey(a), getKey(b), factor) ?? compareNames(a, b)
   );
 }
 /** Trader list position; tasks without a known trader share `defaultOrder`. */
@@ -151,23 +146,32 @@ const getTraderSortOrder = (
 export function sortTasksByImpact(
   tasks: Task[],
   data: ImpactScoreData,
-  direction: TaskSortDirection
+  direction: TaskSortDirection,
+  locale?: string
 ): Task[] {
   const impactScores = buildImpactScores(tasks, data);
-  return sortTasksByNumericKey(tasks, (task) => impactScores.get(task.id) ?? 0, direction);
+  return sortTasksByNumericKey(tasks, (task) => impactScores.get(task.id) ?? 0, direction, locale);
 }
 /**
  * Sort tasks alphabetically by name
  */
-export function sortTasksByName(tasks: Task[], direction: TaskSortDirection): Task[] {
+export function sortTasksByName(
+  tasks: Task[],
+  direction: TaskSortDirection,
+  locale?: string
+): Task[] {
   const factor = getDirectionFactor(direction);
-  return [...tasks].sort((a, b) => compareByNameThenId(a, b, factor));
+  return [...tasks].sort(createNameComparator(factor, locale));
 }
 /**
  * Sort tasks by minimum player level requirement
  */
-export function sortTasksByLevel(tasks: Task[], direction: TaskSortDirection): Task[] {
-  return sortTasksByNumericKey(tasks, (task) => task.minPlayerLevel ?? 0, direction);
+export function sortTasksByLevel(
+  tasks: Task[],
+  direction: TaskSortDirection,
+  locale?: string
+): Task[] {
+  return sortTasksByNumericKey(tasks, (task) => task.minPlayerLevel ?? 0, direction, locale);
 }
 /**
  * Sort tasks by trader (using trader order), then level, then name
@@ -178,16 +182,17 @@ export function sortTasksByTrader(
   defaultOrder: number,
   direction: TaskSortDirection,
   evaluations?: TaskEvaluationMap,
-  teamIds: string[] = ['self']
+  teamIds: string[] = ['self'],
+  locale?: string
 ): Task[] {
   const factor = getDirectionFactor(direction);
+  const compareNames = createNameComparator(factor, locale);
   const traderOrder = (task: Task) => getTraderSortOrder(task, traderOrderMap, defaultOrder);
   return [...tasks].sort(
     (a, b) =>
       compareNumericKeys(traderOrder(a), traderOrder(b), factor) ??
       compareNumericKeys(getTaskTraderLoyaltyLevel(a), getTaskTraderLoyaltyLevel(b), factor) ??
-      (compareProgression(a.id, b.id, evaluations, teamIds, factor) ||
-        compareByNameThenId(a, b, factor))
+      (compareProgression(a.id, b.id, evaluations, teamIds, factor) || compareNames(a, b))
   );
 }
 /**
@@ -196,21 +201,23 @@ export function sortTasksByTrader(
 export function sortTasksByTeammatesAvailable(
   tasks: Task[],
   data: TeammateAvailabilityData,
-  direction: TaskSortDirection
+  direction: TaskSortDirection,
+  locale?: string
 ): Task[] {
   const counts = buildTeammateAvailableCounts(tasks, data);
-  return sortTasksByNumericKey(tasks, (task) => counts.get(task.id) ?? 0, direction);
+  return sortTasksByNumericKey(tasks, (task) => counts.get(task.id) ?? 0, direction, locale);
 }
 /**
  * Sort tasks by XP reward
  */
-function sortTasksByXp(tasks: Task[], direction: TaskSortDirection): Task[] {
-  return sortTasksByNumericKey(tasks, (task) => task.experience ?? 0, direction);
+function sortTasksByXp(tasks: Task[], direction: TaskSortDirection, locale?: string): Task[] {
+  return sortTasksByNumericKey(tasks, (task) => task.experience ?? 0, direction, locale);
 }
 /**
  * Configuration for the sortTasks function
  */
 export interface SortTasksConfig {
+  locale?: string;
   evaluations?: TaskEvaluationMap;
   teamIds?: string[];
   progressData: ImpactScoreData & TeammateAvailabilityData;
@@ -230,32 +237,27 @@ export function sortTasks(
   direction: TaskSortDirection,
   config: SortTasksConfig
 ): Task[] {
-  switch (mode) {
-    case 'alphabetical':
-      return sortTasksByName(tasks, direction);
-    case 'level':
-      return sortTasksByLevel(tasks, direction);
-    case 'progression':
-      return sortTasksByProgression(tasks, direction, config.evaluations, config.teamIds);
-    case 'impact':
-      return sortTasksByImpact(tasks, config.progressData, direction);
-    case 'trader':
-      return sortTasksByTrader(
+  const { locale, evaluations, teamIds, progressData } = config;
+  const sorters: Record<TaskSortMode, () => Task[]> = {
+    alphabetical: () => sortTasksByName(tasks, direction, locale),
+    level: () => sortTasksByLevel(tasks, direction, locale),
+    progression: () => sortTasksByProgression(tasks, direction, evaluations, teamIds, locale),
+    impact: () => sortTasksByImpact(tasks, progressData, direction, locale),
+    trader: () =>
+      sortTasksByTrader(
         tasks,
         config.traderOrderMap,
         config.defaultTraderOrder,
         direction,
-        config.evaluations,
-        config.teamIds
-      );
-    case 'teammates':
-      return sortTasksByTeammatesAvailable(tasks, config.progressData, direction);
-    case 'xp':
-      return sortTasksByXp(tasks, direction);
-    case 'none':
-    default:
-      return direction === 'desc' ? [...tasks].reverse() : [...tasks];
-  }
+        evaluations,
+        teamIds,
+        locale
+      ),
+    teammates: () => sortTasksByTeammatesAvailable(tasks, progressData, direction, locale),
+    xp: () => sortTasksByXp(tasks, direction, locale),
+    none: () => (direction === 'desc' ? [...tasks].reverse() : [...tasks]),
+  };
+  return (sorters[mode] ?? sorters.none)();
 }
 /** Only this task's trader LL participates in trader grouping; LL is not a universal difficulty. */
 const getTaskTraderLoyaltyLevel = (task: Task): number =>
@@ -341,13 +343,13 @@ export const sortTasksByProgression = (
   tasks: Task[],
   direction: TaskSortDirection,
   evaluations?: TaskEvaluationMap,
-  teamIds: string[] = ['self']
+  teamIds: string[] = ['self'],
+  locale?: string
 ): Task[] => {
   const factor = getDirectionFactor(direction);
+  const compareNames = createNameComparator(factor, locale);
   return [...tasks].sort(
-    (a, b) =>
-      compareProgression(a.id, b.id, evaluations, teamIds, factor) ||
-      compareByNameThenId(a, b, factor)
+    (a, b) => compareProgression(a.id, b.id, evaluations, teamIds, factor) || compareNames(a, b)
   );
 };
 export interface TaskImpactData {

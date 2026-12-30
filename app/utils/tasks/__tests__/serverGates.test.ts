@@ -470,3 +470,37 @@ describe('informational task pools', () => {
     });
   });
 });
+describe('questPool gates', () => {
+  const pool = (overrides: Record<string, unknown> = {}): Task => ({
+    id: 'target',
+    otherRequirements: normalizeOtherRequirements([
+      {
+        type: 'questPool',
+        id: 'condition',
+        variableId: 'counter',
+        compareMethod: '>=',
+        value: 3,
+        quests: ['a', 'b', 'c'],
+        ...overrides,
+      },
+    ]),
+  });
+  it('is the same gate as globalVariable, so saved confirmations still apply', () => {
+    expect(pool().otherRequirements).toEqual(gate().otherRequirements);
+    expect(otherRequirementsSignature(pool())).toBe(otherRequirementsSignature(gate()));
+    expect(evaluate(pool(), { confirmations: confirmed(gate()) }).available).toBe(true);
+    expect(evaluate(pool(), { globalVariables: { counter: 3 } }).available).toBe(true);
+  });
+  it('never derives progress from the upstream quest list', () => {
+    const completions = { a: { complete: true }, b: { complete: true }, c: { complete: true } };
+    expect(evaluate(pool(), { completions }).blockers[0]?.type).toBe('global_variable_unknown');
+  });
+  it.each([{ variableId: undefined }, { value: '3' }, { compareMethod: 'atLeast' }])(
+    'stays unsupported when malformed: %j',
+    (overrides) => {
+      const task = pool(overrides);
+      expect(task.otherRequirements).toEqual([{ type: 'unknown', upstreamType: 'questPool' }]);
+      expect(evaluate(task, { globalVariables: { counter: 3 } }).available).toBe(false);
+    }
+  );
+});
