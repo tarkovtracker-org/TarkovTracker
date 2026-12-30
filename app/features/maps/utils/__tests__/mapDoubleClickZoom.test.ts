@@ -126,6 +126,7 @@ describe('attachDoubleClickZoom', () => {
   });
   it.each([
     ['separate single clicks', [1, 1], 600, {}],
+    ['quick mouse clicks the browser counts as separate', [1, 1, 1, 1], 100, {}],
     ['clicks from the keyboard cursor', [1, 1], 50, { pointerType: '' }],
     ['a secondary button', [1, 2], 50, { button: 2 }],
     ['activation without a pointer', [0, 0], 50, {}],
@@ -135,6 +136,20 @@ describe('attachDoubleClickZoom', () => {
     clickAll(details, gap, init);
     vi.advanceTimersByTime(1000);
     expect(map.calls).toEqual([]);
+  });
+  it.each([
+    ['pairs touch taps', 'touch', 1.25],
+    ['leaves single mouse clicks alone', 'mouse', 1],
+  ])('%s when clicks carry no pointer type', (_name, pointerType, zoom) => {
+    const map = createMap();
+    attach(map);
+    for (let tap = 0; tap < 2; tap += 1) {
+      container.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType }));
+      container.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      vi.advanceTimersByTime(200);
+    }
+    vi.advanceTimersByTime(1000);
+    expect(map.zoom).toBe(zoom);
   });
   it('does not pair taps that land apart', () => {
     const map = createMap();

@@ -25,12 +25,14 @@ const TAP_PAIR_MS = 300;
 const TAP_PAIR_DISTANCE = 30;
 const isNear = (click: MouseEvent, last: Click) =>
   Math.hypot(click.clientX - last.x, click.clientY - last.y) <= TAP_PAIR_DISTANCE;
-const isPointerClick = (click: MouseEvent) => Boolean((click as PointerEvent).pointerType);
 const isQuickRepeat = (click: MouseEvent, last: Click) =>
-  isPointerClick(click) && click.timeStamp - last.time <= TAP_PAIR_MS && isNear(click, last);
+  click.timeStamp - last.time <= TAP_PAIR_MS && isNear(click, last);
+/** Two single mouse clicks are not a pair, but a streak whose count the browser restarts goes on. */
+const canPairByHand = (pointer: string, last: Click) =>
+  pointer === 'mouse' ? last.count > 1 : pointer !== '';
 /** The system's own double-click speed decides mouse streaks; quick taps are paired by hand. */
-const continuesStreak = (click: MouseEvent, last: Click) =>
-  click.detail > 1 || isQuickRepeat(click, last);
+const continuesStreak = (click: MouseEvent, last: Click, pointer: string) =>
+  click.detail > 1 || (canPairByHand(pointer, last) && isQuickRepeat(click, last));
 /** Popups and buttons on the map opt out of map clicks with Leaflet's own marker property. */
 function isClickDisabled(target: EventTarget | null, container: HTMLElement): boolean {
   let element = target instanceof Element ? target : null;
@@ -43,12 +45,18 @@ function isClickDisabled(target: EventTarget | null, container: HTMLElement): bo
 /** Counts a click streak; returns true for every second click. */
 function createClickPairCounter() {
   let last: Click | undefined;
+  let pressedWith = '';
   return {
+    /** Safari before 18.2 leaves the pointer type off clicks, but not off presses. */
+    notePress: (press: PointerEvent) => {
+      pressedWith = press.pointerType;
+    },
     reset: () => {
       last = undefined;
     },
     completesPair: (click: MouseEvent): boolean => {
-      const count = last && continuesStreak(click, last) ? last.count + 1 : 1;
+      const pointer = (click as PointerEvent).pointerType ?? pressedWith;
+      const count = last && continuesStreak(click, last, pointer) ? last.count + 1 : 1;
       last = { x: click.clientX, y: click.clientY, time: click.timeStamp, count };
       return count % 2 === 0;
     },
@@ -125,11 +133,13 @@ export function attachDoubleClickZoom(
   };
   const detach = () => {
     queue.clear();
+    container.removeEventListener('pointerdown', pairs.notePress, true);
     container.removeEventListener('click', onClick);
     instance.off('zoomend', queue.onZoomEnd);
     instance.off('dragstart', queue.clear);
     instance.off('unload', detach);
   };
+  container.addEventListener('pointerdown', pairs.notePress, true);
   container.addEventListener('click', onClick);
   instance.on('zoomend', queue.onZoomEnd);
   instance.on('dragstart', queue.clear);
