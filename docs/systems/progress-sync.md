@@ -179,6 +179,10 @@ each reconnect read: nothing when unchanged, or only the modes saved elsewhere. 
 an unsaved edit and a change to another mode both survive, and that version filters omit only exact
 matches in all three modes.
 
+`task-item-names.signed-in.mjs` shares the suite's app and Chromium but stays signed out. With a
+fixture catalog it checks, in seven languages from 320 to 768px, that task rows show whole item
+names and keep their controls inside the row.
+
 ### Invariants
 
 #### Merge and acknowledgement
