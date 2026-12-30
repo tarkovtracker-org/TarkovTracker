@@ -3232,3 +3232,33 @@ test('a reused queue CI run without a build fails clearly when the reuse proof l
   assert.match(decision.description, /no longer reusable \(Queue tree differs.*re-enqueue/);
   assert.equal(f.state.dispatches.length, 0);
 });
+test('a rerun that lands during the final readiness check blocks the upload', async (t) => {
+  const context = workflowDispatchContext();
+  const inputs = { run_id: '900', ci_attempt: '1', authorization: 'readiness' };
+  const pull = {
+    user: { id: 49699333, type: 'Bot' },
+    head: { sha: HEAD, ref: 'dependabot/npm_and_yarn/group', repo: { full_name: REPO_NAME } },
+  };
+  const f = await plan(t, context, { inputs, pull });
+  assert.equal(f.decision.action, 'deploy');
+  const { getWorkflowRun } = f.github.rest.actions;
+  let reads = 0;
+  let rerunFrom = Infinity;
+  f.github.rest.actions.getWorkflowRun = async (params) => {
+    const response = await getWorkflowRun(params);
+    reads += 1;
+    return reads < rerunFrom ? response : { data: { ...response.data, run_attempt: 2 } };
+  };
+  await verifyForDeploy({ ...f, context, destination: tempDir(t) });
+  const total = reads;
+  assert.ok(total > 1);
+  for (let call = 1; call <= total; call += 1) {
+    reads = 0;
+    rerunFrom = call;
+    await assert.rejects(
+      verifyForDeploy({ ...f, context, destination: tempDir(t) }),
+      /attempt|expected/,
+      `rerun visible from read ${call} of ${total}`
+    );
+  }
+});

@@ -161,7 +161,7 @@ function disabledPreviewMessage(request) {
   // The bot receipt proves this stop was accepted after verifying the author's maintain/admin
   // access, so it stays a revocation barrier even if the author later loses the role.
   const receipt = request.stopCommentId ? `\n${previewStopReceipt(request.stopCommentId)}` : '';
-  return `Preview opt-in disabled for this PR. Comment \`/preview\` to enable it again. Dependabot keeps its separate automation.${receipt}`;
+  return `Preview opt-in disabled for this PR. Comment \`/preview\` to enable it again. A Dependabot PR's preview request and auto-merge stay blocked until then.${receipt}`;
 }
 function dependabotPreviewMessage(request, runs) {
   const current = request.ciRunId
