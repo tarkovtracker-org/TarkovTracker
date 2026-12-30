@@ -54,6 +54,19 @@ describe('useStorylineRouteFocus', () => {
       query: { tab: 'main' },
     });
   });
+  it('never focuses the superseded chapter', async () => {
+    const stale = addObjective('other', 'unused');
+    stale.id = 'storyline-chapter-other';
+    const latest = addObjective('tour', 'visit');
+    router.route.query = { chapter: 'other' };
+    const wrapper = mountFocus();
+    onTestFinished(() => wrapper.unmount());
+    router.route.query = { chapter: 'tour', objective: 'visit' };
+    await nextTick();
+    await nextTick();
+    expect(stale.scrollIntoView).not.toHaveBeenCalled();
+    expect(latest.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
   it('cancels pending focus on unmount even if the target remains in the document', async () => {
     const row = addObjective('tour', 'talk');
     router.route.query = { chapter: 'tour', objective: 'talk' };
