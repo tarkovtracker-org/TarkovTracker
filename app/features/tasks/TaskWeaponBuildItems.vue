@@ -3,9 +3,15 @@
     <div
       v-for="need in needs"
       :key="need.id"
-      class="border-line flex w-full min-w-0 items-center gap-2 rounded-md border bg-white/5 px-1.5 py-1"
+      class="border-line flex w-full min-w-0 flex-wrap items-center gap-2 rounded-md border bg-white/5 px-1.5 py-1"
     >
-      <ObjectiveItemDisplay :primary-item="need.item" :fallback-name="need.item?.name ?? ''" />
+      <!-- A checkbox stays beside the name; the wider counter moves below it in tight rows. -->
+      <div
+        class="flex min-w-0 flex-1 items-center gap-2"
+        :class="{ 'basis-68': neededCountOf(need) > 1 }"
+      >
+        <ObjectiveItemDisplay :primary-item="need.item" :fallback-name="need.item?.name ?? ''" />
+      </div>
       <div class="ml-auto shrink-0">
         <input
           v-if="neededCountOf(need) === 1"
