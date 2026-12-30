@@ -44,6 +44,7 @@ const datasetData = {
   }),
   'map-spawns': () => ({ maps: [{ id: 'head-map', spawns: [] }] }),
   achievements: () => ({ achievements: [{ id: '6512ea46f7a078264a4376e4', name: 'Achievement' }] }),
+  market: () => ({ flea: {}, items: [{ id: 'head-item' }], barters: [], crafts: [] }),
 };
 const overlay = { ...identity, generated, status: 'fresh', unconsumedSections: [] };
 const overlayHeaders = {

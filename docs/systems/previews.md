@@ -254,9 +254,10 @@ still needs current revision evidence.
   with Supabase, make a real profile public, or validate cloud sync. The separate signed-in browser suite
   uses disposable Supabase to verify persistence and sync.
 - Preview `TARKOV_DATA` binds a dedicated namespace shared by all preview branches,
-  separate from production. After each complete production precompute, the trusted
+  separate from production. After each full production precompute run, the trusted
   12-hour schedule copies the published release into preview. It checks the
-  complete set of 49 immutable objects and all three English imports, reads back
+  set of 52 immutable objects (an optional `market` scope may be absent) and all three
+  English imports, reads back
   every preview write, and activates the manifest last. The workflow can also be
   dispatched on `main` with `previewOnly` and empty language/mode filters to
   refresh this namespace from the current production release. Writer credentials

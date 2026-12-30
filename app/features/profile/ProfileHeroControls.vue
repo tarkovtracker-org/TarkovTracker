@@ -1,7 +1,7 @@
 <template>
   <div class="flex w-full shrink-0 flex-col gap-2.5 lg:w-auto lg:min-w-75 lg:items-end">
     <div
-      class="border-line bg-surface-950/60 flex w-full overflow-hidden rounded-md border"
+      class="border-line bg-surface-950/60 grid w-full grid-cols-4 overflow-hidden rounded-md border"
       role="group"
       :aria-label="t('page.profile.mode_toggle_label')"
     >
@@ -12,12 +12,15 @@
         :aria-pressed="selectedMode === item.mode"
         :disabled="!canSelectMode(item.mode)"
         :data-profile-mode="item.mode"
-        class="flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        class="flex min-h-8 min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold uppercase transition-colors last:col-span-2 focus:z-10 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:flex-row"
         :class="[item.focusClass, item.activeClass]"
         @click="emit('selectMode', item.mode)"
       >
-        <GameModeBadge :mode="item.mode" class="-my-1" />
-        <span class="leading-none">{{ item.label }}</span>
+        <GameModeBadge :active="selectedMode === item.mode" :mode="item.mode" class="-my-1" />
+        <span class="min-w-0 leading-none wrap-anywhere">
+          {{ item.label }}
+          <SeasonIdentity v-if="item.mode === GAME_MODES.SEASONAL" class="font-ui" />
+        </span>
       </button>
     </div>
     <div class="flex w-full flex-wrap items-center justify-end gap-2">
@@ -73,7 +76,8 @@
 </template>
 <script setup lang="ts">
   import GameModeBadge from '@/components/GameModeBadge.vue';
-  import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
+  import SeasonIdentity from '@/components/SeasonIdentity.vue';
+  import { ACTIVE_SEASON_UI, GAME_MODES, type GameMode } from '@/utils/constants';
   const props = defineProps<{
     selectedMode: GameMode;
     pvpToggleClass: string;
@@ -122,8 +126,8 @@
     },
     {
       mode: GAME_MODES.SEASONAL,
-      label: t('profile.season_short', { season: ACTIVE_SEASON_NUMBER }, 'S{season}'),
-      focusClass: 'focus:ring-warning-400',
+      label: t('game_settings.seasonal_label', 'Seasonal'),
+      focusClass: ACTIVE_SEASON_UI.focus,
       activeClass: props.seasonalToggleClass,
     },
   ]);

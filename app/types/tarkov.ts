@@ -180,6 +180,9 @@ export interface Craft {
     consumed: boolean;
   })[];
   rewardItems: ItemRequirement[];
+  /** Upstream's list was missing or partly unreadable, so the one above understates it. */
+  inputsUnreadable?: true;
+  questInputsUnreadable?: true;
 }
 export interface HideoutLevel {
   id: string;

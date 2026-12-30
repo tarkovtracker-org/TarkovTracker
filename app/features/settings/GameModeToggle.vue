@@ -10,7 +10,11 @@
       :aria-pressed="modelValue === option.value"
       @click="setMode(option.value)"
     >
-      <GameModeBadge :mode="option.value" class="-my-1" />
+      <GameModeBadge
+        :active="modelValue === option.value && !disabledModes.includes(option.value)"
+        :mode="option.value"
+        class="-my-1"
+      />
       <span
         class="flex min-h-7 min-w-0 items-center text-center leading-tight wrap-anywhere sm:min-h-0"
       >
@@ -21,7 +25,12 @@
 </template>
 <script setup lang="ts">
   import GameModeBadge from '@/components/GameModeBadge.vue';
-  import { GAME_MODES, TRACKING_GAME_MODES, type GameMode } from '@/utils/constants';
+  import {
+    ACTIVE_SEASON_UI,
+    GAME_MODES,
+    TRACKING_GAME_MODES,
+    type GameMode,
+  } from '@/utils/constants';
   const { t } = useI18n({ useScope: 'global' });
   defineOptions({
     name: 'GameModeToggle',
@@ -58,11 +67,7 @@
       inactive:
         'bg-transparent text-pve-500 light:text-pve-900 hover:bg-pve-950/50 light:hover:bg-pve-100',
     },
-    [GAME_MODES.SEASONAL]: {
-      active: 'bg-warning-700 text-warning-50',
-      inactive:
-        'bg-transparent text-warning-500 light:text-warning-800 hover:bg-warning-950/50 light:hover:bg-warning-100',
-    },
+    [GAME_MODES.SEASONAL]: ACTIVE_SEASON_UI,
   };
   const getModeClasses = (mode: GameMode) => {
     if (disabledModes.includes(mode))
