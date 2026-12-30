@@ -289,12 +289,15 @@ describe('parseTarkovDevProfile', () => {
     if (!result.ok) return;
     expect(result.data.prestigeLevel).toBe(6);
   });
-  it.each([NaN, Infinity, -Infinity])('defaults non-finite prestige %s to 0', (prestigeLevel) => {
-    const profile = buildValidProfile();
-    profile.info.prestigeLevel = prestigeLevel;
-    const result = parseTarkovDevProfile(profile);
-    expect(result.ok && result.data.prestigeLevel).toBe(0);
-  });
+  it.each([NaN, Infinity, -Infinity, -1, 2.5, null, '3'])(
+    'rejects explicit malformed prestige %s',
+    (prestigeLevel) => {
+      const profile = buildValidProfile();
+      Object.assign(profile.info, { prestigeLevel });
+      expect(validateTarkovDevProfile(profile)).toBe(false);
+      expect(parseTarkovDevProfile(profile).ok).toBe(false);
+    }
+  );
   it('defaults prestige to 0 when missing', () => {
     const profile = buildValidProfile({
       info: {

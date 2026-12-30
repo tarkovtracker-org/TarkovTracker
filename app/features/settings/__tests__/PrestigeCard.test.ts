@@ -632,6 +632,29 @@ describe('PrestigeCard', () => {
     expect(setPrestigeStartedAtMock).toHaveBeenCalledWith('pvp', Date.parse('2026-11-01T12:30:00'));
     expect(wrapper.find('[data-testid="prestige-start-time"] input').exists()).toBe(false);
   });
+  it('explains and blocks a start time skipped by a clock change', async () => {
+    vi.stubEnv('TZ', 'Europe/London');
+    try {
+      // Guards against a runner that ignores the zone change.
+      expect(new Date(2026, 2, 29, 1, 30).getHours()).toBe(2);
+      const wrapper = createWrapper();
+      await flushPromises();
+      await findButtonByText(wrapper, 'settings.prestige.start_time_set_cta')!.trigger('click');
+      const input = wrapper.find('[data-testid="prestige-start-time"] input');
+      const save = () => findButtonByText(wrapper, 'settings.prestige.start_time_save_cta')!;
+      await input.setValue('2026-03-29T01:30:00');
+      expect(wrapper.text()).toContain('settings.prestige.start_time_invalid_error');
+      expect(save().attributes('disabled')).toBeDefined();
+      await input.setValue('2026-03-29T02:30:00');
+      expect(wrapper.text()).not.toContain('settings.prestige.start_time_invalid_error');
+      expect(save().attributes('disabled')).toBeUndefined();
+      await input.setValue('');
+      expect(wrapper.text()).not.toContain('settings.prestige.start_time_invalid_error');
+      expect(setPrestigeStartedAtMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it('keeps the exact stored time when the editor is saved unchanged', async () => {
     const startedAt = Date.parse('2026-11-01T06:30:00.123Z');
     mockState.prestigeStartedAt = startedAt;

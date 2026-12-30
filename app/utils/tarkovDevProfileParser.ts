@@ -25,6 +25,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isValidTotalXP(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
+/**
+ * A missing prestige means none. A present one must be a whole number: reading a malformed value
+ * as 0 would lower saved prestige. `JSON.parse` turns overflow such as `1e309` into Infinity.
+ */
+function isValidPrestigeLevel(value: unknown): boolean {
+  return value === undefined || (Number.isInteger(value) && (value as number) >= 0);
+}
 export function validateTarkovDevProfile(data: unknown): data is {
   aid: number;
   achievements?: unknown;
@@ -48,6 +55,7 @@ export function validateTarkovDevProfile(data: unknown): data is {
   if (typeof info.nickname !== 'string' || info.nickname.trim().length === 0) return false;
   if (typeof info.side !== 'string') return false;
   if (!isValidTotalXP(info.experience)) return false;
+  if (!isValidPrestigeLevel(info.prestigeLevel)) return false;
   if (!isRecord(data.skills)) return false;
   if (!Array.isArray(data.skills.Common)) return false;
   return true;
@@ -99,9 +107,6 @@ function readSkills(entries: Array<{ Id: string; Progress: number }>): Record<st
   }
   return skills;
 }
-function readPrestigeLevel(value = 0): number {
-  return Number.isFinite(value) ? Math.max(0, Math.min(6, Math.floor(value))) : 0;
-}
 export function parseTarkovDevProfile(data: unknown): ParseResult {
   if (!validateTarkovDevProfile(data)) {
     return { ok: false, error: 'Invalid tarkov.dev profile format' };
@@ -113,7 +118,7 @@ export function parseTarkovDevProfile(data: unknown): ParseResult {
       displayName: typeof data.info.nickname === 'string' ? data.info.nickname : '',
       pmcFaction: normalizePMCFaction(data.info.side),
       totalXP: data.info.experience,
-      prestigeLevel: readPrestigeLevel(data.info.prestigeLevel),
+      prestigeLevel: Math.min(6, data.info.prestigeLevel ?? 0),
       skills: readSkills(data.skills.Common),
       achievementIds: readAchievementIds(data.achievements),
       seasonalModifierIds: readModifierIds(data.selectedSeasonalPerkIds),
