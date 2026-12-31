@@ -19,7 +19,7 @@ WITH api AS (
   ) ORDER BY n DESC) AS history FROM generate_series(1, 50) n
 )
 SELECT jsonb_build_object(
-  'level', 79, 'displayName', 'Boundary fixture', 'pmcFaction', 'USEC',
+  'level', 79, 'displayName', 'Boundary', 'pmcFaction', 'USEC',
   'prestigeLevel', 0, 'progressEpoch', 0, 'manualActivityEpoch', 0,
   'taskCompletions', (SELECT jsonb_object_agg(lpad(to_hex(n), 24, '0'),
     jsonb_build_object('complete', true, 'failed', false, 'manual', true,

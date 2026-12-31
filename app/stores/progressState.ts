@@ -21,6 +21,7 @@ import {
   TASK_ID_REGISTRY,
   type GameMode,
 } from '@/utils/constants';
+import { sanitizeDisplayName } from '@/utils/displayName';
 import {
   createDefaultOwnedProgressData,
   reconcileSeasonalProgressSeason,
@@ -176,14 +177,10 @@ export const getters = {
   playerLevel: (state: UserState) => () => getCurrentData(state).level ?? 1,
   getGameEdition: (state: UserState) => () => state.gameEdition ?? 1,
   getPMCFaction: (state: UserState) => () => getCurrentData(state).pmcFaction ?? 'USEC',
-  getDisplayName: (state: UserState) => () => {
-    const currentData = getCurrentData(state);
-    return currentData.displayName === '' ? null : (currentData.displayName ?? null);
-  },
-  getModeDisplayName: (state: UserState) => (mode: GameMode) => {
-    const modeData = state[mode];
-    return modeData.displayName === '' ? null : (modeData.displayName ?? null);
-  },
+  getDisplayName: (state: UserState) => () =>
+    sanitizeDisplayName(getCurrentData(state).displayName),
+  getModeDisplayName: (state: UserState) => (mode: GameMode) =>
+    sanitizeDisplayName(state[mode].displayName),
   getObjectiveCount: (state: UserState) => (objectiveId: string) =>
     getCurrentData(state)?.taskObjectives?.[objectiveId]?.count ?? 0,
   getHideoutPartCount: (state: UserState) => (objectiveId: string) =>
@@ -427,11 +424,11 @@ export const actions = {
   },
   setDisplayName(this: UserState, name: string | null) {
     const currentData = getCurrentData(this);
-    currentData.displayName = typeof name === 'string' ? name : null;
+    currentData.displayName = sanitizeDisplayName(name);
   },
   setModeDisplayName(this: UserState, mode: GameMode, name: string | null) {
     const modeData = this[mode];
-    modeData.displayName = typeof name === 'string' ? name : null;
+    modeData.displayName = sanitizeDisplayName(name);
   },
   setPrestigeLevel(this: UserState, level: number) {
     const currentData = getCurrentData(this);

@@ -19,7 +19,6 @@ mockNuxtImport('useRouter', () => () => ({
 mockNuxtImport('useNuxtApp', () => () => ({
   $supabase: {
     user: {
-      displayName: 'Admin',
       email: 'admin@example.com',
     },
   },

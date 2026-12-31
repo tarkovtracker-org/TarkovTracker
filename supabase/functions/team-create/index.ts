@@ -28,20 +28,14 @@ type CreateContext = {
   gameMode: TeamGameMode;
   joinCode: string;
   maxMembers: number;
-  name: string;
   req: Request;
   supabase: SupabaseClient;
   userId: string;
 };
 type PersistedCreateContext = CreateContext & { team: TeamRow };
-const validateTeamName = (req: Request, name: unknown): Response | null => {
-  if (typeof name !== 'string') return createErrorResponse('Team name cannot be empty', 400, req);
-  if (!name.trim()) return createErrorResponse('Team name cannot be empty', 400, req);
-  if (name.length > 100) {
-    return createErrorResponse('Team name cannot exceed 100 characters', 400, req);
-  }
-  return null;
-};
+// Members can read the unique name but nothing displays it. A requested name is ignored because
+// app versions before this change build it from the owner's login account name.
+const buildTeamName = () => `Team-${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
 const validateJoinCode = (req: Request, joinCode: string): Response | null => {
   if (joinCode.length < MIN_JOIN_CODE_LENGTH) {
     return createErrorResponse(
@@ -77,14 +71,10 @@ const parseCreateInput = async (
   userId: string
 ): Promise<MutationStep<CreateContext>> => {
   const { body, joinCode } = await readJoinCodeBody(req);
-  const fieldsError = validateRequiredFields(req, { ...body, join_code: joinCode }, [
-    'name',
-    'join_code',
-  ]);
+  const fieldsError = validateRequiredFields(req, { ...body, join_code: joinCode }, ['join_code']);
   if (fieldsError) return rejectMutationStep(fieldsError);
   const maxMembers = getMaxMembers(body.maxMembers);
   const validationError = [
-    validateTeamName(req, body.name),
     validateJoinCode(req, joinCode as string),
     validateMaxMembers(req, maxMembers),
   ].find(Boolean);
@@ -97,7 +87,6 @@ const parseCreateInput = async (
     gameMode,
     joinCode: joinCode as string,
     maxMembers: maxMembers as number,
-    name: body.name as string,
     req,
     supabase,
     userId,
@@ -131,7 +120,7 @@ const insertTeam = async (context: CreateContext): Promise<MutationStep<TeamRow>
     p_game_mode: context.gameMode,
     p_join_code: context.joinCode,
     p_max_members: context.maxMembers,
-    p_name: context.name.trim(),
+    p_name: buildTeamName(),
     p_owner_id: context.userId,
   });
   if (error || !data) {

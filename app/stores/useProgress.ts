@@ -19,6 +19,7 @@ import { usePreferencesStore } from '@/stores/usePreferences';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { useTeammateStores, useTeamStore } from '@/stores/useTeamStore';
 import { GAME_MODES, SPECIAL_STATIONS, type TaskState } from '@/utils/constants';
+import { getDefaultDisplayName, sanitizeDisplayName } from '@/utils/displayName';
 import { logger } from '@/utils/logger';
 import { perfEnd, perfStart } from '@/utils/perf';
 import { createDefaultOwnedProgressData } from '@/utils/progressSanitizers';
@@ -356,11 +357,15 @@ export const useProgressStore = defineStore('progress', () => {
     return teamId === $supabase.user?.id ? 'self' : teamId;
   };
   const storedDisplayName = (storeKey: string) =>
-    getGameModeData(teamStores.value[storeKey]).displayName;
+    sanitizeDisplayName(getGameModeData(teamStores.value[storeKey]).displayName);
   // Teammate profiles are the server-side source of truth; synced progress is the fallback.
   const teammateDisplayName = (teamId: string): string => {
     const profileName = teamStore.memberProfiles?.[teamId]?.displayName;
-    return profileName || storedDisplayName(teamId) || teamId.substring(0, 6);
+    return (
+      profileName ||
+      storedDisplayName(teamId) ||
+      getDefaultDisplayName(tarkovStore.getCurrentGameMode(), teamId)
+    );
   };
   const getDisplayName = (teamId: string): string => {
     const storeKey = getTeamIndex(teamId);

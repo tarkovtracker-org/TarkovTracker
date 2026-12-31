@@ -1,7 +1,3 @@
-import {
-  extractUserMetadataDisplayName,
-  extractUserMetadataUsername,
-} from '@tarkovtracker/progress-contracts/userMetadata';
 import type { User } from '@supabase/supabase-js';
 /**
  * User object structure for hydration.
@@ -11,8 +7,6 @@ export interface HydratableUser {
   id?: string | null;
   loggedIn: boolean;
   email?: string | null;
-  displayName?: string | null;
-  username?: string | null;
   /** Canonical profile image URL. */
   avatarUrl?: string | null;
   lastLoginAt?: string | null;
@@ -45,8 +39,6 @@ const signedOutFields = (user: HydratableUser): Partial<HydratableUser> => ({
   id: null,
   loggedIn: false,
   email: null,
-  displayName: null,
-  username: null,
   avatarUrl: null,
   lastLoginAt: null,
   createdAt: null,
@@ -69,23 +61,7 @@ const providerFields = (
     ? { providers: resolveLinkedProviders(appMetadata.providers, provider) }
     : {}),
 });
-const resolveNames = ({ userMetadata, provider }: SessionProfile, email: string | null) => {
-  try {
-    const username = extractUserMetadataUsername(userMetadata, email, provider) || null;
-    return {
-      username,
-      displayName: extractUserMetadataDisplayName(userMetadata, provider, username) || null,
-    };
-  } catch {
-    return { username: null, displayName: null };
-  }
-};
-const profileFields = (
-  sessionUser: User,
-  profile: SessionProfile,
-  email: string | null
-): Partial<HydratableUser> => ({
-  ...resolveNames(profile, email),
+const profileFields = (sessionUser: User, profile: SessionProfile): Partial<HydratableUser> => ({
   avatarUrl:
     nonEmptyStringOrNull(profile.userMetadata.avatar_url) ??
     nonEmptyStringOrNull(profile.userMetadata.picture),
@@ -97,7 +73,7 @@ const profileFields = (
  * This is the single source of truth for user hydration logic
  *
  * Fields are written in a fixed order so synchronous watchers on a reactive user see the same
- * sequence; names derive from the email as stored on the user object.
+ * sequence. The provider's account name is deliberately not read: the app never needs it.
  */
 export function hydrateUserFromSession(user: HydratableUser, sessionUser: User | null): void {
   if (!sessionUser || typeof sessionUser !== 'object') {
@@ -109,5 +85,5 @@ export function hydrateUserFromSession(user: HydratableUser, sessionUser: User |
   user.loggedIn = true;
   user.email = stringOrNull(sessionUser.email);
   Object.assign(user, providerFields(user, profile));
-  Object.assign(user, profileFields(sessionUser, profile, user.email));
+  Object.assign(user, profileFields(sessionUser, profile));
 }

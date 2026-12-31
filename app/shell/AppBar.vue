@@ -158,6 +158,7 @@
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { GAME_MODES } from '@/utils/constants';
+  import { getDefaultDisplayName } from '@/utils/displayName';
   import { DEFAULT_KEYBINDS } from '@/utils/keybinds';
   const COMPACT_UTILITIES_BREAKPOINT_PX = 440;
   const { t, te } = useI18n({ useScope: 'global' });
@@ -274,11 +275,9 @@
     const fallbackLabel = t('app_bar.user_label');
     const hiddenLabel = t('app_bar.hidden_label');
     if (preferencesStore.getStreamerMode) return hiddenLabel;
-    const displayName = tarkovStore.getDisplayName();
-    if (displayName && displayName.trim() !== '') {
-      return displayName;
-    }
-    return $supabase.user.displayName || $supabase.user.username || fallbackLabel;
+    const { id } = $supabase.user;
+    const generatedName = id ? getDefaultDisplayName(tarkovStore.getCurrentGameMode(), id) : null;
+    return tarkovStore.getDisplayName() || generatedName || fallbackLabel;
   });
   const { width } = useWindowSize();
   const compactUtilities = computed(() => width.value < COMPACT_UTILITIES_BREAKPOINT_PX);

@@ -13,8 +13,6 @@ const mockSupabase = reactive({
     id: '',
     loggedIn: false,
     avatarUrl: '',
-    displayName: '',
-    username: '',
   },
   signOut: vi.fn(),
 });
@@ -235,8 +233,6 @@ describe('AppBar locale switching', () => {
     mockTarkovStore.getDisplayName.mockClear();
     mockTarkovStore.getDisplayName.mockReturnValue('');
     mockSupabase.user.id = '';
-    mockSupabase.user.displayName = '';
-    mockSupabase.user.username = '';
     mockSupabase.user.loggedIn = false;
     mockSupabase.signOut.mockClear();
     mockToast.add.mockClear();
@@ -548,6 +544,14 @@ describe('AppBar workspace and supporter controls', () => {
       await img.trigger('error');
       await flushPromises();
       expect(img.attributes('src')).toBe('/img/default-avatar.svg');
+      wrapper.unmount();
+    });
+    it('shows a generated name, not the login account name, until one is chosen', async () => {
+      mockSupabase.user.id = '1a2b3c4d-0000';
+      Object.assign(mockSupabase.user, { displayName: 'Jane Doe', username: 'jane' });
+      const wrapper = await mountAppBar();
+      const nameSpan = wrapper.get('button[aria-label="navigation_drawer.account_menu"] span');
+      expect(nameSpan.text()).toBe('PVP-PMC-1a2b3c');
       wrapper.unmount();
     });
     it('exposes the full display name as a title attribute on the truncated account label', async () => {

@@ -91,6 +91,14 @@ path.
 - Team actions and invite links are unavailable until the active team row has loaded and its ID
   matches the mode-specific system-store team ID; stale owner or join-code state is never combined
   with another team's ID.
+- A login account's provider name or email is never used as a player name. Display names are up to 15
+  letters, digits, `-` or `_`: `sanitizeDisplayName` (`app/utils/displayName.ts`), the API gateway,
+  and `sanitize_user_progress_mode_data` treat anything else as unset. A player without a name is
+  shown as `<PVP|PVE|SZN>-PMC-<first six characters of the user ID>`, generated on read and not
+  stored. `read_api_team_progress` keeps `fallback_display_name` as `null` for older gateways.
+- Members can read `teams.name`, but nothing displays it. `team-create` ignores a requested name and
+  stores a random `Team-` name. `scripts/ops/replace-team-names.sql` replaces names saved before that;
+  run it once, with production write approval, after the function is deployed.
 - Teammate summaries come from `team_member_mode_summary` only. Missing normalized summaries do not
   trigger legacy progress reads. The team-members endpoint returns only derived display name, level,
   and completed-task count; progress blobs never reach the client in that payload.

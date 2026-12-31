@@ -79,6 +79,20 @@ describe('SetupProfileStep', () => {
     expect(wrapper.emitted('finish')).toHaveLength(1);
     wrapper.unmount();
   });
+  it('keeps the player on the step until the display name is valid', async () => {
+    const wrapper = mountProfile();
+    await wrapper.get('#setup-display-name').setValue('Jane Doe');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toBe('settings.display_name.characters_error');
+    expect(state.save).not.toHaveBeenCalled();
+    await wrapper.get('#setup-display-name').setValue('Jane-Doe');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(state.modes.pvp.displayName).toBe('Jane-Doe');
+    expect(wrapper.emitted('finish')).toHaveLength(1);
+    wrapper.unmount();
+  });
   it.each([
     { label: 'clears the start time when the prestige level changes', level: 2, expected: 0 },
     {

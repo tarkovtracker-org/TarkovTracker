@@ -290,28 +290,31 @@ describe('useProgressStore invalid tasks', () => {
 });
 describe('useProgressStore display names', () => {
   it('uses the saved name for the signed-in player or falls back to You', () => {
-    const store = setup({ self: playerStore('pve', { displayName: 'Self Name' }) });
-    expect(store.getDisplayName('self')).toBe('Self Name');
-    expect(store.getDisplayName('account-self')).toBe('Self Name');
+    const store = setup({ self: playerStore('pve', { displayName: 'Self-Name' }) });
+    expect(store.getDisplayName('self')).toBe('Self-Name');
+    expect(store.getDisplayName('account-self')).toBe('Self-Name');
     setActivePinia(createPinia());
     expect(setup().getDisplayName('account-self')).toBe('You');
   });
-  it('prefers teammate profiles, then saved progress names, then a short id', () => {
+  it('prefers teammate profiles, then valid saved names, then a generated name', () => {
     fixtures.memberProfiles = {
-      'teammate-a': { displayName: 'Profile A' },
+      'teammate-a': { displayName: 'Profile-A' },
       'teammate-b': { displayName: '' },
     };
     const store = setup({
+      self: { ...playerStore('pve'), getCurrentGameMode: () => 'pve' } as FakeStore,
       teammates: {
-        'teammate-a': playerStore('pvp', { displayName: 'Stored A' }),
-        'teammate-b': playerStore('seasonal', { displayName: 'Stored B' }),
-        'teammate-c-long-id': playerStore('pvp'),
+        'teammate-a': playerStore('pve', { displayName: 'Stored-A' }),
+        'teammate-b': playerStore('pve', { displayName: 'Stored-B' }),
+        '1a2b3c4d-long-id': playerStore('pve'),
+        '2b3c4d5e-long-id': playerStore('pve', { displayName: 'Jane Doe' }),
       },
     });
-    expect(store.getDisplayName('teammate-a')).toBe('Profile A');
-    expect(store.getDisplayName('teammate-b')).toBe('Stored B');
-    expect(store.getDisplayName('teammate-c-long-id')).toBe('teamma');
-    expect(store.getDisplayName('unknown-member')).toBe('unknow');
+    expect(store.getDisplayName('teammate-a')).toBe('Profile-A');
+    expect(store.getDisplayName('teammate-b')).toBe('Stored-B');
+    expect(store.getDisplayName('1a2b3c4d-long-id')).toBe('PVE-PMC-1a2b3c');
+    expect(store.getDisplayName('2b3c4d5e-long-id')).toBe('PVE-PMC-2b3c4d');
+    expect(store.getDisplayName('unknown-member')).toBe('PVE-PMC-unknow');
   });
 });
 describe('useProgressStore personal task states', () => {

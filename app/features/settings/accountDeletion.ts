@@ -100,7 +100,7 @@ export const resolveAccountDeletionFailure = async (
   );
   return { ...resolved, message: rewriteRateLimitMessage(errorMessage) };
 };
-export type MaskedAccountField = 'username' | 'email' | 'accountId';
+export type MaskedAccountField = 'email' | 'accountId';
 const MASK = '***';
 const maskEmail = (email: string): string => {
   const atIndex = email.indexOf('@');
@@ -109,7 +109,6 @@ const maskEmail = (email: string): string => {
   return localPart.slice(0, Math.min(2, localPart.length)) + MASK + email.slice(atIndex);
 };
 const ACCOUNT_FIELD_MASKS: Record<MaskedAccountField, (value: string) => string> = {
-  username: (username) => (username.length <= 3 ? MASK : username.slice(0, 2) + MASK),
   email: maskEmail,
   accountId: (id) => (id.length <= 4 ? MASK : MASK + id.slice(-4)),
 };
@@ -130,10 +129,6 @@ const REVEAL_ARIA_LABEL_KEYS: Record<
   MaskedAccountField,
   Record<keyof typeof REVEAL_ACTIONS, string>
 > = {
-  username: {
-    show: 'settings.account_data.show_username',
-    hide: 'settings.account_data.hide_username',
-  },
   email: { show: 'settings.account_data.show_email', hide: 'settings.account_data.hide_email' },
   accountId: {
     show: 'settings.account_data.show_account_id',

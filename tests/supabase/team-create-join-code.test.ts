@@ -49,7 +49,7 @@ const create = (joinCode: string) =>
   fixture.handler!(
     new Request('https://edge.test/team-create', {
       method: 'POST',
-      body: JSON.stringify({ name: 'Team', join_code: joinCode }),
+      body: JSON.stringify({ name: 'Jane Doe-a1b2', join_code: joinCode }),
     })
   );
 describe('team-create join code length', () => {
@@ -70,5 +70,15 @@ describe('team-create join code length', () => {
       team: { id: 'team-1', joinCode },
     });
     expect(fixture.rpcCalls).toHaveLength(1);
+  });
+  it('stores a random team name instead of the requested one', async () => {
+    await create('a'.repeat(12));
+    await create('b'.repeat(12));
+    const names = fixture.rpcCalls.map((call) => (call as [string, { p_name: string }])[1].p_name);
+    expect(names).toEqual([
+      expect.stringMatching(/^Team-[0-9a-f]{12}$/),
+      expect.stringMatching(/^Team-[0-9a-f]{12}$/),
+    ]);
+    expect(new Set(names).size).toBe(2);
   });
 });

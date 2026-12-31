@@ -8,8 +8,6 @@ import type { CreateTeamResponse } from '@/types/team';
 const mockSupabaseUser = {
   loggedIn: true,
   id: 'user-123',
-  displayName: 'User',
-  username: 'user',
   email: 'user@example.com',
 };
 const mockSupabaseClient = {
@@ -187,8 +185,6 @@ describe('MyTeam store interactions', () => {
     mockSupabaseClient.from = vi.fn();
     mockSupabaseUser.loggedIn = true;
     mockSupabaseUser.id = 'user-123';
-    mockSupabaseUser.displayName = 'User';
-    mockSupabaseUser.username = 'user';
     mockSupabaseUser.email = 'user@example.com';
     mockEdgeFunctions.createTeam.mockReset();
     mockTarkovStore.getCurrentGameMode.mockReturnValue('pvp');
@@ -322,7 +318,7 @@ describe('MyTeam store interactions', () => {
     });
   });
   describe('team name generation', () => {
-    it('calls createTeam with display name and random suffix', async () => {
+    it('calls createTeam with a random name', async () => {
       setupMembershipQueries('team-123');
       const randomSpy = vi
         .spyOn(crypto, 'getRandomValues')
@@ -341,7 +337,7 @@ describe('MyTeam store interactions', () => {
       await createButton!.trigger('click');
       await flushPromises();
       expect(mockEdgeFunctions.createTeam).toHaveBeenCalledWith(
-        'TestPMC-AAAA',
+        'Team-AAAAAAAAAAAA',
         'AAAAAAAAAAAA',
         5,
         'pvp'
@@ -352,6 +348,25 @@ describe('MyTeam store interactions', () => {
       expect(mockTeamState.owner_id).toBeNull();
       expect(mockTeamState.join_code).toBeNull();
       randomSpy.mockRestore();
+      wrapper.unmount();
+    });
+    it('keeps the display name out of the team name', async () => {
+      setupMembershipQueries('team-123');
+      mockEdgeFunctions.createTeam.mockResolvedValue({
+        team: { id: 'team-123', ownerId: mockSupabaseUser.id, joinCode: 'JOIN1' },
+      } as CreateTeamResponse);
+      const wrapper = await mountMyTeam();
+      const createButton = wrapper
+        .findAll('button')
+        .find((button) => button.text().includes('page.team.card.myteam.create_new_team'));
+      await createButton!.trigger('click');
+      await flushPromises();
+      expect(mockEdgeFunctions.createTeam).toHaveBeenCalledWith(
+        expect.stringMatching(/^Team-[A-Za-z0-9]{12}$/),
+        expect.any(String),
+        5,
+        'pvp'
+      );
       wrapper.unmount();
     });
   });

@@ -4,18 +4,17 @@ import { createLogger } from '@/server/utils/logger';
 import { readKappaCatalog } from '@/server/utils/preparedKappaCatalog';
 import { requireStreamerProfileParams } from '@/server/utils/sharedProfileHandle';
 import { computeStreamerKappaMetrics } from '@/server/utils/streamerKappa';
+import { sanitizeDisplayName } from '@/utils/displayName';
 import { projectTaskIdentityProgress } from '@/utils/taskIdentityReadModel';
 import type { RawTaskCompletion } from '@/utils/taskStatus';
 const logger = createLogger('StreamerKappaApi');
 type TaskObjectiveProgress = { complete?: boolean; count?: number };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value && typeof value === 'object' && !Array.isArray(value));
-const displayName = (value: unknown) =>
-  typeof value === 'string' && value.trim().length ? value : null;
 function normalizeProgress(value: unknown) {
   const data = isRecord(value) ? value : {};
   return {
-    displayName: displayName(data.displayName),
+    displayName: sanitizeDisplayName(data.displayName),
     pmcFaction: data.pmcFaction === 'BEAR' ? ('BEAR' as const) : ('USEC' as const),
     taskCompletions: isRecord(data.taskCompletions)
       ? (data.taskCompletions as Record<string, RawTaskCompletion>)

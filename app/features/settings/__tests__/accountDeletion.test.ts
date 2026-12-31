@@ -95,10 +95,6 @@ describe('resolveAccountDeletionFailure', () => {
 });
 describe('formatAccountField', () => {
   it.each([
-    ['username', null, false, 'N/A'],
-    ['username', 'pilot', true, 'pilot'],
-    ['username', 'abc', false, '***'],
-    ['username', 'abcd', false, 'ab***'],
     ['email', undefined, true, 'N/A'],
     ['email', 'pilot@example.com', true, 'pilot@example.com'],
     ['email', 'pilot@example.com', false, 'pi***@example.com'],
@@ -115,7 +111,6 @@ describe('formatAccountField', () => {
 });
 describe('getRevealToggle', () => {
   it.each([
-    ['username', 'settings.account_data.show_username', 'settings.account_data.hide_username'],
     ['email', 'settings.account_data.show_email', 'settings.account_data.hide_email'],
     ['accountId', 'settings.account_data.show_account_id', 'settings.account_data.hide_account_id'],
   ] as const)('labels the %s toggle', (field, showKey, hideKey) => {

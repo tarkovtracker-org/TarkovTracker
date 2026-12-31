@@ -6,7 +6,6 @@ import { reactive, ref } from 'vue';
 import AdminAuditLog from '@/features/admin/AdminAuditLog.vue';
 const access = reactive({ isAdmin: true, loaded: true });
 const currentAdmin = reactive({
-  displayName: 'Current Admin' as string | null,
   email: 'me@example.com' as string | null,
   id: 'admin-me',
   loggedIn: true,
@@ -71,7 +70,6 @@ describe('AdminAuditLog', () => {
     access.isAdmin = true;
     access.loaded = true;
     Object.assign(currentAdmin, {
-      displayName: 'Current Admin',
       email: 'me@example.com',
       loggedIn: true,
     });
@@ -154,15 +152,12 @@ describe('AdminAuditLog', () => {
     const adminBadges = () =>
       wrapper.findAll('.badge[data-color="neutral"]').map((badge) => badge.text());
     expect(adminBadges()).toEqual([
-      'Current Admin',
+      'me@example.com',
       'Named',
       'e@x.io',
       'admin-other',
       'admin-other',
     ]);
-    currentAdmin.displayName = '';
-    await flushPromises();
-    expect(adminBadges()[0]).toBe('me@example.com');
     currentAdmin.email = null;
     await flushPromises();
     expect(adminBadges()[0]).toBe('admin-me');

@@ -60,7 +60,7 @@
         <template #description>
           {{
             t('admin.access_warning_description', {
-              user: $supabase.user?.email || $supabase.user?.displayName || t('common.unknown'),
+              user: $supabase.user?.email || t('common.unknown'),
             })
           }}
         </template>

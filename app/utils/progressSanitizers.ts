@@ -15,6 +15,7 @@ import {
   MAX_SKILL_LEVEL,
   type GameMode,
 } from '@/utils/constants';
+import { sanitizeDisplayName } from '@/utils/displayName';
 import { isActiveSeasonStamp } from '@/utils/season';
 import { sanitizeTaskAvailabilityMap } from '@/utils/taskAvailabilityConfirmation';
 import type { UserState } from '@/stores/progressState';
@@ -50,8 +51,6 @@ const sanitizeClampedText = (value: unknown, maxLength: number): string | null =
   }
   return characters.slice(0, maxLength).join('');
 };
-export const sanitizeDisplayName = (value: unknown): string | null =>
-  sanitizeClampedText(value, 64);
 export const sanitizeFaction = (value: unknown): 'BEAR' | 'USEC' =>
   value === 'BEAR' ? 'BEAR' : 'USEC';
 const sanitizeTaskCompletionTimes = (completion: Record<string, unknown>) => {
