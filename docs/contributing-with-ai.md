@@ -8,7 +8,7 @@ follows [our playbook](ai-contributor-playbook.md) and prepares the pull request
 
 - A **coding agent** that can edit files and run commands on your computer or in a cloud workspace.
   A normal chat window can't do this.
-- A free [GitHub account](https://github.com/signup).
+- A free [GitHub account](https://docs.github.com/en/account-and-profile/how-tos/account-management/creating-an-account-on-github).
 - About as much time testing the feature as describing it. Your game knowledge is the part the
   agent can't replace.
 
