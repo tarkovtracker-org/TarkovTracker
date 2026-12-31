@@ -162,13 +162,17 @@ function useSharingChoice(
       accepted.value !== null &&
       (accepted.value.paused === true || missesOnScreen.value || missesOnServer.value)
   );
+  /** When this tab last made the choice, to tell it from one made in another tab. */
+  let madeHere: number | null = null;
   /**
    * What this tab learned before the choice was made, in another tab, pauses only this tab. Saving
    * that pause would switch the other tab off again each time the player turns sharing on there.
+   * A choice made here covers everything this tab knew, so any pause after it is new.
    */
   const pauseUnsaved = computed(() => {
     const choice = accepted.value;
     if (!choice || choice.paused) return false;
+    if (choice.since === madeHere) return missesOnScreen.value || missesOnServer.value;
     return (
       (missesOnScreen.value && scope.rosterReadAt.value >= choice.since) ||
       (missesOnServer.value && askedAt.value >= choice.since)
@@ -212,7 +216,8 @@ function useSharingChoice(
     const joined = Object.fromEntries(
       scope.roster.value.map((id) => [id, memberships.value![id]!])
     );
-    saved.value = { _userId: userId, data: { teamId, joined, since: Date.now() } };
+    madeHere = Date.now();
+    saved.value = { _userId: userId, data: { teamId, joined, since: madeHere } };
   };
   return {
     coversMembers,
@@ -356,7 +361,7 @@ export function provideAppTeamMapPositions(raid: OwnPosition) {
       replyTimer ??= setTimeout(() => {
         replyTimer = undefined;
         if (outgoing.value) sendPosition();
-        else withdraw(unsentClear);
+        else if (!sharing.value) withdraw(unsentClear);
       }, SYNC_REPLY_DELAY_MS);
     },
   };

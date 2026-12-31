@@ -70,8 +70,10 @@ function createServer() {
       members: Object.fromEntries(roster.map((id) => [id, since(id)])),
     };
   };
+  const sent: string[] = [];
   const deliver = (from: Member, event: string, payload: unknown) => {
     messages += 1;
+    sent.push(event);
     for (const member of joined) {
       if (member === from || member.topic !== from.topic) continue;
       messages += 1;
@@ -104,7 +106,7 @@ function createServer() {
       });
     },
   });
-  return { clientFor, latency, rejoin, rosters, supporters, countMessages: () => messages };
+  return { clientFor, latency, rejoin, rosters, sent, supporters, countMessages: () => messages };
 }
 const TEAM = 'team-1';
 type Server = ReturnType<typeof createServer>;
@@ -736,6 +738,90 @@ describe('team map positions', () => {
       other.session.recheck();
       await settle(1_000);
       expect(other.session.sharing.value).toBe(true);
+    });
+    it('stays paused for a rejoin that an answer already on its way shows', async () => {
+      const team = await pair(['ana', 'ben', 'cy']);
+      const ana = team.players[0]!;
+      ana.session.setSharing(false);
+      await settle();
+      team.server.rejoin('cy');
+      team.server.latency.ms = 200;
+      ana.session.recheck();
+      await settle(50);
+      ana.session.setSharing(true);
+      await settle(1_000);
+      expect(ana.session.paused.value).toBe(true);
+      await setRoster(team, ['ana', 'ben']);
+      await settle(1_000);
+      expect(ana.session.sharing.value).toBe(false);
+    });
+    it('stays paused after a newcomer leaves when the clock was set back', async () => {
+      const team = await pair();
+      const ana = team.players[0]!;
+      vi.setSystemTime(Date.now() - 3_600_000);
+      await setRoster(team, ['ana', 'ben', 'cy']);
+      expect(ana.session.paused.value).toBe(true);
+      await setRoster(team, ['ana', 'ben']);
+      expect(ana.session.sharing.value).toBe(false);
+    });
+    it('does not repeat a withdrawal once another tab shares again', async () => {
+      storageMode.real = true;
+      const { players, server } = startTeam(['ana', 'ben', 'cy', 'dee'], ['ana']);
+      const [here, ben, cy] = players as [
+        Team['players'][0],
+        Team['players'][0],
+        Team['players'][0],
+      ];
+      const other = startPlayer(server, 'ana', ['ana', 'ben', 'cy', 'dee']);
+      for (const { session } of [here, ben, other]) session.watchFromMap();
+      await settle();
+      here.session.setSharing(true);
+      await settle();
+      here.capture(1);
+      await settle(1_000);
+      const ids = ['ana', 'ben', 'cy'];
+      server.rosters.set(TEAM, ids);
+      for (const { team } of [ben, cy, other]) team.members = [...ids];
+      await settle(1_000);
+      // Sharing ends while this tab's channel moves, so its withdrawal waits until it has joined.
+      server.latency.ms = 200;
+      here.team.members = [...ids];
+      await settle(50);
+      here.session.setSharing(false);
+      await settle();
+      other.session.setSharing(true);
+      other.capture(2);
+      await settle(500);
+      cy.session.watchFromMap();
+      await settle(3_000);
+      expect(here.session.sharing.value).toBe(true);
+      expect(ben.sees()).toEqual({ ana: 2 });
+      expect(cy.sees()).toEqual({ ana: 2 });
+    });
+    it('does not send a waiting withdrawal to another team', async () => {
+      const team = await pair(['ana', 'ben', 'cy']);
+      const [ana, , cy] = team.players as [
+        Team['players'][0],
+        Team['players'][0],
+        Team['players'][0],
+      ];
+      team.server.rosters.set('team-2', ['ana', 'cy']);
+      cy.system.$state.teamId = 'team-2';
+      Object.assign(cy.team, { members: ['ana', 'cy'], membersTeamId: 'team-2' });
+      await settle(1_000);
+      team.server.latency.ms = 200;
+      team.server.rosters.set(TEAM, ['ana', 'ben']);
+      ana.team.members = ['ana', 'ben'];
+      await settle(50);
+      ana.session.setSharing(false);
+      const before = team.server.sent.length;
+      ana.system.$state.teamId = 'team-2';
+      Object.assign(ana.team, { members: ['ana', 'cy'], membersTeamId: 'team-2' });
+      await settle(3_000);
+      expect(ana.session.state.value).toBe('connected');
+      const after = team.server.sent.slice(before);
+      expect(after).toContain('sync');
+      expect(after).not.toContain('clear');
     });
     it('ignores a late answer that would hide a rejoin', async () => {
       const team = await pair(['ana', 'ben', 'cy']);
