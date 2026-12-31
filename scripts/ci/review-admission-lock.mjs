@@ -50,8 +50,9 @@ function records(text) {
   saveRecord(result, key, body);
   return result;
 }
+const RECORD_HEADER = /^ {2}(\S.*):(?: \{\})?$/;
 function recordLine(result, line, key, body) {
-  const match = /^ {2}(\S.*):(?: \{\})?$/.exec(line);
+  const match = RECORD_HEADER.exec(line);
   if (!match) return recordBody(line, key, body);
   saveRecord(result, key, body);
   const next = match[1].replace(/^'(.*)'$/, '$1');
@@ -175,18 +176,82 @@ function safeAddedPackage(next, previous) {
   if (SENSITIVE.test(next.name) || next.peers) return false;
   return (previous.get(next.name) ?? []).some((record) => upgradesPackage(record, next));
 }
-// pnpm copies the registry's deprecation notice into a record whenever it rewrites the lock, so an
-// untouched package can gain one. Only that single-line notice may differ; a block scalar, any
-// other field or the integrity still holds.
-const DEPRECATION = /^ {4}deprecated: (?![|>]).*(?:\n|$)/m;
-function sameRecord(_key, before, after) {
-  return withoutDeprecation(before) === withoutDeprecation(after);
+// The exception only recognizes closed scalars in pnpm's package metadata. Unknown record
+// shapes still use the existing exact comparison.
+const PLAIN_NOTICE = /^[A-Za-z][A-Za-z0-9 ,.!?()/'-]*$/;
+const QUOTED_NOTICE = /^(?:'[ -&(-~]+'|"[ !#-\[\]-~]+")$/;
+const PACKAGE_FIELD = /^ {4}([A-Za-z][A-Za-z0-9]*):(?: (.+))?$/;
+const CLOSED_FIELD =
+  /^(?:[A-Za-z0-9][A-Za-z0-9.+*/=_-]*|'[ -&(-~]*'|\{[A-Za-z0-9_-]+: (?:[A-Za-z0-9][A-Za-z0-9.+*/=_-]*|'[ -&(-~]*')\})$/;
+const PEER_FIELD = new RegExp(`^ {6}(${NAME}|'${NAME}'): (.+)$`);
+function isNotice(value) {
+  const text = value ?? '';
+  return text === text.trim() && (QUOTED_NOTICE.test(text) || plainNotice(text));
 }
-function withoutDeprecation(body) {
-  return body.replace(DEPRECATION, '').replace(/\n$/, '');
+function plainNotice(text) {
+  return text.includes(' ') && PLAIN_NOTICE.test(text);
 }
-function samePackages(before, after) {
-  if (!unchangedCommon(before, after, sameRecord)) return false;
+function rawPackageRecords(text) {
+  const blocks = text.split(/(?=^ {2}\S)/m).filter((record) => record.startsWith('  '));
+  return new Map(
+    blocks.map((record) => {
+      const [, key] = RECORD_HEADER.exec(record.split('\n', 1)[0]);
+      return [key.replace(/^'(.*)'$/, '$1'), record];
+    })
+  );
+}
+function addField(fields, name) {
+  if (fields.has(name)) return false;
+  fields.add(name);
+  return true;
+}
+function validPeerField(line, peers) {
+  const field = PEER_FIELD.exec(line);
+  if (!field || !CLOSED_FIELD.test(field[2])) return false;
+  return addField(peers, field[1].replace(/^'(.*)'$/, '$1'));
+}
+function deprecationField(line, state) {
+  const field = PACKAGE_FIELD.exec(line);
+  if (!field) return state.inPeers && validPeerField(line, state.peers);
+  return validTopLevelField(field, state);
+}
+function validTopLevelField([, name, value], state) {
+  state.inPeers = name === 'peerDependencies' && value === undefined;
+  if (!addField(state.fields, name)) return false;
+  return state.inPeers || validInlineField(name, value);
+}
+function validInlineField(name, value) {
+  return name === 'deprecated' ? isNotice(value) : CLOSED_FIELD.test(value ?? '');
+}
+function canonicalNoticeRecord(record, key) {
+  const [header, ...fields] = record.split('\n');
+  if (!canonicalPackageHeader(header, key)) return false;
+  const state = { fields: new Set(), peers: new Set(), inPeers: false };
+  return fields.filter(Boolean).every((line) => deprecationField(line, state));
+}
+function canonicalPackageHeader(header, key) {
+  return header === `  '${key}':` || (!key.startsWith('@') && header === `  ${key}:`);
+}
+function ordinaryPackageKey(key) {
+  const id = knownIdentity(key);
+  return Boolean(id && !id.peers && !SENSITIVE.test(id.name));
+}
+function addsDeprecation(key, before, after) {
+  if (!ordinaryPackageKey(key)) return false;
+  if (!canonicalNoticeRecord(after, key)) return false;
+  return (
+    after
+      .split('\n')
+      .filter((line) => !line.startsWith('    deprecated: '))
+      .join('\n') === before
+  );
+}
+function samePackages(before, after, oldText, newText) {
+  const oldRaw = rawPackageRecords(oldText);
+  const newRaw = rawPackageRecords(newText);
+  const same = (key, old, next) =>
+    old === next || addsDeprecation(key, oldRaw.get(key), newRaw.get(key));
+  if (!unchangedCommon(before, after, same)) return false;
   const { removed, added } = changedRecords(before, after);
   if (removed.some(([key]) => SENSITIVE.test(identity(key).name))) return false;
   const previous = byName(before, knownIdentity);
@@ -369,7 +434,7 @@ function safeSections(before, after) {
   return [
     () => safeRemovals(graph, removedPackages, after.importers),
     () => sameResolvedEdges(before.importers, after.importers, graph),
-    () => samePackages(oldPackages, newPackages),
+    () => samePackages(oldPackages, newPackages, before.packages, after.packages),
     () => sameSnapshots(graph),
   ].every((check) => check());
 }

@@ -42,9 +42,10 @@ path of a renamed one, is in a sensitive area:
 | Gate and production | `.github/`, `scripts/ci`, `scripts/ops`, `scripts/precompute`, `scripts/preview`, `scripts/production`, `scripts/release`, check and review scripts, signed-in evidence, review policy docs, root runtime/test/lint config, Wrangler config and dependency patches |
 | Dependencies        | `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, except verified Dependabot minor/patch bumps and generated releases                                                                                                                             |
 
-The verified Dependabot exemption compares package records byte for byte, except a single-line
-`deprecated` notice that pnpm copies from the registry onto an otherwise unchanged record. New
-package names, major or `0.x` minor moves, and changed dependency edges still need review.
+The verified Dependabot exemption compares package records byte for byte, except for the
+addition of one unambiguous single-line `deprecated` string to an otherwise byte-identical,
+non-sensitive package record. Unsupported record syntax, existing notice edits, new package names,
+major or `0.x` minor moves, and changed dependency edges still need review.
 
 A sensitive PR needs both an exact-head review (completed CodeRabbit/Cubic evidence, an independent
 collaborator review, or an admin attestation) and exact-head approval. Every other PR is admitted as

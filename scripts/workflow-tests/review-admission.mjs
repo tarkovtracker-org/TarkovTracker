@@ -708,21 +708,86 @@ function simpleLock(version = '1.0.0', name = 'ordinary') {
 test('native lock proof tolerates only a deprecation notice on an otherwise untouched record', () => {
   const untouched =
     "  leaf@2.0.0:\n    resolution: {integrity: sha512-BBBB}\n    engines: {node: '>=18'}\n";
-  const withLeaf = (lock, record = untouched) =>
+  const withLeaf = (lock, record) =>
     lock.replace('\nsnapshots:\n', `\n${record}\nsnapshots:\n`) + '\n  leaf@2.0.0: {}\n';
-  const before = withLeaf(simpleLock());
-  const notice = `${untouched}    deprecated: Please use leaf-next instead\n`;
+  const withPeers = `${untouched}    peerDependencies:\n      marked: '>=1 <16'\n`;
+  const notice = withPeers.replace(
+    '    peerDependencies:',
+    '    deprecated: Please use leaf-next instead\n    peerDependencies:'
+  );
   const after = (record) => withLeaf(simpleLock('1.0.1'), record);
-  assert.equal(safeLockfileChange(before, after(notice)), true);
-  assert.equal(safeLockfileChange(withLeaf(simpleLock(), notice), after(untouched)), true);
+  assert.equal(safeLockfileChange(withLeaf(simpleLock(), withPeers), after(notice)), true);
   for (const record of [
     notice.replace('sha512-BBBB', 'sha512-CCCC'),
+    notice.replace("      marked: '>=1 <16'", "      marked: '>=1 <16'\n      'marked': '>=1 <16'"),
+    notice.replace("marked: '>=1 <16'", "marked: '>=1 <17'"),
     notice.replace("node: '>=18'", "node: '>=20'"),
-    `${untouched}    deprecated: |-\n      block notice\n`,
+    notice.replace('Please use leaf-next instead', '|-\n      block notice'),
     `${notice}    hasBin: true\n`,
     `${notice}    deprecated: second notice\n`,
   ])
-    assert.equal(safeLockfileChange(before, after(record)), false, record);
+    assert.equal(
+      safeLockfileChange(withLeaf(simpleLock(), withPeers), after(record)),
+      false,
+      record
+    );
+});
+test('native lock proof holds removals and replacements of an existing notice', () => {
+  const before = simpleLock().replace(
+    '\nsnapshots:',
+    '    deprecated: Please upgrade soon\n\nsnapshots:'
+  );
+  for (const after of [
+    before.replace('    deprecated: Please upgrade soon\n', ''),
+    before.replace('Please upgrade soon', 'Please upgrade today'),
+  ])
+    assert.equal(safeLockfileChange(before, after), false);
+});
+test('native lock proof requires an unambiguous single-line string and unique fields', () => {
+  const before = simpleLock();
+  const withNotice = (notice) =>
+    before.replace('\nsnapshots:', `    deprecated: ${notice}\n\nsnapshots:`);
+  assert.equal(safeLockfileChange(before, withNotice("'Use the next release'")), true);
+  for (const value of ['false', '123', 'null', '[use, next]', 'Please\n      upgrade soon'])
+    assert.equal(safeLockfileChange(before, withNotice(value)), false, value);
+  const duplicateField = before.replace(
+    '\nsnapshots:',
+    "    engines: {node: '>=18'}\n\nsnapshots:"
+  );
+  assert.equal(
+    safeLockfileChange(
+      duplicateField,
+      duplicateField.replace('\nsnapshots:', '    deprecated: Please upgrade soon\n\nsnapshots:')
+    ),
+    false
+  );
+  assert.equal(
+    safeLockfileChange(
+      before,
+      withNotice('Please upgrade soon').replace(
+        "    engines: {node: '>=18'}\n",
+        "    engines: {node: '>=18'}\n\n"
+      )
+    ),
+    false
+  );
+  const sensitive = simpleLock('1.0.0', 'jose');
+  assert.equal(
+    safeLockfileChange(
+      sensitive,
+      sensitive.replace('\nsnapshots:', '    deprecated: Please upgrade soon\n\nsnapshots:')
+    ),
+    false
+  );
+});
+test('native lock proof requires YAML quoting on a scoped package header for a notice', () => {
+  const key = '@example/ordinary@1.0.0';
+  const quoted = simpleLock().replace('  ordinary@1.0.0:', `  '${key}':`);
+  const withNotice = (lock) =>
+    lock.replace('\nsnapshots:', '    deprecated: Please upgrade soon\n\nsnapshots:');
+  assert.equal(safeLockfileChange(quoted, withNotice(quoted)), true);
+  const unquoted = quoted.replace(`'${key}'`, key);
+  assert.equal(safeLockfileChange(unquoted, withNotice(unquoted)), false);
 });
 test('native lock proof admits known ordinary patches and refuses auth, major, edges and controls', () => {
   const before = simpleLock();
