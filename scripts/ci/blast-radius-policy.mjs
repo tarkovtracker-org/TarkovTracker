@@ -12,7 +12,7 @@ const dependence = new Set(['package.json', 'pnpm-lock.yaml']);
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const hold = (reason) => ({ tier: 2, reason });
 const capabilities =
-  /\b(?:auth|session|billing|stripe|admin|serviceRole|credential|secret|supabase|useTarkovStore|useProgressStore|useProgress|usePreferencesStore|useNuxtApp|useRuntimeConfig|fetch|axios|XMLHttpRequest|localStorage|sessionStorage|indexedDB|globalThis|process|eval|Function|importScripts|WebSocket|BroadcastChannel|navigator|worker|delete|upsert|insert|rpc|mutate|persist|storage|save|submit|dispatch|postMessage|setItem|removeItem|writeFile|exec|spawn)\b|\$fetch|\$patch|@click|v-on:|v-html|\bimport\s*\(/i;
+  /\b(?:auth|session|billing|stripe|admin|serviceRole|credential|secret|supabase|useTarkovStore|useProgressStore|useProgress|usePreferencesStore|useNuxtApp|useRuntimeConfig|fetch|axios|XMLHttpRequest|localStorage|sessionStorage|indexedDB|globalThis|process|eval|Function|importScripts|WebSocket|BroadcastChannel|navigator|worker|delete|upsert|insert|rpc|mutate|persist|storage|save|submit|dispatch|postMessage|setItem|removeItem|writeFile(?:Sync)?|exec|spawn)\b|\$fetch|\$patch|@click|v-on:|v-html|\bimport\s*\(/i;
 const contextTerms =
   /(?:auth|session|billing|account|progress|supabase|database|migration|deploy|release|secret|credential|security|workflow|dependency|ruleset)/i;
 const invalidCharacters = /[^\P{C}\n\t]/u;
@@ -62,7 +62,7 @@ function canonicalLocale(text) {
 function safeLocaleChange(texts) {
   try {
     const [first, second] = texts.map(canonicalLocale);
-    return safeLocaleNode(second ?? first, second === undefined ? undefined : first);
+    return texts.length === 1 ? safeLocaleNode(first) : safeLocaleNode(second, first);
   } catch {
     return false;
   }
@@ -100,10 +100,24 @@ function staticComponent(text) {
   );
   return !/[<>{}]/.test(literal);
 }
+const staticProperty =
+  /^(?:color|background-color|display|gap|margin|padding|font-size|font-weight|text-align|border-radius)$/i;
+function staticDeclaration(declaration) {
+  const parts = declaration.trim().split(':');
+  if (parts.length !== 2) return false;
+  return staticProperty.test(parts[0]) && /^[a-z0-9#.%,-][a-z0-9 #.%,-]*$/i.test(parts[1].trim());
+}
+function staticRule(rule) {
+  const parts = rule.split('{');
+  if (parts.length !== 2 || !/^\.[a-z][\w-]*$/i.test(parts[0].trim())) return false;
+  return terminatedList(parts[1], ';', staticDeclaration);
+}
+function terminatedList(text, delimiter, validItem) {
+  const items = text.split(delimiter);
+  return !items.pop().trim() && items.length > 0 && items.every(validItem);
+}
 function staticStyles(text) {
-  return /^(?:\s*\.[a-z][\w-]*\s*\{(?:\s*(?:color|background-color|display|gap|margin|padding|font-size|font-weight|text-align|border-radius):\s*[a-z0-9 #.%,-]+;)+\s*\})+\s*$/i.test(
-    text
-  );
+  return terminatedList(text, '}', staticRule);
 }
 // Only literal assertions qualify without a test review. Fixtures, mocks and imports are executable.
 function literalTests(text) {
@@ -122,11 +136,18 @@ const appKinds = new Set(['app', 'component', 'tests']);
 function guardedPath(file) {
   return classifyRisk([{ filename: file.path }]).sensitive;
 }
+const filesystemImport = /['"](?:node:)?fs(?:\/promises)?['"]/;
 const protectedImport =
   /['"][^'"\n]*(?:stores\/(?:tarkov|progress|team)|utils\/(?:storage|backup)|supabase|middleware\/auth)/i;
 const encodedIdentifier = /\\u[0-9a-f]{4}|\\x[0-9a-f]{2}/i;
 function appCandidate(file) {
-  const triggers = [capabilities, writeSignals, protectedImport, encodedIdentifier];
+  const triggers = [
+    capabilities,
+    writeSignals,
+    filesystemImport,
+    protectedImport,
+    encodedIdentifier,
+  ];
   return [file.before, file.after].every(
     (text) => safeText(text) && !triggers.some((pattern) => pattern.test(text))
   );

@@ -66,6 +66,25 @@ test('holds ambiguous content, metadata, workflow tests and authority-sensitive 
   assert.equal(assessRisk([docs, docs]).tier, 2);
   assert.equal(assessRisk([]).tier, 2);
 });
+test('holds a null locale root and application filesystem writes at Tier 2', () => {
+  const locale = change('app/locales/en.json', 'null', { before: '{"save":"Save"}' });
+  const writer = change('app/utils/formatTitle.ts', "import { writeFileSync } from 'node:fs';");
+  assert.deepEqual([assessRisk([locale]).tier, assessRisk([writer]).tier], [2, 2]);
+});
+test('admits only complete static CSS rules with approved declarations', () => {
+  const style = (text) => change('app/assets/css/theme.css', text);
+  assert.equal(
+    assessRisk([style('.card { gap: 4px; padding: 2px; }\n.title { color: red; }')]).tier,
+    0
+  );
+  for (const text of [
+    '.card { gap: 4px }',
+    '.card { gap: ; }',
+    '.card { gap: 4px; { }',
+    '.card { }',
+  ])
+    assert.equal(assessRisk([style(text)]).tier, 2, text);
+});
 test('fingerprint is order independent and binds changed bytes, modes, paths and context', () => {
   const context = riskContext(old);
   const key = diffFingerprint([docs, app], context);
