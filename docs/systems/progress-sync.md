@@ -7,7 +7,10 @@ This document covers ordering, acknowledgement and recovery across those stores.
 ## Payload size and rejected saves
 
 `sendProgressSync` compares changes with the acknowledged per-account mode baseline. Unknown
-modes remain pending. Split multi-mode wire JSON above 256 KiB, or after a combined size
+modes remain pending. When every mode matches that baseline and the server is known to hold the
+same game mode, edition and UID, the save succeeds without a request. The metadata baseline comes
+only from the startup row or an acknowledged save. Any dispatched account write, failed save or
+differing remote update withdraws it, so the next save is sent. Split multi-mode wire JSON above 256 KiB, or after a combined size
 rejection, into whole-mode requests. Account and profile RPCs cap incoming `p_modes` at
 1 MiB of JSONB before sanitization. Never truncate progress or split a single mode into fields.
 `supabase/tests/database/progress_payload_boundary.test.sql` covers exact-boundary, one-byte-over,
