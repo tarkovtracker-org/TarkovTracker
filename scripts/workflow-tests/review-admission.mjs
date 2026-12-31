@@ -732,6 +732,17 @@ test('native lock proof tolerates only a deprecation notice on an otherwise unto
       record
     );
 });
+test('native lock proof refuses Unicode separators that could forge a record boundary', () => {
+  const before = simpleLock();
+  for (const separator of ['\u2028', '\u2029']) {
+    const decoy = `    q: "${separator}  ordinary@1.0.0:\n    resolution: {integrity: sha512-AAAA}\n    engines: {node: '>=18'}\n    deprecated: 'x " # y'\n`;
+    const after = before.replace(
+      "{integrity: sha512-AAAA}\n    engines: {node: '>=18'}\n",
+      `{integrity: sha512-EVIL}\n${decoy}`
+    );
+    assert.equal(safeLockfileChange(before, after), false);
+  }
+});
 test('native lock proof holds removals and replacements of an existing notice', () => {
   const before = simpleLock().replace(
     '\nsnapshots:',

@@ -39,7 +39,8 @@ function sections(text) {
 }
 function validLockText(text) {
   if (typeof text !== 'string') return false;
-  return [Buffer.byteLength(text) <= 1000000, !text.includes('\r')].every(Boolean);
+  // YAML keeps U+2028/U+2029 inside a line, but multiline regexes treat them as line breaks.
+  return [Buffer.byteLength(text) <= 1000000, !/[\r\u2028\u2029]/.test(text)].every(Boolean);
 }
 function records(text) {
   const result = new Map();
@@ -192,7 +193,7 @@ function plainNotice(text) {
   return text.includes(' ') && PLAIN_NOTICE.test(text);
 }
 function rawPackageRecords(text) {
-  const blocks = text.split(/(?=^ {2}\S)/m).filter((record) => record.startsWith('  '));
+  const blocks = text.split(/(?<=\n)(?= {2}\S)/).filter((record) => record.startsWith('  '));
   return new Map(
     blocks.map((record) => {
       const [, key] = RECORD_HEADER.exec(record.split('\n', 1)[0]);
