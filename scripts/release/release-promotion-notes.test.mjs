@@ -9,6 +9,8 @@ import { captureGitHubNotes } from './release-promotion-notes.mjs';
 import { readPromotionArchive } from './release-promotion-receipt.mjs';
 import { queuedRelease } from './release-promotion.mjs';
 import { publishRecoveredRelease } from './release-recovery.mjs';
+const isWindows = process.platform === 'win32';
+const unzipReason = 'readPromotionArchive spawns unzip, which native Windows does not provide';
 const highlight = 'Smart Fill now distributes collected items across every matching objective.';
 function fixture() {
   const directory = mkdtempSync(join(tmpdir(), 'release-owned-notes-'));
@@ -118,7 +120,10 @@ function archive(receipt, filename = 'release-promotion.json') {
     { input: JSON.stringify({ receipt, filename }) }
   );
 }
-it('owned publication archive is bounded JSON only; renamed entries, malformed archives and bombs are rejected', async () => {
+it('owned publication archive is bounded JSON only; renamed entries, malformed archives and bombs are rejected', async ({
+  skip,
+}) => {
+  skip(isWindows, unzipReason);
   const receipt = { githubNotes: 'Sanitized highlights' };
   expect(await readPromotionArchive(archive(receipt))).toEqual(receipt);
   await expect(readPromotionArchive(archive(receipt, 'evil.mjs'))).rejects.toThrow('Unexpected');
@@ -171,7 +176,8 @@ catch (error) { if (error.code === ${JSON.stringify(expectedCode)}) console.log(
     rmSync(directory, { recursive: true, force: true });
   }
 }
-it.each([
+// Also needs GNU timeout and a fixture unzip that ignores SIGTERM; both are POSIX-only.
+it.skipIf(isWindows).each([
   ['listing', 'ENOBUFS'],
   ['receipt', 'ENOBUFS'],
   ['timeout', 'ETIMEDOUT'],
@@ -365,7 +371,10 @@ function finalizationClient(f, receipt, merged) {
     github: { rest, paginate: vi.fn(async (endpoint, params) => pages.get(endpoint)(params)) },
   };
 }
-it('end to end: prepared GitHub-only highlights survive actual squash-SHA finalization and publication', async () => {
+it('end to end: prepared GitHub-only highlights survive actual squash-SHA finalization and publication', async ({
+  skip,
+}) => {
+  skip(isWindows, unzipReason);
   const f = fixture();
   try {
     reviewedDescription();
