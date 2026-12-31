@@ -9,6 +9,7 @@ type PlanStatus = 'loading' | 'ready' | 'error';
 type AccountScope = {
   owner: string;
   loading: boolean;
+  filling: Promise<unknown> | null;
   pending: string[] | null;
 };
 export function createAccountModifierPlan(
@@ -24,7 +25,7 @@ export function createAccountModifierPlan(
   watch(
     ownerId,
     (owner) => {
-      scope = owner === null ? null : { owner, loading: false, pending: null };
+      scope = owner === null ? null : { owner, loading: false, filling: null, pending: null };
       modifierIds.value = [];
       status.value = 'loading';
       saving.value = false;
@@ -38,11 +39,20 @@ export function createAccountModifierPlan(
     const candidate = readCandidate(current.owner);
     return candidate.length ? repository.initialize(current.owner, candidate) : null;
   }
+  function hasQueuedWork(current: AccountScope) {
+    return Boolean(current.pending || current.filling);
+  }
+  function idleScope() {
+    return !scope || saving.value || hasQueuedWork(scope) ? null : scope;
+  }
   async function load() {
-    const current = scope;
-    if (!current || current.loading || saving.value || current.pending) return;
+    const current = idleScope();
+    if (!current || current.loading) return;
     current.loading = true;
     status.value = 'loading';
+    await loadAccount(current);
+  }
+  async function loadAccount(current: AccountScope) {
     try {
       const ids = await readOrImport(current);
       if (scope !== current) return;
@@ -58,14 +68,21 @@ export function createAccountModifierPlan(
   }
   function emptyPlanOwner() {
     if (modifierIds.value.length || status.value !== 'ready') return null;
-    if (saving.value || scope?.pending) return null;
-    return scope;
+    return idleScope();
   }
   async function fillEmpty(ids: string[]) {
     const current = emptyPlanOwner();
     const before = modifierIds.value;
     if (!current) return null;
-    const stored = await repository.fillEmpty(current.owner, ids);
+    const request = repository.fillEmpty(current.owner, ids);
+    // Queued saves wait for settlement, while the caller still receives import errors.
+    const filling = request
+      .catch(() => null)
+      .finally(() => {
+        if (current.filling === filling) current.filling = null;
+      });
+    current.filling = filling;
+    const stored = await request;
     // A local edit or account switch while the request was pending wins over the readback.
     if (before !== modifierIds.value) return null;
     if (stored) modifierIds.value = stored;
@@ -84,15 +101,23 @@ export function createAccountModifierPlan(
       return false;
     }
   }
-  async function retrySave() {
-    const current = scope;
-    if (!current || saving.value || !current.pending) return;
-    saving.value = true;
+  function pendingScope() {
+    if (!scope || saving.value || !scope.pending) return null;
+    return scope;
+  }
+  async function drainPending(current: AccountScope) {
     while (scope === current && current.pending) {
       const ids = current.pending;
       current.pending = null;
       if (!(await write(current, ids))) break;
     }
+  }
+  async function retrySave() {
+    const current = pendingScope();
+    if (!current) return;
+    saving.value = true;
+    if (current.filling) await current.filling;
+    await drainPending(current);
     if (scope === current) saving.value = false;
   }
   function save(ids: string[]) {

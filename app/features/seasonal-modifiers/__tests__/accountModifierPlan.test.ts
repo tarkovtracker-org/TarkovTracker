@@ -60,6 +60,65 @@ describe('account modifier plans', () => {
     expect(plan.modifierIds.value).toEqual([drawback]);
     expect(repo.save).not.toHaveBeenCalled();
   });
+  it('blocks stale reloads and duplicate imports during a conditional import', async () => {
+    const { plan, repo } = openAccount();
+    await plan.load();
+    const result = Promise.withResolvers<string[]>();
+    const stale = Promise.withResolvers<string[]>();
+    repo.fillEmpty.mockReturnValueOnce(result.promise);
+    repo.read.mockReturnValueOnce(stale.promise);
+    const filling = plan.fillEmpty([perk]);
+    const duplicate = plan.fillEmpty([drawback]);
+    const loading = plan.load();
+    result.resolve([perk]);
+    await filling;
+    stale.resolve([]);
+    await loading;
+    expect(plan.modifierIds.value).toEqual([perk]);
+    expect(await duplicate).toBeNull();
+    expect(repo.fillEmpty).toHaveBeenCalledTimes(1);
+    expect(repo.read).toHaveBeenCalledTimes(1);
+  });
+  it('persists a clear after a slow conditional import finishes', async () => {
+    const { plan, repo } = openAccount();
+    let cloud: string[] = [];
+    const update = Promise.withResolvers<undefined>();
+    repo.read.mockImplementation(async () => cloud);
+    repo.fillEmpty.mockImplementation(async (_owner, ids) => {
+      await update.promise;
+      if (!cloud.length) cloud = ids;
+      return cloud;
+    });
+    repo.save.mockImplementation(async (_owner, ids) => {
+      cloud = ids;
+    });
+    await plan.load();
+    const filling = plan.fillEmpty([perk]);
+    plan.save([drawback]);
+    plan.save([]);
+    await flushPromises();
+    expect(repo.save).not.toHaveBeenCalled();
+    update.resolve(undefined);
+    expect(await filling).toBeNull();
+    await flushPromises();
+    expect(repo.save.mock.calls).toEqual([['owner', []]]);
+    expect(cloud).toEqual([]);
+    expect(plan.modifierIds.value).toEqual([]);
+  });
+  it('writes a queued edit even when the conditional import rejects', async () => {
+    const { plan, repo } = openAccount();
+    await plan.load();
+    const result = Promise.withResolvers<string[]>();
+    repo.fillEmpty.mockReturnValueOnce(result.promise);
+    const filling = plan.fillEmpty([perk]);
+    plan.save([drawback]);
+    expect(repo.save).not.toHaveBeenCalled();
+    result.reject(new Error('offline'));
+    await expect(filling).rejects.toThrow('offline');
+    await flushPromises();
+    expect(repo.save).toHaveBeenCalledWith('owner', [drawback]);
+    expect(plan.saving.value).toBe(false);
+  });
   it('does not restore an imported plan over an edit made during its readback', async () => {
     const { plan, repo } = openAccount();
     await plan.load();
