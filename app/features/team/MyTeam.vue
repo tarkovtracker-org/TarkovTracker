@@ -142,15 +142,8 @@
       throw new Error(t('page.team.card.myteam.user_not_authenticated'));
     }
   };
-  const buildTeamName = () => {
-    const displayName = tarkovStore.getDisplayName();
-    const fallbackName =
-      $supabase.user.displayName ||
-      $supabase.user.username ||
-      $supabase.user.email?.split('@')[0] ||
-      'Team';
-    return `${displayName || fallbackName}-${generateRandomName(4)}`;
-  };
+  // Nothing displays the required, unique team name, but members can read it: keep it random.
+  const buildTeamName = () => `Team-${generateRandomName(12)}`;
   const buildJoinCode = () => generateRandomName(12);
   const showNotification = (message: string, color: 'primary' | 'error' = 'primary') => {
     toast.add({ title: message, color: color === 'error' ? 'error' : 'primary' });
@@ -198,11 +191,6 @@
     if (error) logger.error('[MyTeam] Verification query error:', error);
     if (!data) throw new Error(t('page.team.card.myteam.create_team_error_ui_update'));
   };
-  const ensureOwnerDisplayName = async (ownerId: string) => {
-    await nextTick();
-    if (ownerId !== $supabase.user.id || tarkovStore.getDisplayName()) return;
-    tarkovStore.setDisplayName(`${tarkovStore.getCurrentGameMode().toUpperCase()}-PMC`);
-  };
   const getTeamErrorDetailMessage = (details: unknown): string | null => {
     if (!details) return null;
     if (typeof details !== 'object') return null;
@@ -243,7 +231,6 @@
     const team = requireCreatedTeam(result);
     applyCreatedTeam(team, generatedJoinCode, currentGameMode);
     await verifyCreatedMembership(team.id, currentGameMode);
-    await ensureOwnerDisplayName(team.ownerId);
     showNotification(t('page.team.card.myteam.create_team_success'));
   };
   const handleCreateTeam = async () => {

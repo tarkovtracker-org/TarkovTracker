@@ -1000,8 +1000,9 @@ function isAutomaticDeploy(context, decision) {
   return context.eventName !== 'workflow_dispatch' && decision.action === 'deploy';
 }
 /**
- * Enabling auto-merge is the maintainer's merge-intent signal (GitHub restricts it to users with
- * write access). Only pull-request CI candidates qualify; release and Crowdin automation dispatch
+ * Enabling auto-merge is a same-repository merge-intent signal. Forks require explicit
+ * preview intent rather than creating an approval-waiting deployment automatically. Only
+ * pull-request CI candidates qualify; release and Crowdin automation dispatch
  * their own previews. The upload itself still happens only in the dispatched run.
  */
 function isMergeRequestEvent(context) {
@@ -1011,6 +1012,7 @@ function hasMergeIntent(context, state) {
   return [
     optional(state.candidate, 'runEvent') === 'pull_request',
     Boolean(state.pull?.auto_merge),
+    state.fork === false,
     state.pull?.user?.id !== 49699333, // Dependabot owns its request through its merge workflow.
     isMergeRequestEvent(context),
   ].every(Boolean);
@@ -1048,18 +1050,31 @@ function deferAutomaticPreview(context, state, decision) {
     ? requestedPreview(decision)
     : awaitExplicitPreview(decision);
 }
+/**
+ * No maintainer command or hourly fallback reaches a merge-queue commit, so a pending result there
+ * would block the queue until its check timeout. Fail it instead; a PR keeps the manual path.
+ */
+function unrequestedPreview(decision) {
+  if (decision.runEvent !== 'merge_group') return awaitExplicitPreview(decision);
+  return {
+    ...decision,
+    action: 'fail',
+    state: 'failure',
+    description: 'Preview could not be requested from GitHub; add the PR to the merge queue again.',
+  };
+}
 /** Publish the interim status first so the dispatched run's newer statuses always supersede it. */
-async function publishAndRequest(github, context, core, decision) {
+async function publishAndRequest(github, context, core, decision, sleep) {
   decision.statusPublished = await publishPlannedDecision(github, context, core, decision);
   if (decision.action !== 'request') return decision;
   try {
-    await requestPreviewDispatch(github, context.repo, decision);
+    await requestPreviewDispatch(github, context.repo, decision, sleep);
     return decision;
   } catch (error) {
     core.warning(`Automatic preview request failed: ${error.message}`);
-    const manual = awaitExplicitPreview(decision);
-    await publishDecision(github, context, manual);
-    return manual;
+    const unrequested = unrequestedPreview(decision);
+    await publishDecision(github, context, unrequested);
+    return unrequested;
   }
 }
 async function publishPlannedDecision(github, context, core, decision) {
@@ -1085,7 +1100,7 @@ export async function planPreview({
     decision = outcomeDecision(error, state);
   }
   decision = deferAutomaticPreview(context, state, decision);
-  decision = await publishAndRequest(github, context, core, decision);
+  decision = await publishAndRequest(github, context, core, decision, sleep);
   core.info(`${decision.action}: ${decision.description}`);
   return decision;
 }

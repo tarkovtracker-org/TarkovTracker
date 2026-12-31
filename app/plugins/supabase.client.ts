@@ -82,8 +82,6 @@ const createSupabaseUserState = () =>
     id: null,
     loggedIn: false,
     email: null,
-    displayName: null,
-    username: null,
     avatarUrl: null,
     lastLoginAt: null,
     createdAt: null,

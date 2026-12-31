@@ -38,17 +38,14 @@ describe('readAuditDetailString', () => {
   });
 });
 describe('resolveAuditAdminName', () => {
-  const viewer: AuditLogViewer = { id: 'me', email: 'me@example.com', displayName: 'Me' };
+  const viewer: AuditLogViewer = { id: 'me', email: 'me@example.com' };
   const entry = (adminId: string, details: AuditLogDetails = null) => ({
     admin_user_id: adminId,
     details,
   });
-  it('names the viewer by display name, then email, then id', () => {
+  it('names the viewer by email, then id', () => {
     const recorded = { adminDisplayName: 'Recorded', adminEmail: 'r@example.com' };
-    expect(resolveAuditAdminName(entry('me', recorded), viewer)).toBe('Me');
-    expect(resolveAuditAdminName(entry('me'), { ...viewer, displayName: '' })).toBe(
-      'me@example.com'
-    );
+    expect(resolveAuditAdminName(entry('me', recorded), viewer)).toBe('me@example.com');
     expect(resolveAuditAdminName(entry('me'), { id: 'me', email: null })).toBe('me');
   });
   it.each([

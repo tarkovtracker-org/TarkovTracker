@@ -766,7 +766,7 @@ describe('useTarkov sync integration', () => {
       await nextTick();
       expect(controller.isPaused.value).toBe(true);
       expect(store[mode]).toMatchObject({ level: 1, progressEpoch: 1 });
-      store[mode].displayName = 'After reset';
+      store[mode].displayName = 'After-reset';
       await nextTick();
       expect(rpc).not.toHaveBeenCalled();
       // Let the listener resume and the queued save debounce expire without forcing a sync.
@@ -774,7 +774,7 @@ describe('useTarkov sync integration', () => {
       expect(controller.isPaused.value).toBe(false);
       expect(rpc).toHaveBeenCalledOnce();
       expect(getLastSyncPayload().p_modes).toMatchObject({
-        [mode]: { level: 1, progressEpoch: 1, displayName: 'After reset' },
+        [mode]: { level: 1, progressEpoch: 1, displayName: 'After-reset' },
         [other]: { level: 17 },
       });
       expect(controller.hasPendingChanges?.()).toBe(false);
@@ -846,14 +846,14 @@ describe('useTarkov sync integration', () => {
       await nextTick();
       expect(store[mode].level).toBe(7);
       // An unrelated pending field must not make the old, clean level authoritative.
-      store[mode].displayName = 'pending name';
+      store[mode].displayName = 'pending-name';
       if (pendingLevel !== null) store[mode].level = pendingLevel;
       await nextTick();
       emit(2, 4);
       await nextTick();
       expect(store[mode]).toMatchObject({
         level: pendingLevel ?? 2,
-        displayName: 'pending name',
+        displayName: 'pending-name',
         progressEpoch: 1,
       });
       for (const other of GAME_MODE_VALUES.filter((candidate) => candidate !== mode)) {
@@ -867,7 +867,7 @@ describe('useTarkov sync integration', () => {
       emit(1, 5);
       await nextTick();
       expect(store[mode].level).toBe(1);
-      store[mode].displayName = 'later edit';
+      store[mode].displayName = 'later-edit';
       await nextTick();
       controller.resume();
       expect(await controller.syncToSupabase()).not.toBeNull();
@@ -885,7 +885,7 @@ describe('useTarkov sync integration', () => {
         {
           game_mode: mode,
           season_number: getGameModeSeasonNumber(mode),
-          progress_data: { ...progressWithLevel(1), progressEpoch: 1, displayName: 'later edit' },
+          progress_data: { ...progressWithLevel(1), progressEpoch: 1, displayName: 'later-edit' },
           updated_at: new Date(remoteTime + 5000).toISOString(),
           progress_updated_at: new Date(remoteTime + 5000).toISOString(),
         },
@@ -2011,7 +2011,7 @@ describe('useTarkov sync integration', () => {
     const base = Date.parse('2026-09-06T12:00:00Z');
     const local = structuredClone(defaultState);
     local.currentGameMode = 'seasonal';
-    local.seasonal.displayName = 'offline edit';
+    local.seasonal.displayName = 'offline-edit';
     local.seasonal.level = 12;
     local.seasonal.taskObjectives['objective-1'] = {
       complete: false,
@@ -2052,12 +2052,12 @@ describe('useTarkov sync integration', () => {
     const store = useTarkovStore();
     expect(store.currentGameMode).toBe('pve');
     expect(store.gameEdition).toBe(3);
-    expect(store.seasonal.displayName).toBe('offline edit');
+    expect(store.seasonal.displayName).toBe('offline-edit');
     expect(store.seasonal.level).toBe(12);
     expect(store.seasonal.taskObjectives['objective-1']?.count).toBe(4);
     expect(getLastSyncPayload()?.p_modes).toEqual(
       expect.objectContaining({
-        seasonal: expect.objectContaining({ displayName: 'offline edit', level: 12 }),
+        seasonal: expect.objectContaining({ displayName: 'offline-edit', level: 12 }),
       })
     );
   });
@@ -2162,7 +2162,7 @@ describe('useTarkov sync integration', () => {
             ...structuredClone(defaultState),
             seasonal: {
               ...seasonal('local-task', base + 10_000),
-              displayName: 'old name',
+              displayName: 'old-name',
               skillOffsets: { Endurance: 4 },
               traders: { prapor: { level: 4, reputation: 0.8 } },
               skills: { Endurance: 30 },
@@ -2246,7 +2246,7 @@ describe('useTarkov sync integration', () => {
           progress_updated_at: clock,
           progress_data: {
             ...progressWithLevel(2),
-            displayName: 'old name',
+            displayName: 'old-name',
             skillOffsets: { Endurance: 4 },
             taskCompletions: { remoteTask: { complete: true, timestamp: base + 30_000 } },
             taskObjectives: { objective: { count: 5, timestamp: base + 10_000 } },
@@ -2268,7 +2268,7 @@ describe('useTarkov sync integration', () => {
     const base = Date.parse('2026-09-06T12:00:00Z');
     const local = structuredClone(defaultState);
     local[mode].level = 7;
-    local[mode].displayName = 'old name';
+    local[mode].displayName = 'old-name';
     local[mode].skillOffsets = { Endurance: 4 };
     local[mode].taskCompletions.localTask = { complete: true, timestamp: base + 10_000 };
     localStorage.setItem(
@@ -2655,11 +2655,11 @@ describe('useTarkov sync integration', () => {
       await vi.advanceTimersByTimeAsync(30_000);
       expect(single).toHaveBeenCalledTimes(2);
       store.$patch((state) => {
-        state.pvp.displayName = 'Edited during refresh';
+        state.pvp.displayName = 'Edited-refresh';
       });
       read.resolve({ data: createRemoteRow(), error: null });
       await flushPromises();
-      expect(store.pvp).toMatchObject({ level: 17, displayName: 'Edited during refresh' });
+      expect(store.pvp).toMatchObject({ level: 17, displayName: 'Edited-refresh' });
       expect(store.pve.level).toBe(25);
       expect(liveUpdatesDegraded.value).toBe(true);
       controller.resume();
@@ -2668,7 +2668,7 @@ describe('useTarkov sync integration', () => {
         'sync_user_game_mode_progress',
         expect.objectContaining({
           p_modes: expect.objectContaining({
-            pvp: expect.objectContaining({ level: 17, displayName: 'Edited during refresh' }),
+            pvp: expect.objectContaining({ level: 17, displayName: 'Edited-refresh' }),
           }),
         })
       );
@@ -2811,7 +2811,7 @@ describe('useTarkov sync integration', () => {
     const store = useTarkovStore();
     store.$patch((state) => {
       state.gameEdition = 5;
-      state.pvp.displayName = 'Unsaved handoff';
+      state.pvp.displayName = 'Unsaved-handoff';
     });
     preserveUnsavedSessionProgress('user-1');
     modeProgressResult.error = null;
@@ -2836,7 +2836,7 @@ describe('useTarkov sync integration', () => {
         error: null,
       });
       modeProgressResult.data = [
-        modeRow('pvp', { ...progressWithLevel(9), displayName: 'Cloud name', pmcFaction: 'BEAR' }),
+        modeRow('pvp', { ...progressWithLevel(9), displayName: 'Cloud-name', pmcFaction: 'BEAR' }),
         modeRow('pve', progressWithLevel(25)),
       ];
       firstSave.resolve({ error: { message: 'handoff write failed' } });
@@ -2844,7 +2844,7 @@ describe('useTarkov sync integration', () => {
       const { reconcileRemoteSnapshot } = await import('@/stores/tarkov/realtimeListener');
       await reconcileRemoteSnapshot();
       expect(store.gameEdition).toBe(5);
-      expect(store.pvp.displayName).toBe('Unsaved handoff');
+      expect(store.pvp.displayName).toBe('Unsaved-handoff');
       expect(store.pvp).toMatchObject({ level: 9, pmcFaction: 'BEAR' });
       expect(store.pve.level).toBe(25);
       expect(store.currentGameMode).toBe('pve');
@@ -2860,7 +2860,7 @@ describe('useTarkov sync integration', () => {
           p_tarkov_uid: 7,
           p_modes: expect.objectContaining({
             pvp: expect.objectContaining({
-              displayName: 'Unsaved handoff',
+              displayName: 'Unsaved-handoff',
               level: 9,
               pmcFaction: 'BEAR',
             }),
@@ -2947,7 +2947,7 @@ describe('useTarkov sync integration', () => {
         gameEdition: 2,
         pve: {
           ...baseline.pve,
-          displayName: 'Other tab',
+          displayName: 'Other-tab',
           pmcFaction: 'BEAR' as const,
           skillOffsets: { endurance: 3 },
         },
@@ -2996,7 +2996,7 @@ describe('useTarkov sync integration', () => {
       gameEdition: 2,
       pve: {
         ...progressWithLevel(9),
-        displayName: 'Other tab during read',
+        displayName: 'Other-tab-read',
         pmcFaction: 'BEAR' as const,
         skillOffsets: { endurance: 3 },
       },

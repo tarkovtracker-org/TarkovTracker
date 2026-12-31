@@ -168,10 +168,18 @@ export function useStashImport(needs: MaybeRefOrGetter<Need[]>) {
       });
     return [...new Map(candidates.map((target) => [target.key, target])).values()];
   }
-  const scopeOf = (selected: ImportTarget[]) =>
-    JSON.stringify(
-      selected.map(({ key, itemId, need }) => [key, itemId, need.count, need.foundInRaid])
-    );
+  const scopeOf = (totals: ObservedTotals[], selected: ImportTarget[]) =>
+    JSON.stringify({
+      totals: [...totals]
+        .sort((a, b) => a.itemId.localeCompare(b.itemId))
+        .map(({ itemId, fir, nonFir, unknown }) => [itemId, fir, nonFir, unknown]),
+      selected: selected.map(({ key, itemId, need }) => [
+        key,
+        itemId,
+        need.count,
+        need.foundInRaid,
+      ]),
+    });
   function plan(
     totals: ObservedTotals[],
     selected: ImportTarget[],
@@ -274,7 +282,7 @@ export function useStashImport(needs: MaybeRefOrGetter<Need[]>) {
       expected,
       sourceHash,
       importId: crypto.randomUUID(),
-      scope: scopeOf(selected),
+      scope: scopeOf(totals, selected),
       importMode,
       ...result,
       unknown: totals.reduce((sum, total) => sum + total.unknown, 0),
@@ -295,10 +303,8 @@ export function useStashImport(needs: MaybeRefOrGetter<Need[]>) {
     selection: string[]
   ): Promise<ImportReceipt> {
     assertCurrent(preview);
-    if (
-      scopeOf(targets(totals).filter((target) => selection.includes(target.key))) !== preview.scope
-    )
-      throw scanError('stale');
+    const selected = targets(totals).filter((target) => selection.includes(target.key));
+    if (scopeOf(totals, selected) !== preview.scope) throw scanError('stale');
     const controller = syncControls();
     controller.pause();
     const modes = { [preview.mode]: preview.local };

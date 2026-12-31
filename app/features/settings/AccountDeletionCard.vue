@@ -37,22 +37,17 @@
     retryDeviceCleanup,
   } = useAccountDeletion();
   const accountIdCopied = ref(false);
-  const showUsername = ref(false);
   const showEmail = ref(false);
   const showAccountId = ref(false);
   const attrs = useAttrs();
   type CssClassValue = string | string[] | Record<string, boolean> | undefined;
   const rootClass = computed<CssClassValue>(() => attrs.class as CssClassValue);
-  const maskedUsername = computed(() =>
-    formatAccountField('username', $supabase?.user?.username, showUsername.value)
-  );
   const maskedEmail = computed(() =>
     formatAccountField('email', $supabase?.user?.email, showEmail.value)
   );
   const maskedAccountId = computed(() =>
     formatAccountField('accountId', $supabase?.user?.id, showAccountId.value)
   );
-  const usernameToggle = computed(() => getRevealToggle('username', showUsername.value));
   const emailToggle = computed(() => getRevealToggle('email', showEmail.value));
   const accountIdToggle = computed(() => getRevealToggle('accountId', showAccountId.value));
   const copyAccountIdState = computed(() => getCopyAccountIdState(accountIdCopied.value));
@@ -96,26 +91,6 @@
             </div>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <div class="mb-2 flex items-center">
-                  <UIcon name="i-mdi-account" class="text-surface-400 mr-2 h-4.5 w-4.5" />
-                  <span class="text-sm">
-                    <span class="text-surface-400">
-                      {{ $t('settings.account_data.username_label') }}:
-                    </span>
-                    <span class="ml-1 font-mono font-medium">{{ maskedUsername }}</span>
-                  </span>
-                  <AppTooltip :text="$t(usernameToggle.tooltipKey)">
-                    <UButton
-                      size="xs"
-                      variant="ghost"
-                      :icon="usernameToggle.icon"
-                      color="neutral"
-                      class="ml-1"
-                      :aria-label="$t(usernameToggle.ariaLabelKey)"
-                      @click="showUsername = !showUsername"
-                    />
-                  </AppTooltip>
-                </div>
                 <div class="mb-2 flex items-center">
                   <UIcon name="i-mdi-email" class="text-surface-400 mr-2 h-4.5 w-4.5" />
                   <span class="text-sm">

@@ -1,27 +1,10 @@
-import {
-  extractUserMetadataDisplayName,
-  extractUserMetadataUsername,
-} from '@tarkovtracker/progress-contracts/userMetadata';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { hydrateUserFromSession, type HydratableUser } from '@/utils/userHydration';
 import type { User } from '@supabase/supabase-js';
-vi.mock('@tarkovtracker/progress-contracts/userMetadata', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('@tarkovtracker/progress-contracts/userMetadata')>();
-  return {
-    ...actual,
-    extractUserMetadataUsername: vi.fn(actual.extractUserMetadataUsername),
-    extractUserMetadataDisplayName: vi.fn(actual.extractUserMetadataDisplayName),
-  };
-});
-const extractUsername = vi.mocked(extractUserMetadataUsername);
-const extractDisplayName = vi.mocked(extractUserMetadataDisplayName);
 const createUser = (): Required<HydratableUser> => ({
   id: 'previous-id',
   loggedIn: true,
   email: 'previous@example.com',
-  displayName: 'Previous',
-  username: 'previous',
   avatarUrl: 'https://example.com/previous.png',
   lastLoginAt: '2026-01-01T00:00:00.000Z',
   createdAt: '2025-01-01T00:00:00.000Z',
@@ -61,8 +44,6 @@ describe('hydrateUserFromSession', () => {
       id: null,
       loggedIn: false,
       email: null,
-      displayName: null,
-      username: null,
       avatarUrl: null,
       lastLoginAt: null,
       createdAt: null,
@@ -73,8 +54,6 @@ describe('hydrateUserFromSession', () => {
       'id',
       'loggedIn',
       'email',
-      'displayName',
-      'username',
       'avatarUrl',
       'lastLoginAt',
       'createdAt',
@@ -88,8 +67,6 @@ describe('hydrateUserFromSession', () => {
       id: null,
       loggedIn: false,
       email: null,
-      displayName: null,
-      username: null,
       avatarUrl: null,
       lastLoginAt: null,
       createdAt: null,
@@ -103,8 +80,6 @@ describe('hydrateUserFromSession', () => {
       id: 'user-1',
       loggedIn: true,
       email: 'pilot@example.com',
-      displayName: 'Pilot',
-      username: 'Pilot',
       avatarUrl: 'https://example.com/avatar.png',
       lastLoginAt: '2026-03-01T10:00:00.000Z',
       createdAt: '2025-06-01T10:00:00.000Z',
@@ -117,28 +92,10 @@ describe('hydrateUserFromSession', () => {
       'email',
       'provider',
       'providers',
-      'username',
-      'displayName',
       'avatarUrl',
       'lastLoginAt',
       'createdAt',
     ]);
-  });
-  it('derives names from the stored email after writing it', () => {
-    const stored = createUser();
-    const proxy = new Proxy(stored, {
-      set(object, key, value) {
-        const normalized =
-          key === 'email' && typeof value === 'string' ? value.toLowerCase() : value;
-        return Reflect.set(object, key, normalized);
-      },
-    });
-    hydrateUserFromSession(
-      proxy,
-      sessionUser({ email: 'Pilot@Example.com', app_metadata: {}, user_metadata: {} })
-    );
-    expect(extractUsername).toHaveBeenLastCalledWith({}, 'pilot@example.com', null);
-    expect(stored.username).toBe('pilot');
   });
   it('falls back to the single provider, then to no providers', () => {
     const withProvider = createUser();
@@ -175,8 +132,6 @@ describe('hydrateUserFromSession', () => {
       id: null,
       loggedIn: true,
       email: null,
-      displayName: null,
-      username: null,
       avatarUrl: null,
       lastLoginAt: null,
       createdAt: null,
@@ -200,35 +155,12 @@ describe('hydrateUserFromSession', () => {
     hydrateUserFromSession(user, sessionUser({ user_metadata: userMetadata }));
     expect(user.avatarUrl).toBe(expected);
   });
-  it('uses the full name as display name for non-Discord providers', () => {
+  it('does not keep the login account name', () => {
     const user = createUser();
     hydrateUserFromSession(
       user,
-      sessionUser({
-        app_metadata: { provider: 'google' },
-        user_metadata: { name: 'Pilot Name', full_name: 'Pilot Full' },
-      })
+      sessionUser({ user_metadata: { name: 'Jane Doe', full_name: 'Jane Q Doe' } })
     );
-    expect(user.username).toBe('Pilot Name');
-    expect(user.displayName).toBe('Pilot Full');
-  });
-  it('clears both names when metadata extraction fails', () => {
-    extractDisplayName.mockImplementationOnce(() => {
-      throw new Error('bad metadata');
-    });
-    const user = createUser();
-    hydrateUserFromSession(user, sessionUser());
-    expect(user.username).toBeNull();
-    expect(user.displayName).toBeNull();
-    expect(user.avatarUrl).toBe('https://example.com/avatar.png');
-  });
-  it('stores empty extracted names as null', () => {
-    extractUsername.mockReturnValueOnce('');
-    extractDisplayName.mockReturnValueOnce('');
-    const user = createUser();
-    hydrateUserFromSession(user, sessionUser());
-    expect(extractDisplayName).toHaveBeenLastCalledWith(expect.any(Object), 'discord', null);
-    expect(user.username).toBeNull();
-    expect(user.displayName).toBeNull();
+    expect(JSON.stringify(user)).not.toContain('Jane');
   });
 });

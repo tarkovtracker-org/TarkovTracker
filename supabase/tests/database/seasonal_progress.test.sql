@@ -38,17 +38,17 @@ SELECT
   (private.active_season_number() + 1)::SMALLINT AS rollover_active_season,
   jsonb_build_object(
     'pvp', jsonb_build_object(
-      'displayName', 'Synced PvP',
+      'displayName', 'Synced-PvP',
       'level', 11,
       'taskCompletions', jsonb_build_object('pvp-task', jsonb_build_object('complete', true))
     ),
     'pve', jsonb_build_object(
-      'displayName', 'Synced PvE',
+      'displayName', 'Synced-PvE',
       'level', 22,
       'taskCompletions', jsonb_build_object('pve-task', jsonb_build_object('complete', true))
     ),
     'seasonal', jsonb_build_object(
-      'displayName', 'Synced Seasonal',
+      'displayName', 'Synced-Seasonal',
       'level', 33,
       'taskCompletions', jsonb_build_object(
         'complete-task', jsonb_build_object('complete', true),
@@ -57,14 +57,14 @@ SELECT
     )
   ) AS initial_modes,
   jsonb_build_object(
-    'pvp', jsonb_build_object('displayName', 'Stale input PvP', 'level', 44),
-    'pve', jsonb_build_object('displayName', 'Stale input PvE', 'level', 55),
-    'seasonal', jsonb_build_object('displayName', 'Stale Seasonal', 'level', 66)
+    'pvp', jsonb_build_object('displayName', 'Stale-PvP', 'level', 44),
+    'pve', jsonb_build_object('displayName', 'Stale-PvE', 'level', 55),
+    'seasonal', jsonb_build_object('displayName', 'Stale-Seasonal', 'level', 66)
   ) AS stale_modes,
   jsonb_build_object(
-    'pvp', jsonb_build_object('displayName', 'Omitted season PvP', 'level', 45),
-    'pve', jsonb_build_object('displayName', 'Omitted season PvE', 'level', 56),
-    'seasonal', jsonb_build_object('displayName', 'Unstamped Seasonal', 'level', 67)
+    'pvp', jsonb_build_object('displayName', 'Omitted-PvP', 'level', 45),
+    'pve', jsonb_build_object('displayName', 'Omitted-PvE', 'level', 56),
+    'seasonal', jsonb_build_object('displayName', 'Unstamped-SZN', 'level', 67)
   ) AS omitted_season_modes;
 
 INSERT INTO auth.users (id, email)
@@ -293,7 +293,7 @@ SELECT
   synced_user_id,
   'seasonal',
   rollover_active_season,
-  '{"displayName":"Rollover Seasonal","level":44,"taskCompletions":{"rollover-task":{"complete":true}}}'::JSONB
+  '{"displayName":"Rollover-SZN","level":44,"taskCompletions":{"rollover-task":{"complete":true}}}'::JSONB
 FROM seasonal_progress_fixture;
 
 INSERT INTO public.user_game_mode_progress (user_id, game_mode, season_number, progress_data)
@@ -301,7 +301,7 @@ SELECT
   outsider_id,
   'seasonal',
   rollover_active_season,
-  '{"displayName":"Outsider Seasonal","level":88}'::JSONB
+  '{"displayName":"Outsider-SZN","level":88}'::JSONB
 FROM seasonal_progress_fixture;
 
 SET LOCAL ROLE authenticated;
@@ -316,7 +316,7 @@ SELECT results_eq(
     WHERE user_id = (SELECT synced_user_id FROM seasonal_progress_fixture)
       AND game_mode = 'seasonal'
       AND season_number = (SELECT rollover_active_season FROM seasonal_progress_fixture)$$,
-  $$VALUES ('Rollover Seasonal'::TEXT, 44::INTEGER, 1::INTEGER)$$,
+  $$VALUES ('Rollover-SZN'::TEXT, 44::INTEGER, 1::INTEGER)$$,
   'a teammate can read the active row for the shared mode'
 );
 SELECT is(

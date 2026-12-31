@@ -48,6 +48,9 @@ function outstanding(need: ItemNeed, reader: ItemReader) {
     return 0;
   return neededCountOf(need) - reader.getObjectiveCount(need.id);
 }
+function hasAlternative(need: ItemNeed) {
+  return need.needType === 'taskObjective' && acceptedIds(need).size > 1;
+}
 export function itemDemands(
   needs: ItemNeed[],
   reader: ItemReader,
@@ -57,7 +60,7 @@ export function itemDemands(
   for (const need of needs) {
     const count = outstanding(need, reader);
     if (count <= 0) continue;
-    const alternative = need.needType === 'taskObjective' && Boolean(need.acceptedItems?.length);
+    const alternative = hasAlternative(need);
     const fir = Boolean(need.foundInRaid);
     const source = name(need);
     const key = JSON.stringify([source, fir, alternative]);

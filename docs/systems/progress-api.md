@@ -85,8 +85,7 @@ sequenceDiagram
    do not trigger refunds. The daily quota fails open on DO unavailability.
 5. **Data fetch.** [TarkovTracker-API/src/handlers/progress.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/handlers/progress.ts) selects the token mode's
    `progress_data` from `user_game_mode_progress` using the mode's season number, selects only
-   account-wide `game_edition` from `user_progress`, resolves a display-name fallback from Supabase
-   Auth (24h cache), and loads matching tasks/hideout metadata from `json.tarkov.dev` via
+   account-wide `game_edition` from `user_progress`, and loads matching tasks/hideout metadata from `json.tarkov.dev` via
    [TarkovTracker-API/src/services/tarkov.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/services/tarkov.ts) (1h memory cache).
    Concurrent misses share one fetch/normalization per resource and upstream mode within an isolate.
    The originating request retains that operation with `waitUntil`; streams are consumed there and
@@ -138,17 +137,12 @@ sequenceDiagram
   shared by invalidation, app task actions, failed-state repair, and the Worker
 - `@tarkovtracker/progress-contracts/taskTransitions` — runtime-independent explicit task-state transitions (dependent
   lock/unlock) used by Worker task writes
-- `@tarkovtracker/progress-contracts/userMetadata` — runtime-independent provider metadata parsing, shared with app
-  user hydration through `@tarkovtracker/progress-contracts/userMetadata` in Nuxt and the Worker
-- [TarkovTracker-API/src/utils/user-display-name.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/utils/user-display-name.ts) — cached Auth metadata lookup shared by
-  personal and team API progress
 - `docs/rate-limiting.md`, `docs/api.md` — ownership map and client-facing docs
 
 ### Invariants
 
-- App user hydration, personal API progress, and team API progress share provider metadata fallback
-  ordering. Both API consumers use the same per-user display-name cache, so either endpoint must
-  resolve the same metadata before populating it. The app and API share one invalidation algorithm:
+- Display names never fall back to login account data; see the rule in [teams](teams.md).
+- The app and API share one invalidation algorithm:
   a requirement whose `status` includes `failed`
   never invalidates its task when the prerequisite is failed. Shared utilities must not import
   Nuxt or Worker runtime modules; invalidation logic must not be re-implemented per runtime.

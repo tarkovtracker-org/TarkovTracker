@@ -810,7 +810,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     routeState.params = { handle: 'rat_one', mode: 'pve' };
     vi.stubGlobal('$fetch', sharedProfileFetch);
     sharedProfileFetch.mockResolvedValueOnce({
-      data: createProgressData({ displayName: 'Rat One' }),
+      data: createProgressData({ displayName: 'Rat-One' }),
       mode: 'pve',
       supporterBadge: 'supporter',
       founderChristmas2026: true,
@@ -834,7 +834,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
       routeState.params = { handle: 'rat_one', mode: 'pve' };
       vi.stubGlobal('$fetch', sharedProfileFetch);
       sharedProfileFetch.mockResolvedValueOnce({
-        data: createProgressData({ displayName: 'Rat One' }),
+        data: createProgressData({ displayName: 'Rat-One' }),
         mode: 'pve',
         supporterBadge,
         visibility: 'public',
@@ -865,14 +865,14 @@ describe('ProfileProgression storyline chapter toggle', () => {
       routeState.params = { userId: '11111111-1111-4111-8111-111111111111', mode: 'pve' };
       vi.stubGlobal('$fetch', sharedProfileFetch);
       sharedProfileFetch.mockResolvedValueOnce({
-        data: createProgressData({ displayName: 'Rat One' }),
+        data: createProgressData({ displayName: 'Rat-One' }),
         mode: 'pve',
         profilePublic,
         visibility: 'owner',
       });
       const wrapper = await createWrapper();
       await flushPromises();
-      expect(wrapper.text()).toContain('Rat One');
+      expect(wrapper.text()).toContain('Rat-One');
       expect(wrapper.findComponent({ name: 'ProfileShareModal' }).props('canShareProfile')).toBe(
         profilePublic
       );
@@ -906,7 +906,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
   it('labels a visitor view Public and does not offer customization', async () => {
     routeState.params = { handle: 'rat_one', mode: 'pve' };
     sharedProfileFetch.mockResolvedValueOnce({
-      data: createProgressData({ displayName: 'Rat One' }),
+      data: createProgressData({ displayName: 'Rat-One' }),
       mode: 'pve',
       visibility: 'public',
     });
@@ -931,13 +931,13 @@ describe('ProfileProgression storyline chapter toggle', () => {
     vi.stubGlobal('$fetch', sharedProfileFetch);
     sharedProfileFetch
       .mockRejectedValueOnce({ statusCode: 503 })
-      .mockResolvedValueOnce({ data: createProgressData({ displayName: 'Rat One' }), mode: 'pve' });
+      .mockResolvedValueOnce({ data: createProgressData({ displayName: 'Rat-One' }), mode: 'pve' });
     const wrapper = await createWrapper();
     await flushPromises();
     expect(sharedProfileFetch).toHaveBeenCalledTimes(1);
     await wrapper.get('button[aria-pressed="true"]').trigger('click');
     await flushPromises();
-    expect(wrapper.text()).toContain('Rat One');
+    expect(wrapper.text()).toContain('Rat-One');
     expect(sharedProfileFetch).toHaveBeenNthCalledWith(2, '/api/profile/@rat_one/pve', {
       headers: { 'x-tarkovtracker-profile-modes': '1' },
     });

@@ -42,7 +42,7 @@ const seasonalSummaryResponse = (tasksCompleted: number | null) => ({
   json: async () => [
     {
       user_id: VALID_USER_ID,
-      display_name: 'Seasonal Player',
+      display_name: 'Seasonal-Player',
       level: 12,
       tasks_completed: tasksCompleted,
     },
@@ -506,7 +506,7 @@ describe('Team Members API', () => {
         const { default: handler } = await import('@/server/api/team/members');
         const result = await handler(mockEvent as H3Event);
         expect(result.profiles['11111111-1111-4111-8111-111111111111']).toEqual({
-          displayName: 'Seasonal Player',
+          displayName: 'Seasonal-Player',
           gameEdition: 1,
           gameMode: 'seasonal',
           level: 12,
@@ -608,7 +608,7 @@ describe('Team Members API', () => {
                 json: async () => [
                   {
                     user_id: VALID_USER_ID,
-                    display_name: 'Cached Player',
+                    display_name: 'Cached-Player',
                     level: 9,
                     tasks_completed: 4,
                   },
@@ -629,7 +629,7 @@ describe('Team Members API', () => {
             members: [VALID_USER_ID],
             profiles: {
               [VALID_USER_ID]: {
-                displayName: 'Cached Player',
+                displayName: 'Cached-Player',
                 gameEdition: 2,
                 gameMode,
                 level: 9,

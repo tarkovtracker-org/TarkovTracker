@@ -1018,6 +1018,17 @@ describe('useTarkovDevImport', () => {
     );
     expect(tarkovStore.getCurrentGameMode()).toBe('pvp');
   });
+  it('keeps the chosen name when the imported nickname breaks the name rule', async () => {
+    mockParseTarkovDevProfile.mockReturnValue({
+      data: createImportData({ displayName: 'Jane Doe' }),
+      ok: true,
+    });
+    const composable = await loadComposable();
+    await composable.parseFile(createFile('{"aid":123}'));
+    await composable.confirmImport('pve');
+    expect(tarkovStore.setPMCFaction).toHaveBeenCalled();
+    expect(tarkovStore.setDisplayName).not.toHaveBeenCalled();
+  });
   it('applies imported profile data and restores the original mode', async () => {
     const parsedData = createImportData({
       gameEditionGuess: 5,

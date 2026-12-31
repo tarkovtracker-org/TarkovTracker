@@ -1336,6 +1336,110 @@ test('a rejected automatic request falls back to the manual instruction', async 
   assert.equal(state.statuses.at(-1).state, 'pending');
   assert.match(state.statuses.at(-1).description, /Comment \/preview/);
 });
+/**
+ * Plan a CI completion whose dispatch answers follow `answers`: an HTTP status rejects that call,
+ * and `started` makes the rejected call start its run anyway, as a GitHub 500 can.
+ */
+async function planWithDispatchAnswers(t, f, answers) {
+  const { github, state } = f;
+  const runs = [];
+  const delays = [];
+  let calls = 0;
+  const { paginate } = github;
+  github.paginate = async (endpoint, params) =>
+    params.workflow_id === 'preview.yml'
+      ? runs.filter((run) => run.status === params.status)
+      : paginate(endpoint, params);
+  github.rest.actions.createWorkflowDispatch = async (input) => {
+    const answer = answers[calls++];
+    if (!answer) return state.dispatches.push(input);
+    if (answer.started) {
+      runs.push({
+        path: '.github/workflows/preview.yml',
+        event: 'workflow_dispatch',
+        head_branch: 'main',
+        display_title: `Preview CI ${input.inputs.run_id} request 0 control 0`,
+        created_at: new Date().toISOString(),
+        status: 'queued',
+      });
+    }
+    throw Object.assign(new Error('Failed to run workflow dispatch'), { status: answer.status });
+  };
+  const core = fakeCore();
+  const decision = await planPreview({
+    github,
+    context: workflowRunContext(state.run),
+    core,
+    workspace: tempDir(t),
+    sleep: async (ms) => delays.push(ms),
+  });
+  return { decision, state, core, delays, calls };
+}
+test('a transient dispatch failure is retried for queue and PR candidates', async (t) => {
+  for (const f of [queueFixture(t), fakeGithub(t)]) {
+    const result = await planWithDispatchAnswers(t, f, [{ status: 500 }, { status: 503 }]);
+    assert.equal(result.decision.action, 'request');
+    assert.equal(result.calls, 3);
+    assert.deepEqual(result.delays, [3000, 6000]);
+    assert.equal(result.state.dispatches.length, 1);
+    assert.deepEqual(statusStates(result.state.statuses), ['a:pending']);
+    assert.deepEqual(result.core.warnings, []);
+  }
+});
+test('a failed dispatch that still started its run is never dispatched again', async (t) => {
+  const failed = { status: 500 };
+  const started = { status: 500, started: true };
+  for (const answers of [[started], [failed, failed, started]]) {
+    const result = await planWithDispatchAnswers(t, queueFixture(t), answers);
+    assert.equal(result.decision.action, 'request');
+    assert.equal(result.calls, answers.length);
+    assert.deepEqual(statusStates(result.state.statuses), ['a:pending']);
+  }
+});
+test('a transient failure of the active-run lookup is retried before dispatching', async (t) => {
+  const f = queueFixture(t);
+  const { paginate } = f.github;
+  let failures = 1;
+  f.github.paginate = async (endpoint, params) => {
+    if (params.workflow_id === 'preview.yml' && failures-- > 0)
+      throw Object.assign(new Error('Bad gateway'), { status: 502 });
+    return paginate(endpoint, params);
+  };
+  const delays = [];
+  const decision = await planPreview({
+    github: f.github,
+    context: workflowRunContext(f.state.run),
+    core: fakeCore(),
+    workspace: tempDir(t),
+    sleep: async (ms) => delays.push(ms),
+  });
+  assert.equal(decision.action, 'request');
+  assert.equal(f.state.dispatches.length, 1);
+  assert.deepEqual(delays, [3000]);
+});
+test('an unrequested preview fails a queue commit and keeps the manual path for a PR', async (t) => {
+  const outage = Array.from({ length: 4 }, () => ({ status: 500 }));
+  const cases = [
+    { answers: outage, calls: 3, delays: [3000, 6000, 12000] },
+    { answers: [{ status: 422 }], calls: 1, delays: [] },
+    { answers: [{ status: 403 }], calls: 1, delays: [] },
+  ];
+  for (const { answers, calls, delays } of cases) {
+    const queue = await planWithDispatchAnswers(t, queueFixture(t), answers);
+    assert.equal(queue.decision.action, 'fail');
+    assert.deepEqual(statusStates(queue.state.statuses), ['a:pending', 'a:failure']);
+    assert.match(queue.state.statuses.at(-1).description, /add the PR to the merge queue again/);
+    const pull = await planWithDispatchAnswers(t, fakeGithub(t), answers);
+    assert.equal(pull.decision.action, 'wait');
+    assert.deepEqual(statusStates(pull.state.statuses), ['a:pending', 'a:pending']);
+    assert.match(pull.state.statuses.at(-1).description, /Comment \/preview/);
+    for (const result of [queue, pull]) {
+      assert.equal(result.calls, calls);
+      assert.deepEqual(result.delays, delays);
+      assert.match(result.core.warnings.join('\n'), /Automatic preview request failed/);
+    }
+  }
+});
 test('delayed same-repo and fork CI completions cannot overwrite newer preview state', async (t) => {
   for (const fork of [false, true]) {
     const headRepo = fork ? FORK_NAME : REPO_NAME;
@@ -1394,6 +1498,36 @@ test('fork candidates wait for a manual request and route through the protected 
   assert.equal(decision.fork, true);
   assert.match(state.statuses[0].description, /Comment \/preview/);
   assert.ok(state.statuses[0].description.includes(HEAD.slice(0, 12)));
+});
+test('fork auto-merge waits for explicit preview intent on CI completion and enable', async (t) => {
+  const run = runFixture({ head_repository: { full_name: FORK_NAME }, pull_requests: [] });
+  const pull = pullFixture({
+    head: { sha: HEAD, ref: 'feature', repo: { full_name: FORK_NAME } },
+    auto_merge: { enabled_by: { login: 'maintainer' } },
+  });
+  for (const context of [workflowRunContext(run), pullTargetContext(pull, 'auto_merge_enabled')]) {
+    const result = await plan(t, context, { pull, run, associated: [] });
+    assert.equal(result.decision.action, 'wait');
+    assert.equal(result.decision.state, 'pending');
+    assert.match(result.decision.description, /Comment \/preview/);
+    assert.deepEqual(result.state.dispatches, []);
+  }
+  const approved = await plan(t, workflowRunContext(run), {
+    pull,
+    run,
+    associated: [],
+    comments: [previewRequestComment()],
+  });
+  assert.equal(approved.decision.action, 'request');
+  assert.equal(approved.state.dispatches[0].inputs.request_comment_id, '1');
+  const manual = await plan(t, workflowDispatchContext(), {
+    pull,
+    run,
+    associated: [],
+    inputs: { run_id: '900' },
+  });
+  assert.equal(manual.decision.action, 'deploy');
+  assert.equal(manual.decision.environment, ENVIRONMENTS.fork);
 });
 test('one maintainer command requests previews after later CI runs and when a draft becomes ready', async (t) => {
   const comments = [previewRequestComment()];

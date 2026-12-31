@@ -68,7 +68,7 @@ describe('sanitizeOwnedProgressData', () => {
   it('drops legacy XP offsets and tarkov.dev payloads while preserving canonical fields', () => {
     const result = sanitizeOwnedProgressData({
       apiUpdateHistory: [{ at: 100, id: 'update-1', source: 'api' }],
-      displayName: '  Test Player  ',
+      displayName: '  Test-Player  ',
       level: 24,
       pmcFaction: 'USEC',
       prestigeLevel: 2,
@@ -88,7 +88,7 @@ describe('sanitizeOwnedProgressData', () => {
     expect(result).toEqual({
       achievements: {},
       apiUpdateHistory: [{ at: 100, id: 'update-1', source: 'api' }],
-      displayName: 'Test Player',
+      displayName: 'Test-Player',
       hideoutModules: {},
       hideoutParts: {},
       level: 24,
@@ -319,12 +319,6 @@ describe('sanitizeManualActivityHistory', () => {
       expect(value?.endsWith('😀')).toBe(true);
       expect(unpairedSurrogate.test(value ?? '')).toBe(false);
     }
-    const displayName = sanitizeOwnedProgressData({
-      displayName: `${'n'.repeat(63)}😀x`,
-    }).displayName;
-    expect(Array.from(displayName ?? '')).toHaveLength(64);
-    expect(displayName?.endsWith('😀')).toBe(true);
-    expect(unpairedSurrogate.test(displayName ?? '')).toBe(false);
   });
   it('omits details when absent or blank', () => {
     expect(sanitizeManualActivityHistory([entry({ details: '   ' })])[0]).not.toHaveProperty(
@@ -353,12 +347,7 @@ describe('sanitizeManualActivityHistory', () => {
       entry({ id: '\uD800', title: '\uDBFF\uDFFF' }),
     ]);
     expect(surrogateOnly).toBeUndefined();
-    expect(sanitizeOwnedProgressData({ displayName: 'name \uDC00' }).displayName).toBe('name ');
-    expect(
-      unpairedSurrogate.test(
-        sanitizeOwnedProgressData({ displayName: 'name \uDC00' }).displayName ?? ''
-      )
-    ).toBe(false);
+    expect(sanitizeOwnedProgressData({ displayName: 'name \uDC00' }).displayName).toBeNull();
   });
 });
 describe('sanitizeOwnedUserState', () => {

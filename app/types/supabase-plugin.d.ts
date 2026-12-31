@@ -16,8 +16,6 @@ export interface SupabaseUser {
   last_sign_in_at?: string;
   created_at?: string;
   uid?: string;
-  displayName?: string | null;
-  username?: string | null;
   emailVerified?: boolean;
   avatarUrl?: string | null;
   lastLoginAt?: string | null;

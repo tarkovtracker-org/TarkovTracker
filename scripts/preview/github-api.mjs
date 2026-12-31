@@ -182,8 +182,15 @@ async function previewRequestInFlight(github, repo, decision) {
     throw new Error('Active preview lookup exceeded GitHub search limit.');
   return batches.flat().some((run) => matchesPreviewRequest(run, decision));
 }
+// One GitHub 500 on this request once held a merge-queue entry until its hour-long check timeout.
+const DISPATCH_RETRY_DELAYS_MS = [3000, 6000, 12000];
+const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Octokit reports network failures as status 500, so this covers them; 4xx answers are final. */
+function isTransientApiError(error) {
+  return error.status >= 500;
+}
 /** Sequential state events must not replace an active deployment for the same CI attempt. */
-export async function requestPreviewDispatch(github, repo, decision) {
+async function dispatchPreviewOnce(github, repo, decision) {
   if (await previewRequestInFlight(github, repo, decision)) return;
   await github.rest.actions.createWorkflowDispatch({
     ...repo,
@@ -197,6 +204,29 @@ export async function requestPreviewDispatch(github, repo, decision) {
       decision.runEvent
     ),
   });
+}
+/** The transient error of one attempt, or null once a run is requested; other errors propagate. */
+async function transientDispatchError(github, repo, decision) {
+  try {
+    await dispatchPreviewOnce(github, repo, decision);
+    return null;
+  } catch (error) {
+    if (isTransientApiError(error)) return error;
+    throw error;
+  }
+}
+/**
+ * Request a preview run, retrying transient GitHub failures. A failed request may still have
+ * started a run, so every retry, and the final verdict, first looks for one after the delay.
+ */
+export async function requestPreviewDispatch(github, repo, decision, sleep = defaultSleep) {
+  let lastError;
+  for (const delay of DISPATCH_RETRY_DELAYS_MS) {
+    lastError = await transientDispatchError(github, repo, decision);
+    if (!lastError) return;
+    await sleep(delay);
+  }
+  if (!(await previewRequestInFlight(github, repo, decision))) throw lastError;
 }
 function previewDispatchInputs(runId, request, authorization, attempt, event) {
   const inputs = { run_id: String(runId), queue: String(event === 'merge_group') };

@@ -6,7 +6,6 @@ import AccountDeletionCard from '@/features/settings/AccountDeletionCard.vue';
 const mockUserState = {
   loggedIn: true,
   id: 'user-12345678',
-  username: 'testuser',
   email: 'test@example.com',
   createdAt: new Date(2026, 4, 9, 12).toISOString(),
   providers: ['google', 'github', 'discord', 'twitch'] as string[],

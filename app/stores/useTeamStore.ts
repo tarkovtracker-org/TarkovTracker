@@ -27,6 +27,7 @@ import { getTeamIdFromState, useSystemStoreWithSupabase } from '@/stores/useSyst
 import { useTarkovStore } from '@/stores/useTarkov';
 import { getCurrentGameMode } from '@/stores/utils/gameMode';
 import { GAME_MODES, getGameModeSeasonNumber, isGameMode, type GameMode } from '@/utils/constants';
+import { sanitizeDisplayName } from '@/utils/displayName';
 import { getErrorStatus } from '@/utils/errorDiagnostics';
 import { logger } from '@/utils/logger';
 import { sanitizeTeammateProgressData } from '@/utils/progressSanitizers';
@@ -812,7 +813,7 @@ export function useTeamStoreWithSupabase(): TeamStoreInstance {
       : 0;
     return {
       mode,
-      displayName: modeState?.displayName ?? null,
+      displayName: sanitizeDisplayName(modeState?.displayName),
       gameEdition: tarkovStore.$state.gameEdition,
       level: modeState?.level ?? null,
       tasksCompleted: completed,

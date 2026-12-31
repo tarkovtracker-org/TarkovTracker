@@ -9,32 +9,32 @@ SELECT
   TIMESTAMPTZ '2026-08-03 12:00:00+00' AS archived_at,
   jsonb_build_object(
     'pvp', jsonb_build_object(
-      'displayName', 'Prestige PvP',
+      'displayName', 'Prestige-PvP',
       'level', 79,
       'prestigeLevel', 2,
       'progressEpoch', 2
     ),
     'pve', jsonb_build_object(
-      'displayName', 'Preserved PvE',
+      'displayName', 'Preserved-PvE',
       'level', 52,
       'prestigeLevel', 0,
       'progressEpoch', 0
     ),
     'seasonal', jsonb_build_object(
-      'displayName', 'Preserved Seasonal',
+      'displayName', 'Preserved-SZN',
       'level', 31,
       'prestigeLevel', 0,
       'progressEpoch', 0
     )
   ) AS initial_modes,
   jsonb_build_object(
-    'displayName', 'Reset PvP',
+    'displayName', 'Reset-PvP',
     'level', 1,
     'prestigeLevel', 3,
     'progressEpoch', 3
   ) AS reset_pvp,
   jsonb_build_object(
-    'displayName', 'Rolled back PvE',
+    'displayName', 'Rolled-back-PvE',
     'level', 60,
     'prestigeLevel', 0,
     'progressEpoch', 0

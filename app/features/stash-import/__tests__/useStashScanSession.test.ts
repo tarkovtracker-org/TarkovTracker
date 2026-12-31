@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
 import { useStashScanSession } from '@/features/stash-import/useStashScanSession';
+import type { createStashScanner } from '@/utils/stashScan/scanClient';
 import type { ScanResult } from '@/utils/stashScan/types';
-const mocks = vi.hoisted(() => ({ request: vi.fn(), cancel: vi.fn() }));
-vi.mock('@/utils/stashScan/scanClient', () => ({ createStashScanner: () => mocks }));
+import { createDeferred } from '#tests/test-helpers/createDeferred';
+const mocks = vi.hoisted(() => ({
+  request: vi.fn(),
+  cancel: vi.fn(),
+  create: vi.fn<typeof createStashScanner>(),
+}));
+vi.mock('@/utils/stashScan/scanClient', () => ({ createStashScanner: mocks.create }));
 function fixture(): ScanResult {
   return {
     width: 130,
@@ -49,6 +55,7 @@ function setup() {
 }
 describe('stash scan session', () => {
   beforeEach(() => {
+    mocks.create.mockReset().mockReturnValue(mocks);
     mocks.request.mockReset().mockResolvedValue(fixture());
     mocks.cancel.mockReset();
   });
@@ -113,6 +120,28 @@ describe('stash scan session', () => {
       scope.stop();
     }
   );
+  it('resets progress on rescan and ignores late updates from the previous scanner', async () => {
+    const { scope, session } = setup();
+    const progress = () => [session.stage.value, session.completed.value, session.total.value];
+    const reportFirstScan = () =>
+      mocks.create.mock.calls[0]![0]({ type: 'progress', stage: 'match', done: 2, total: 2 });
+    mocks.request.mockImplementationOnce(async () => {
+      reportFirstScan();
+      return fixture();
+    });
+    await session.select([screenshot()]);
+    expect(progress()).toEqual(['match', 2, 2]);
+    const pending = createDeferred<ScanResult>();
+    mocks.request.mockReturnValueOnce(pending.promise);
+    const rescanning = session.rescan();
+    expect(mocks.request).toHaveBeenCalledTimes(2);
+    expect(progress()).toEqual(['decode', 0, 1]);
+    reportFirstScan();
+    expect(progress()).toEqual(['decode', 0, 1]);
+    pending.resolve(fixture());
+    await rescanning;
+    scope.stop();
+  });
   it('ignores a worker result after cancellation and releases its resources', async () => {
     const { scope, session } = setup();
     let finish!: (result: ScanResult) => void;
