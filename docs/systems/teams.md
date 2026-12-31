@@ -123,13 +123,20 @@ path.
   Switching sharing off always sends a withdrawal. When the player's own membership
   ends, rejoining starts with sharing off. The server returns each member's `joined_at` with the
   topic, and a sharer checks those and not its own roster before each send, so a change it has not
-  heard about yet gets nothing. The switch stays disabled until that answer has named everyone on
-  screen. The choice is saved in this browser as an owner envelope with the team, member IDs and
-  join times, so another browser has its own.
+  heard about yet gets nothing. The switch stays disabled until that answer and the screen list the
+  same people, so a player whose tab missed a join has to reload before opting in. The choice is saved
+  in this browser as an owner envelope with the team, member IDs and join times. Each browser has its
+  own, and switching one off leaves the others sharing.
 - Positions are client-authored and unverified. A receiver accepts one only when the sender ID is
-  a current teammate and every field is in range, so a modified client can at most impersonate a
-  teammate inside its own team. They are never written to a table, and names come from the team
+  a teammate on its own screen and every field is in range, so a modified client can at most
+  impersonate such a teammate. They are never written to a table, and names come from the team
   roster and not from the message.
+- Cached authorization is a known limit, reproduced against a local Realtime server: a removed member
+  who stays connected can still read the old topic, and can still send on it if it had sent before
+  the removal. Only a tab that has not yet moved to the new topic can receive such a message, and
+  could be shown a forged position under a current teammate's ID. Cached joins also keep relaying
+  after support lapses; the app stops at its next access check, a modified client need not. Hosted
+  Realtime has not been tested.
 - The team channel carries teammate mode-progress changes for all authorized rows; the client does
   not create one Postgres Changes channel per teammate.
 - The team channel records itself as bound only after `SUBSCRIBED`, so a silently failed join is never

@@ -138,20 +138,27 @@ function useSharingChoice(scope: TeamScope, memberships: ComputedRef<Memberships
   const paused = computed(
     () => accepted.value !== null && (accepted.value.paused === true || !coversEveryone.value)
   );
-  // Once someone uncovered has been seen, their leaving again must not resume sharing.
+  // Once someone uncovered has been seen, their leaving again must not resume sharing. A choice
+  // written while already paused, here or in another tab, is paused too.
   watch(
-    paused,
-    (isPaused) => {
+    [paused, saved],
+    ([isPaused]) => {
       const choice = saved.value;
       if (isPaused && choice && !choice.data.paused)
         saved.value = { ...choice, data: { ...choice.data, paused: true } };
     },
     { immediate: true, flush: 'sync' }
   );
-  /** Consent is recorded against server memberships, so it cannot be given before they are read. */
+  /**
+   * Consent names the people on screen with the server's memberships, so it is refused until both
+   * list the same people.
+   */
   const ready = computed(() => {
     const known = memberships.value;
-    return known !== null && scope.roster.value.every((id) => known[id] !== undefined);
+    if (!known) return false;
+    const shown = scope.roster.value;
+    const named = Object.keys(known);
+    return named.length === shown.length && named.every((id) => shown.includes(id));
   });
   const setSharing = (enabled: boolean) => {
     const [userId, teamId] = [scope.userId.value, scope.teamId.value];

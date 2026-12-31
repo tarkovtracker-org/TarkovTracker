@@ -356,8 +356,10 @@
             stays off until you turn it on again. Positions pass through our real-time messaging
             provider (Supabase) to your teammates' browsers. We do not save them in our database,
             and TarkovTracker stops showing a position 10 minutes after the screenshot. Turning
-            sharing off removes your marker for teammates who are connected; otherwise it can remain
-            until those 10 minutes end. A teammate could still record what they saw.
+            sharing off removes your marker for teammates who are connected; a teammate or a sharer
+            who is offline at that moment can leave it visible until those 10 minutes end. Your
+            choice applies to the browser you made it in, so turn sharing off in each browser where
+            you turned it on. A teammate could still record what they saw.
           </p>
           <p class="mb-4 leading-relaxed">
             You control what you share by managing your team memberships and your position sharing

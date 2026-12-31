@@ -196,7 +196,9 @@ position belongs to and on that map's merged variants. Without a confirmed raid 
 the sharer has open, so a sharer on the wrong map appears on the wrong map. Browsers without folder
 access can follow teammates but not share. Turning sharing off, or signing out, withdraws the marker
 from teammates who are connected. A player who is offline at that moment can't withdraw it, so it stays
-until the 10 minutes end. A viewer keeps no positions once its own connection closes.
+until the 10 minutes end. A viewer who is offline at that moment also keeps showing it until it
+reconnects or the 10 minutes end. A viewer keeps no positions once it closes the channel, for
+example by leaving the map. The choice to share is per browser.
 
 The game usually covers the tab, so a sharing tab keeps working while it is hidden. It reads new
 screenshots when the browser reports a change in the folder (`FileSystemObserver`), with a slower

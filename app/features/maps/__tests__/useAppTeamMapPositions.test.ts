@@ -361,6 +361,44 @@ describe('team map positions', () => {
     await settle(1_000);
     expect(cy.sees()).toEqual({ ana: 3 });
   });
+  it('keeps a switch left off after the unseen newcomer leaves', async () => {
+    const { players, server } = startTeam(['ana', 'ben'], ['ana']);
+    const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
+    ben.session.watchFromMap();
+    const leaveMap = ana.session.watchFromMap();
+    await settle();
+    ana.session.setSharing(true);
+    ana.capture(1);
+    await settle(1_000);
+    server.rosters.set(TEAM, ['ana', 'ben', 'cy']);
+    ana.capture(2);
+    await settle(1_000);
+    ana.session.setSharing(true);
+    await settle(1_000);
+    expect(ana.session.sharing.value).toBe(false);
+    server.rosters.set(TEAM, ['ana', 'ben']);
+    leaveMap();
+    await settle();
+    ana.session.watchFromMap();
+    await settle(1_000);
+    expect(ana.session.sharing.value).toBe(false);
+  });
+  it('records no consent while the server names someone the screen does not', async () => {
+    const { players, server } = startTeam(['ana', 'ben'], ['ana']);
+    const ana = players[0]!;
+    server.rosters.set(TEAM, ['ana', 'ben', 'cy']);
+    ana.session.watchFromMap();
+    await settle(1_000);
+    expect(ana.session.ready.value).toBe(false);
+    ana.session.setSharing(true);
+    expect(ana.session.sharing.value).toBe(false);
+    expect(ana.session.paused.value).toBe(false);
+    server.rosters.set(TEAM, ['ana', 'ben']);
+    ana.session.recheck();
+    await settle(1_000);
+    expect(ana.session.ready.value).toBe(true);
+    expect(ana.session.sharing.value).toBe(false);
+  });
   it('keeps sharing when someone leaves', async () => {
     const { players, server } = startTeam(['ana', 'ben', 'cy'], ['ana']);
     const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
