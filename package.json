@@ -9,7 +9,7 @@
     "tar": "Pinned to 8.2.2, the first release that fixes every published node-tar advisory, latest GHSA-h4px-73qx-fmc4. The npm tarball matches provenance for source tag v8.2.2 at 6bcb46210f67d8d72821f66ba500b095283c9f98. Remove the node-pre-gyp 2.0.3 patch once upstream supports tar 8.",
     "glob": "Pinned to 15.0.14 for GHSA-w4g8-mp59-hhc3 and retains the fixes for GHSA-c2rc-mfgr-7g6v, GHSA-hp5p-9wvv-f553, and GHSA-ph72-6qx5-m2gq. The pnpm patch retains the published raw entry points for Nitro and @vercel/nft, including module-sync. Their CommonJS and ESM consumer tests enforce raw module resolution."
   },
-  "version": "1.95.0",
+  "version": "1.94.0",
   "dependencies": {
     "@iconify-json/heroicons": "^1.2.3",
     "@iconify-json/lucide": "^1.2.122",
