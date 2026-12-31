@@ -40,6 +40,10 @@ test('compares a verified rating for the exact head, even with an open actionabl
   };
   assert.equal(triage({}, [high]).codeRabbit.label, 'High');
 });
+test('omits markup from the advisory rationale without splicing comment fragments', () => {
+  const body = fixture.body.replace('The selected', '<!<!-- hidden -->--The selected');
+  assert.equal(triage({}, [{ ...fixture, body }]).codeRabbit.rationale, null);
+});
 test('marks stale, ambiguous, in-progress and unauthenticated ratings unavailable', () => {
   const pending = {
     ...fixture,

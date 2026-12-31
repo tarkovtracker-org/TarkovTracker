@@ -255,14 +255,14 @@ function ratingLabel(section, head) {
   return match && head.startsWith(match[2]) ? match[1] : null;
 }
 function ratingRationale(section) {
-  return (
-    section
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(RISK_LEVEL, '')
-      .trim()
-      .split('\n', 1)[0]
-      .slice(0, 240) || null
-  );
+  const lines = section.split('\n');
+  const coverage = lines.findIndex((line) => line.startsWith('<!-- final_review_risk_coverage:'));
+  if (coverage < 0) return null;
+  const reason = lines
+    .slice(coverage + 1)
+    .find((line) => line.trim())
+    ?.trim();
+  return reason && !/[<>]/.test(reason) ? reason.slice(0, 240) : null;
 }
 export function codeRabbitMergeRisk(comments, head) {
   const summary = latestRatingSummary(comments);
