@@ -1,5 +1,6 @@
 name: Signed-in browser tests
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       teams:
@@ -29,7 +30,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # A reusable workflow inherits its caller name. Use a distinct group to avoid cancelling CI.
+  group: signed-in-browser-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   progress:
@@ -41,17 +43,45 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      - name: Select signed-in browser checks
+        id: scope
+        env:
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          # Compare the actual queue integration commit. A failed diff runs the suite.
+          if [[ "$GITHUB_EVENT_NAME" == 'merge_group' ]] &&
+            [[ "$MERGE_GROUP_BASE" =~ ^[0-9a-f]{40}$ ]] &&
+            git diff --quiet --no-renames "$MERGE_GROUP_BASE" "$GITHUB_SHA" -- \
+              app shared public supabase scripts/nuxt scripts/signed-in scripts/setup \
+              scripts/checks/check-supabase-ci.mjs .github/actions/setup-project \
+              .github/workflows/signed-in-browser.yml .nvmrc nuxt.config.ts tsconfig.json \
+              package.json pnpm-lock.yaml pnpm-workspace.yaml; then
+            echo 'relevant=false' >> "$GITHUB_OUTPUT"
+            echo 'Signed-in browser checks do not apply to this queue diff.'
+          else
+            echo 'relevant=true' >> "$GITHUB_OUTPUT"
+          fi
       - uses: ./.github/actions/setup-project
+        if: steps.scope.outputs.relevant == 'true'
         with:
           prepare-nuxt: 'false'
       - name: Install Chromium
+        if: steps.scope.outputs.relevant == 'true'
         run: pnpm exec playwright install --with-deps --only-shell chromium
       - name: Opt in to disposable team Edge Functions when relevant files change
+        if: steps.scope.outputs.relevant == 'true'
         env:
           RUN_TEAMS: ${{ inputs.teams || false }}
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
+          case "$GITHUB_EVENT_NAME" in
+            merge_group) base="$MERGE_GROUP_BASE" ;;
+            pull_request) base='HEAD^1' ;;
+            *) base='' ;;
+          esac
           if [[ "$RUN_TEAMS" == "true" ]] || {
-            [[ "$GITHUB_EVENT_NAME" == "pull_request" ]] && ! git diff --quiet HEAD^1 HEAD -- \
+            [[ "$GITHUB_EVENT_NAME" == "pull_request" || "$GITHUB_EVENT_NAME" == "merge_group" ]] &&
+              { [[ -z "$base" ]] || ! git diff --quiet --no-renames "$base" HEAD -- \
               scripts/signed-in/run.mjs scripts/signed-in/team.signed-in.mjs \
               app/features/team app/pages/team.vue app/stores/team \
               app/stores/useTeamStore.ts app/stores/useSystemStore.ts \
@@ -59,9 +89,10 @@ jobs:
               app/composables/api/useEdgeFunctions.ts supabase/config.toml supabase/migrations \
               supabase/functions/_shared supabase/functions/team-create supabase/functions/team-join \
               supabase/functions/team-leave supabase/functions/deno.json supabase/functions/deno.lock \
-              .github/workflows/signed-in-browser.yml
+              .github/workflows/signed-in-browser.yml; }
           }; then
             echo 'SIGNED_IN_TEAMS=1' >> "$GITHUB_ENV"
           fi
       - name: Run signed-in checks against disposable Supabase
+        if: steps.scope.outputs.relevant == 'true'
         run: pnpm run test:signed-in

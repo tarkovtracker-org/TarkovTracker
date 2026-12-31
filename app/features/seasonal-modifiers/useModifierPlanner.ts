@@ -85,8 +85,8 @@ export function useModifierPlanner(
     return { name, attempted: pick.attempted, minimum: pick.minimum };
   });
   function restoreGuest() {
+    if (guestSaveFailed.value) return;
     guestIds.value = readLocalModifierPlan();
-    guestSaveFailed.value = false;
     blockedPick.value = null;
   }
   onMounted(() => {
@@ -101,7 +101,7 @@ export function useModifierPlanner(
     );
   });
   useEventListener('storage', (event) => {
-    if (userId.value || guestSaveFailed.value) return;
+    if (userId.value) return;
     if (event.key === seasonTwoModifiersStorageKey(null) || event.key === null) restoreGuest();
   });
   function saveGuest(ids: string[]) {

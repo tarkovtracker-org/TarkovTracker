@@ -164,7 +164,9 @@ record fresh pre/post-release aggregate rejection windows and deployed RPC/app r
 Run `pnpm run test:signed-in` from Linux or WSL with a local Docker engine and Chromium
 (`pnpm exec playwright install --with-deps --only-shell chromium`). The
 [Signed-in browser workflow](../../.github/workflows/signed-in-browser.yml) runs the same
-suite on relevant PRs. It creates a disposable Supabase stack from the repository migrations,
+suite on relevant PRs. Queue CI requires the suite for changes to application, database, shared
+code or browser test inputs. A queue diff outside those paths skips browser and database setup.
+The suite creates a disposable Supabase stack from the repository migrations,
 with a synthetic account per test. No cloud project, OAuth account, repository secret, or
 production data is needed. Sign-in uses real local Supabase sessions; the provider UI is not
 covered. The browser only connects to the loopback app and Supabase. Run one suite at a time
