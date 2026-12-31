@@ -13,6 +13,7 @@ import {
   getTacticalHazards,
   getTacticalLocks,
   getTacticalSwitches,
+  type MapHazardKind,
   type TacticalLock,
   type TacticalSwitch,
 } from '@/utils/maps/tacticalLocations';
@@ -23,6 +24,15 @@ import type { MapTacticalGlyphKind } from '@/features/maps/utils/markerGlyphs';
 import type { MapMark } from '@/features/maps/utils/marksHash';
 import type { TarkovItem, TarkovMap } from '@/types/tarkov';
 import type L from 'leaflet';
+/** The Layers row that owns each kind of hazard. */
+const HAZARD_LAYERS = {
+  minefields: 'minefield',
+  snipers: 'sniper',
+  otherHazards: 'other',
+} as const satisfies Record<string, MapHazardKind>;
+type HazardLayerKey = keyof typeof HAZARD_LAYERS;
+type TacticalLayerKey = HazardLayerKey | 'switches' | 'locks';
+const hazardLayerKeys = Object.keys(HAZARD_LAYERS) as HazardLayerKey[];
 interface TacticalMapLayersOptions {
   map: () => TarkovMap;
   /** False while the map has no artwork, so nothing could be placed on it. */
@@ -31,7 +41,7 @@ interface TacticalMapLayersOptions {
   leaflet: Ref<typeof L | null>;
   layer: Ref<L.LayerGroup | null>;
   floorFilter: Ref<(elevation: MapElevation) => boolean>;
-  visible: { hazards: Ref<boolean>; switches: Ref<boolean>; locks: Ref<boolean> };
+  visible: Record<TacticalLayerKey, Ref<boolean>>;
   /** Objective marks currently drawn; their keys highlight the doors they open. */
   visibleMarks: () => MapMark[];
   /** Pin color of a door whose key a visible task needs. */
@@ -92,7 +102,16 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
   const listOf = <T>(read: (map: TarkovMap) => T[]) =>
     computed(() => (options.drawable() ? read(options.map()) : []));
   const hazards = listOf(getTacticalHazards);
-  const mergedHazards = computed(() => hazardAreas(options.map(), hazards.value));
+  const hazardsByLayer = computed(() => {
+    const merged = hazardAreas(options.map(), hazards.value);
+    const ofKind = (key: HazardLayerKey) =>
+      merged.filter(({ kind }) => kind === HAZARD_LAYERS[key]);
+    return {
+      minefields: ofKind('minefields'),
+      snipers: ofKind('snipers'),
+      otherHazards: ofKind('otherHazards'),
+    };
+  });
   const switches = listOf(getTacticalSwitches);
   const locks = listOf(getTacticalLocks);
   /**
@@ -226,10 +245,10 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
   }
   function drawnWhen<T extends { elevation: MapElevation }>(
     enabled: Ref<boolean>,
-    entries: Ref<T[]>
+    entries: T[]
   ): T[] {
     return enabled.value
-      ? entries.value.filter((entry) => options.floorFilter.value(entry.elevation))
+      ? entries.filter((entry) => options.floorFilter.value(entry.elevation))
       : [];
   }
   function draw(): void {
@@ -239,11 +258,15 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
     const leafletApi = leaflet.value;
     const map = instance.value;
     const entries = [
-      ...drawnWhen(visible.hazards, mergedHazards).map((entry) =>
-        createHazard(leafletApi, map, entry)
+      ...hazardLayerKeys.flatMap((key) =>
+        drawnWhen(visible[key], hazardsByLayer.value[key]).map((entry) =>
+          createHazard(leafletApi, map, entry)
+        )
       ),
-      ...drawnWhen(visible.switches, switches).map((entry) => createSwitch(leafletApi, entry)),
-      ...drawnWhen(visible.locks, locks).map((entry) => createLock(leafletApi, entry)),
+      ...drawnWhen(visible.switches, switches.value).map((entry) =>
+        createSwitch(leafletApi, entry)
+      ),
+      ...drawnWhen(visible.locks, locks.value).map((entry) => createLock(leafletApi, entry)),
     ];
     entries.forEach((entry) => layer.value!.addLayer(entry));
   }
@@ -270,7 +293,9 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
   );
   /** Which layers the map has data for; the others get no toggle. */
   const available = computed(() => ({
-    hazards: hazards.value.length > 0,
+    minefields: hazardsByLayer.value.minefields.length > 0,
+    snipers: hazardsByLayer.value.snipers.length > 0,
+    otherHazards: hazardsByLayer.value.otherHazards.length > 0,
     switches: switches.value.length > 0,
     locks: locks.value.length > 0,
   }));

@@ -136,7 +136,10 @@ function assertWorkflowContracts(workflow) {
   assert.match(tooling, /^ {10}WORKFLOW_TEST_EVENT: \$\{\{ github.event_name \}\}$/m);
   assert.match(tooling, /^ {8}run: pnpm run test:workflow$/m);
   const tests = jobBlock(workflow, 'test');
-  assert.match(tests, /^ {4}if: needs.changes.outputs.full == 'true'$/m);
+  assert.match(
+    tests,
+    /^ {4}if: needs\.changes\.outputs\.full == 'true' && needs\.changes\.outputs\.main_reports == ''$/m
+  );
   const shard = workflowStep(tests, 'Run shard ${{ matrix.shard }}/${{ matrix.total }}');
   assert.match(shard, /^ {8}run: pnpm exec vitest run --coverage --shard="\$VITEST_SHARD"$/m);
 }

@@ -8,7 +8,13 @@ import ObjectiveRequiredItems from '@/features/tasks/ObjectiveRequiredItems.vue'
 import TaskObjective from '@/features/tasks/TaskObjective.vue';
 import type { TaskObjective as Objective } from '@/types/tarkov';
 const { team, toggle, setCount, fullObjectives, isComplete, isTaskComplete } = vi.hoisted(() => ({
-  team: { userTeam: null as string | null, view: 'self', unlockedTasks: {}, completions: {} },
+  team: {
+    userTeam: null as string | null,
+    view: 'self',
+    unlockedTasks: {},
+    completions: {},
+    hide: {} as Record<string, boolean>,
+  },
   toggle: vi.fn(),
   setCount: vi.fn(),
   fullObjectives: [] as Objective[],
@@ -23,12 +29,13 @@ vi.mock('@/stores/useMetadata', () => ({
   }),
 }));
 vi.mock('@/stores/usePreferences', () => ({
-  usePreferencesStore: () => ({ getTaskUserView: team.view }),
+  usePreferencesStore: () => ({ getTaskUserView: team.view, teamHide: team.hide }),
 }));
 vi.mock('@/stores/useProgress', () => ({
   useProgressStore: () => ({
     unlockedTasks: team.unlockedTasks,
     objectiveCompletions: team.completions,
+    visibleTeamStores: { self: {}, mate: {}, locked: {} },
   }),
 }));
 vi.mock('@/stores/useSystemStore', () => ({
@@ -97,7 +104,13 @@ describe('TaskObjective interaction boundaries', () => {
       });
     });
     afterEach(() => {
-      Object.assign(team, { userTeam: null, view: 'self', unlockedTasks: {}, completions: {} });
+      Object.assign(team, {
+        userTeam: null,
+        view: 'self',
+        unlockedTasks: {},
+        completions: {},
+        hide: {},
+      });
     });
     const key = [{ id: 'key' }];
     it.each([
@@ -116,6 +129,13 @@ describe('TaskObjective interaction boundaries', () => {
       const visit = createWrapper({ taskId: 'task-1' });
       const badge = visit.get('[data-testid="needs"]').element;
       expect(badge.parentElement?.textContent).toContain('Visit the location');
+    });
+    it('leaves you out while you are hidden from the team view', () => {
+      team.completions = { 'objective-1': { self: false, mate: false, locked: false } };
+      const needs = () => createWrapper({ taskId: 'task-1' }).get('[data-testid="needs"]').text();
+      expect(needs()).toBe('task-1:self,mate');
+      team.hide = { self: true };
+      expect(needs()).toBe('task-1:mate');
     });
     it('stays hidden outside the whole-team view', () => {
       team.view = 'self';

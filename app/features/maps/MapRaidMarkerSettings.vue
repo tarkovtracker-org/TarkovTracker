@@ -1,5 +1,5 @@
 <template>
-  <MapPanelSection :title="t('maps.raid_position.appearance.title', 'Your position marker')">
+  <div class="space-y-2">
     <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
       <span :id="styleLabelId" class="text-surface-200 font-medium">
         {{ t('maps.raid_position.appearance.style', 'Style') }}
@@ -50,7 +50,7 @@
         {{ t('maps.raid_position.appearance.reset', 'Reset marker') }}
       </UButton>
     </div>
-  </MapPanelSection>
+  </div>
 </template>
 <script setup lang="ts">
   import {
@@ -60,7 +60,6 @@
     RAID_MARKER_STYLES,
     useRaidMarkerAppearance,
   } from '@/features/maps/composables/useRaidMarkerAppearance';
-  import MapPanelSection from '@/features/maps/MapPanelSection.vue';
   import MapRangeSetting from '@/features/maps/MapRangeSetting.vue';
   const { t } = useI18n({ useScope: 'global' });
   const appearance = useRaidMarkerAppearance();

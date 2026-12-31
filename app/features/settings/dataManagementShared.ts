@@ -53,12 +53,15 @@ export function useEditionLabel() {
     );
   };
 }
-export function formatDate(ts: number): string {
-  return new Date(ts).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+/** Formats import timestamps in the language selected in the app, not the browser's. */
+export function useImportDateFormatter() {
+  const { locale } = useI18n({ useScope: 'global' });
+  return (ts: number): string =>
+    new Date(ts).toLocaleDateString(locale.value, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
 }
