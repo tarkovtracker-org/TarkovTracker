@@ -703,7 +703,7 @@ lists, and `app/features/maps/composables/useTacticalMapLayers.ts` draws them.
 ## Map markers, legend, and sizing
 
 The map links to the creator of the active artwork using the credits in
-[`app/data/maps.json`](../../app/data/maps.json). Maps with a `satellite` entry offer a two-part Map style
+[`app/data/maps.json`](../../app/data/maps.json). Maps with a `satellite` entry offer a two-icon Map style
 switch (Satellite or Illustrated) in the same card as the floor buttons, or on its own when the map
 has a single floor. The choice is stored locally as
 `map_basemap_style` and shared by every map, inline and full screen. Satellite mode uses a shared basemap

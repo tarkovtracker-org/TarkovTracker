@@ -908,6 +908,9 @@ describe('LeafletMap controls', () => {
     const wrapper = await mountMap();
     await openLayersPanel(wrapper);
     const option = (style: string) => wrapper.get(`[data-testid="map-basemap-${style}"]`);
+    // Icon-only buttons keep the style names for screen readers.
+    expect(option('satellite').attributes('aria-label')).toBe('Satellite');
+    expect(option('drawn').attributes('aria-label')).toBe('Illustrated');
     expect(option('drawn').attributes('aria-pressed')).toBe('true');
     expect(option('satellite').attributes('aria-pressed')).toBe('false');
     await option('satellite').trigger('click');
@@ -923,7 +926,10 @@ describe('LeafletMap controls', () => {
     await openLayersPanel(upperFloor);
     const satellite = upperFloor.get('[data-testid="map-basemap-satellite"]');
     expect(satellite.attributes('aria-pressed')).toBe('true');
-    expect(satellite.attributes('disabled')).toBeDefined();
+    expect(satellite.attributes('aria-disabled')).toBe('true');
+    setSatellitePreferredSpy.mockClear();
+    await satellite.trigger('click');
+    expect(setSatellitePreferredSpy).not.toHaveBeenCalled();
     expect(upperFloor.get('[data-testid="map-basemap-notice"]').text()).toBe(
       'This floor has no satellite imagery.'
     );
