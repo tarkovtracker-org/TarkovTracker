@@ -113,11 +113,17 @@ test('Dependabot waits only for the authoritative aggregates supplied by reposit
     assert.ok(wait.includes(`.name != "${job}"`));
   assert.match(gate, /^ {2}actions: write$/m);
   assert.match(wait, /preview_requested=false/);
+  const bind = wait.indexOf('node scripts/preview/dependabot-input.mjs');
+  assert.ok(bind > wait.indexOf('if [ "$preview_requested" = false ]'), 'bind only after waiting');
+  assert.ok(bind < wait.indexOf('gh workflow run preview.yml'), 'bind before dispatch');
   assert.match(wait, /commits\/\$HEAD_SHA\/status/);
   assert.doesNotMatch(wait, /merge_commit_sha|merge_sha/);
   assert.match(wait, /select\(\.context == "Preview Result"\)/);
   assert.match(wait, /preview_status_contexts/);
-  assert.match(wait, /gh workflow run preview\.yml.*--ref main -f "run_id=\$bound_run_id"/);
+  assert.match(
+    wait,
+    /gh workflow run preview\.yml.*--ref main -f "run_id=\$bound_run_id".*"\$preview_input".*ci_attempt=\$CI_RUN_ATTEMPT"/
+  );
   assert.match(wait, /\.path == "\.github\/workflows\/ci\.yml"/);
   assert.match(wait, /deadline=\$\(\(SECONDS \+ 3600\)\)/);
   assert.match(jobBlock(gate, 'auto-merge'), /timeout-minutes: 90/);
@@ -865,4 +871,125 @@ test('main cannot skip test shards unless trusted queue reports accompany confir
       'coverage: expected success, received skipped'
     )
   );
+});
+test('Dependabot preview dispatches only the successful bot attempt that triggered it', (t) => {
+  const workflow = read('.github/workflows/dependabot-auto-merge.yml');
+  const wait = workflowStep(jobBlock(workflow, 'auto-merge'), 'Wait for checks');
+  const dispatch = wait.slice(
+    wait.indexOf('ci_details_url="$('),
+    wait.indexOf('preview_requested=true')
+  );
+  assert.match(workflow, /CI_RUN_ATTEMPT: \$\{\{ github\.event\.workflow_run\.run_attempt \}\}/);
+  const dir = mkdtempSync(join(tmpdir(), 'dependabot-dispatch-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const stub = (name, body) =>
+    writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  stub('gh', 'if [ "$1" = api ]; then printf "%s" "$CI_JSON"; else printf "%s\\n" "$*"; fi');
+  stub('node', 'printf authorization=readiness');
+  const bot = { id: 49699333 };
+  const run = {
+    path: '.github/workflows/ci.yml',
+    event: 'pull_request',
+    head_sha: 'a'.repeat(40),
+    status: 'completed',
+    conclusion: 'success',
+    run_attempt: 1,
+    actor: bot,
+    triggering_actor: bot,
+  };
+  const attempt = (change, env = {}) =>
+    spawnSync('bash', ['--noprofile', '--norc', '-c', `set -euo pipefail\n${dispatch}`], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${dir}:${process.env.PATH}`,
+        CI_JSON: JSON.stringify({ ...run, ...change }),
+        CI_RUN_ID: '900',
+        CI_RUN_ATTEMPT: '1',
+        GITHUB_REPOSITORY: 'owner/repo',
+        HEAD_SHA: run.head_sha,
+        check_runs: JSON.stringify([
+          {
+            id: 1,
+            name: 'CI Result',
+            app: { id: 15368 },
+            details_url: 'https://github.com/owner/repo/actions/runs/900/job/1',
+          },
+        ]),
+        ...env,
+      },
+    });
+  const bound = attempt({});
+  assert.equal(bound.status, 0, bound.stderr);
+  assert.match(bound.stdout, /run_id=900 -f authorization=readiness -f ci_attempt=1$/m);
+  for (const change of [
+    { run_attempt: 2 },
+    { run_attempt: 2, triggering_actor: { id: 7 } },
+    { actor: { id: 7 } },
+    { triggering_actor: { id: 7 } },
+    { conclusion: 'failure' },
+    { status: 'in_progress', conclusion: null },
+    { head_sha: 'b'.repeat(40) },
+    { event: 'workflow_dispatch' },
+  ]) {
+    const result = attempt(change);
+    assert.notEqual(result.status, 0, JSON.stringify(change));
+    assert.doesNotMatch(result.stdout, /workflow run/, JSON.stringify(change));
+  }
+  assert.notEqual(attempt({}, { CI_RUN_ATTEMPT: '' }).status, 0);
+});
+test('Dependabot preview input reads every comment page through the real gh adapter', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'dependabot-input-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(
+    join(dir, 'gh'),
+    `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const pages = JSON.parse(process.env.PAGES);
+if (args[1] === 'graphql') {
+  const { variables } = JSON.parse(fs.readFileSync(0, 'utf8'));
+  const page = Number(variables.cursor ?? 0);
+  console.log(JSON.stringify({ data: { repository: { pullRequest: { comments: {
+    nodes: pages[page].map((c) => ({ fullDatabaseId: String(c.id), lastEditedAt: null })),
+    pageInfo: { hasNextPage: page + 1 < pages.length, endCursor: String(page + 1) },
+  } } } } }));
+} else if (args[1].includes('/comments?')) {
+  if (!args.includes('--paginate') || !args.includes('--slurp')) process.exit(3);
+  console.log(JSON.stringify(pages));
+} else if (process.env.PERMISSION_STATUS) {
+  process.stderr.write('gh: denied (HTTP ' + process.env.PERMISSION_STATUS + ')');
+  process.exit(1);
+} else console.log(JSON.stringify({ role_name: 'admin' }));
+`,
+    { mode: 0o755 }
+  );
+  const comment = (id, body) => ({
+    id,
+    body,
+    author_association: 'MEMBER',
+    created_at: '2026-10-01T00:00:00Z',
+    user: { login: 'maintainer', type: 'User' },
+  });
+  const input = (pages, env = {}) =>
+    spawnSync(process.execPath, ['scripts/preview/dependabot-input.mjs'], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${dir}:${process.env.PATH}`,
+        PAGES: JSON.stringify(pages),
+        GITHUB_REPOSITORY: 'owner/repo',
+        PR_NUMBER: '42',
+        ...env,
+      },
+    });
+  const enabled = [[comment(1, '/preview')], [comment(2, 'looks good')]];
+  assert.equal(input([[comment(1, 'hello')]]).stdout, 'authorization=readiness');
+  assert.equal(input(enabled).stdout, 'request_comment_id=1');
+  for (const result of [
+    input([[comment(1, '/preview')], [comment(2, '/preview stop')]]),
+    input(enabled, { PERMISSION_STATUS: '500' }),
+    input(enabled, { PR_NUMBER: '' }),
+  ]) {
+    assert.notEqual(result.status, 0);
+    assert.equal(result.stdout, '');
+  }
 });

@@ -55,6 +55,8 @@ export function adapter(readJson = json) {
     },
     rest: {
       issues: {
+        listComments: (params) =>
+          `${repository(params)}/issues/${params.issue_number}/comments?per_page=100`,
         getComment: async (params) =>
           readAttestationData(
             readJson,

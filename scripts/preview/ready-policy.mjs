@@ -1,4 +1,10 @@
-import { previewRolloutStart } from './request-authorization.mjs';
+import { previewRolloutStart, previewGrant, readPreviewRequest } from './request-authorization.mjs';
+export async function dependabotPreviewInput(github, repo, number) {
+  const request = await readPreviewRequest(github, repo, number);
+  if (!request) return 'authorization=readiness';
+  if (!request.enabled) throw new Error('Dependabot preview stopped by a maintainer.');
+  return `request_comment_id=${previewGrant(request).commentId}`;
+}
 /** Automation-owned candidates retain their dedicated dispatchers. */
 export function readinessEligible(pull, repo, request) {
   const current = pull ?? {};
@@ -6,7 +12,7 @@ export function readinessEligible(pull, repo, request) {
     Number.isFinite(previewRolloutStart()),
     readyPull(current),
     sameRepositoryPull(current, repo),
-    ordinaryPull(current),
+    ordinaryPull(current) || dependabotPull(current),
     // Any live manual control owns authorization, including a fresh enable after a stop.
     // A queued readiness run must never borrow that grant; only its bound dispatch may resume.
     !request,
@@ -19,6 +25,15 @@ function readyPull(pull) {
 function sameRepositoryPull(pull, repo) {
   const head = pull.head ?? {};
   return head.repo?.full_name === `${repo.owner}/${repo.repo}`;
+}
+// The merge workflow still owns dispatch. This checks the PR author and branch family, not who
+// wrote the head commit: a maintainer push to a Dependabot PR stays eligible.
+function dependabotPull(pull) {
+  return [
+    pull.user?.id === 49699333,
+    pull.user?.type === 'Bot',
+    String(pull.head?.ref).startsWith('dependabot/'),
+  ].every(Boolean);
 }
 function ordinaryPull(pull) {
   const user = pull.user ?? {};
