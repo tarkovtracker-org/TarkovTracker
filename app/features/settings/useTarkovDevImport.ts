@@ -13,6 +13,7 @@ import { captureStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { isGameMode, TRACKING_GAME_MODES, type GameMode } from '@/utils/constants';
+import { sanitizeDisplayName } from '@/utils/displayName';
 import { logger } from '@/utils/logger';
 import { isImportableForMode } from '@/utils/season';
 import {
@@ -485,7 +486,8 @@ export function useTarkovDevImport(
   function applyImportData(data: TarkovDevImportResult, editionOverride?: number | null): void {
     tarkovStore.setTarkovUid(data.tarkovUid);
     tarkovStore.setPMCFaction(data.pmcFaction);
-    tarkovStore.setDisplayName(data.displayName);
+    // A nickname outside the display-name rule must not clear a name the player already chose.
+    if (sanitizeDisplayName(data.displayName)) tarkovStore.setDisplayName(data.displayName);
     tarkovStore.setPrestigeLevel(data.prestigeLevel);
     tarkovStore.setLevel(deriveLevel(data.totalXP));
     for (const [skillId, level] of Object.entries(data.skills)) {

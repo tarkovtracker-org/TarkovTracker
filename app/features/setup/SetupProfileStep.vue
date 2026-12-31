@@ -109,7 +109,17 @@
               :maxlength="LIMITS.DISPLAY_NAME_MAX_LENGTH"
               :placeholder="$t('setup.profile.display_name_placeholder')"
               class="max-w-xs"
+              :aria-invalid="Boolean(activeDisplayNameError)"
+              :aria-describedby="activeDisplayNameError ? 'setup-display-name-error' : undefined"
             />
+            <p
+              v-if="activeDisplayNameError"
+              id="setup-display-name-error"
+              class="text-error-400 text-xs"
+              role="alert"
+            >
+              {{ activeDisplayNameError }}
+            </p>
           </div>
         </div>
         <p v-if="switchModeError" class="text-error-400 text-sm" role="alert">
@@ -174,6 +184,7 @@
     type GameMode,
     type PMCFaction,
   } from '@/utils/constants';
+  import { sanitizeDisplayName } from '@/utils/displayName';
   import { logger } from '@/utils/logger';
   import type { UserProgressData } from '@/types/progress';
   type ModeDraft = {
@@ -235,10 +246,18 @@
       ? undefined
       : t(`settings.player_level.errors.${result.error}`, levelBounds.value);
   });
-  const allLevelsValid = computed(() =>
-    selectedModes.value.every((mode) => parsedLevelFor(mode).ok)
+  /** The name is optional, so blank is valid. */
+  function hasValidName(mode: GameMode) {
+    const { displayName } = modeDrafts[mode];
+    return !displayName.trim() || sanitizeDisplayName(displayName) !== null;
+  }
+  const activeDisplayNameError = computed(() =>
+    hasValidName(editingMode.value) ? undefined : t('settings.display_name.characters_error')
   );
-  const submitDisabled = computed(() => submitting.value || !allLevelsValid.value);
+  const isDraftValid = (mode: GameMode) => parsedLevelFor(mode).ok && hasValidName(mode);
+  const submitDisabled = computed(
+    () => submitting.value || !selectedModes.value.every(isDraftValid)
+  );
   const isFreshStart = computed(() =>
     selectedModes.value.every((mode) => {
       const parsed = parsedLevelFor(mode);
@@ -294,12 +313,11 @@
     const parsed = parsedLevelFor(mode);
     if (!parsed.ok) return;
     const draft = modeDrafts[mode];
-    const trimmedName = draft.displayName.trim();
     tarkovStore.$patch((state) => {
       state[mode].pmcFaction = draft.faction;
       state[mode].level = parsed.level;
       if (mode !== GAME_MODES.SEASONAL) applyDraftPrestige(state[mode], draft.prestigeLevel);
-      state[mode].displayName = trimmedName || null;
+      state[mode].displayName = sanitizeDisplayName(draft.displayName);
     });
   }
   /** A start time belongs to one prestige level, so a changed level drops it. */
@@ -328,7 +346,7 @@
   }
   async function submit(destination: SubmitDestination) {
     if (submitting.value) return;
-    const invalidMode = selectedModes.value.find((mode) => !parsedLevelFor(mode).ok);
+    const invalidMode = selectedModes.value.find((mode) => !isDraftValid(mode));
     if (invalidMode) {
       editingMode.value = invalidMode;
       return;

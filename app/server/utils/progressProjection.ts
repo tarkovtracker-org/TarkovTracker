@@ -7,9 +7,9 @@ import {
   type ApiTaskUpdateEntry,
 } from '@tarkovtracker/progress-contracts/apiTaskUpdates';
 import { sanitizeAchievements } from '@/utils/achievementProgress';
+import { sanitizeDisplayName } from '@/utils/displayName';
 import {
   isRecord,
-  sanitizeDisplayName,
   sanitizeFaction,
   sanitizeHideoutModuleMap,
   sanitizeNumberMap,
@@ -326,7 +326,7 @@ const projectTeamMemberProfile = (
   gameMode: GameMode,
   gameEdition: unknown
 ): TeamMemberProfile => ({
-  displayName: toCleanString(row.display_name, 64),
+  displayName: sanitizeDisplayName(row.display_name),
   gameEdition: truncateAtLeast(toFiniteNumber(gameEdition), 1) ?? 1,
   gameMode,
   level: truncateAtLeast(toFiniteNumber(row.level), 1),

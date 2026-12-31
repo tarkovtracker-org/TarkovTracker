@@ -159,6 +159,18 @@ describe('DisplayNameCard', () => {
       })
     );
   });
+  it.each(['Jane Doe', 'jane@me.com'])('rejects %s without changing the name', async (name) => {
+    const wrapper = createWrapper();
+    await wrapper.find('input[name="pvp-display-name"]').setValue(name);
+    await wrapper.findAll('form')[0]!.trigger('submit.prevent');
+    expect(setModeDisplayNameMock).not.toHaveBeenCalled();
+    expect(toastAddMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        color: 'error',
+        description: 'settings.display_name.characters_error',
+      })
+    );
+  });
   it('shows an error toast when the store update fails', async () => {
     setModeDisplayNameMock.mockImplementation(() => {
       throw new Error('save failed');

@@ -204,6 +204,7 @@
   import { useSystemStore } from '@/stores/useSystemStore';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { ACTIVE_SEASON_UI, GAME_MODES, type GameMode } from '@/utils/constants';
+  import { getDefaultDisplayName, sanitizeDisplayName } from '@/utils/displayName';
   import { isTaskAvailableForEdition as checkTaskEdition } from '@/utils/editionHelpers';
   import { calculatePercentageNum, useLocaleNumberFormatter } from '@/utils/formatters';
   import { logger } from '@/utils/logger';
@@ -730,12 +731,11 @@
     return match?.title ?? null;
   });
   const displayName = computed(() => {
-    const modeDisplayName = modeData.value.displayName;
-    if (modeDisplayName && modeDisplayName.trim() !== '') return modeDisplayName;
+    const modeDisplayName = sanitizeDisplayName(modeData.value.displayName);
+    if (modeDisplayName) return modeDisplayName;
     if (isViewingSharedProfile.value) return t('page.profile.shared_player', 'Shared Player');
-    const fallbackName = tarkovStore.getDisplayName();
-    if (fallbackName && fallbackName.trim() !== '') return fallbackName;
-    return t('app_bar.user_label', 'User');
+    const { id } = $supabase.user;
+    return id ? getDefaultDisplayName(selectedMode.value, id) : t('app_bar.user_label', 'User');
   });
   const displayedHandle = computed(() => {
     if (sharedHandle.value) return sharedHandle.value;

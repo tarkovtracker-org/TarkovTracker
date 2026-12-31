@@ -95,7 +95,7 @@ GRANT SELECT ON client_progress_fixture, client_progress_privilege_fixture,
 INSERT INTO public.user_game_mode_progress(user_id,game_mode,season_number,progress_data)
 VALUES
   ((SELECT teammate_id FROM client_progress_fixture),'pvp',0,
-    '{"displayName":"PvP teammate","level":10}'::JSONB),
+    '{"displayName":"PvP-teammate","level":10}'::JSONB),
   ((SELECT teammate_id FROM client_progress_fixture),'pve',0,
     '{"displayName":"PvE teammate","level":20}'::JSONB);
 
@@ -184,7 +184,7 @@ SELECT set_config(
 SELECT ok(
   (SELECT progress_data FROM public.user_game_mode_progress
     WHERE user_id = (SELECT teammate_id FROM client_progress_fixture)
-      AND game_mode = 'pvp' AND season_number = 0)->>'displayName' = 'PvP teammate',
+      AND game_mode = 'pvp' AND season_number = 0)->>'displayName' = 'PvP-teammate',
   'a same-mode teammate can read normalized progress'
 );
 SELECT ok(

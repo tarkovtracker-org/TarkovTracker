@@ -216,7 +216,7 @@ describe('seasonal progress realtime synchronization', () => {
       state[mode].progressEpoch = 1;
       await setupRealtimeListener(store);
       const refresh = reconcileRemoteSnapshot();
-      state[mode].displayName = 'edited during read';
+      state[mode].displayName = 'edited-read';
       if (editLevel) state[mode][field] = 3;
       result.resolve({
         data: [
@@ -233,7 +233,7 @@ describe('seasonal progress realtime synchronization', () => {
       await refresh;
       expect(state[mode]).toMatchObject({
         [field]: editLevel ? 3 : 2,
-        displayName: 'edited during read',
+        displayName: 'edited-read',
         progressEpoch: 1,
       });
     }
@@ -602,7 +602,7 @@ describe('seasonal progress realtime synchronization', () => {
     try {
       await setupRealtimeListener(store);
       state.pvp.progressEpoch = 1;
-      state.pvp.displayName = 'pending reset name';
+      state.pvp.displayName = 'pending-reset';
       const emit = (progressEpoch: number, displayName: string, updatedAt: string) =>
         handlers.get('user_game_mode_progress')?.({
           new: {
@@ -614,10 +614,10 @@ describe('seasonal progress realtime synchronization', () => {
         });
       emit(0, 'old remote', '2026-09-06T12:00:00Z');
       emit(1, 'remote same epoch', '2026-09-06T12:01:00Z');
-      expect(state.pvp.displayName).toBe('pending reset name');
+      expect(state.pvp.displayName).toBe('pending-reset');
       tracker.captureAcknowledgement(snapshotSyncState(state))();
-      emit(1, 'after save', '2026-09-06T12:02:00Z');
-      expect(state.pvp.displayName).toBe('after save');
+      emit(1, 'after-save', '2026-09-06T12:02:00Z');
+      expect(state.pvp.displayName).toBe('after-save');
     } finally {
       registerSyncControllerGetter(() => null);
     }
@@ -644,7 +644,7 @@ describe('seasonal progress realtime synchronization', () => {
       });
     try {
       await setupRealtimeListener(store);
-      Object.assign(state.pvp, { level: 30, displayName: 'offline edit' });
+      Object.assign(state.pvp, { level: 30, displayName: 'offline-edit' });
       emitReset('2026-09-06T12:00:00Z', 1);
       expect(state.pvp.progressEpoch).toBe(1);
       const copies = listSupersededProgressCopies(supabaseContext.user.id);
@@ -673,7 +673,7 @@ describe('seasonal progress realtime synchronization', () => {
     registerSyncControllerGetter(() => ({ pause, resume, hasPendingChanges: () => true }));
     try {
       await setupRealtimeListener(store);
-      Object.assign(state.pvp, { level: 30, displayName: 'offline edit' });
+      Object.assign(state.pvp, { level: 30, displayName: 'offline-edit' });
       handlers.get('user_game_mode_progress')?.({
         new: {
           game_mode: 'pvp',
@@ -682,7 +682,7 @@ describe('seasonal progress realtime synchronization', () => {
           updated_at: '2026-09-06T12:00:00Z',
         },
       });
-      expect(state.pvp).toMatchObject({ level: 30, displayName: 'offline edit', progressEpoch: 0 });
+      expect(state.pvp).toMatchObject({ level: 30, displayName: 'offline-edit', progressEpoch: 0 });
       expect(pause).toHaveBeenCalled();
       expect(showRemoteResetRecovery).toHaveBeenCalledExactlyOnceWith('pvp', 'blocked');
       // A later metadata event must not resume the held sync and upload the displaced edits.
@@ -1439,8 +1439,8 @@ describe('seasonal progress realtime synchronization', () => {
       });
     send(null, 0);
     expect(state.pvp.displayName).toBe('existing');
-    send('new remote name', 1);
-    expect(state.pvp.displayName).toBe('new remote name');
+    send('new-remote-name', 1);
+    expect(state.pvp.displayName).toBe('new-remote-name');
   });
   it('preserves local clears while accepting unrelated mode and field updates', async () => {
     const { setupRealtimeListener } = await import('@/stores/tarkov/realtimeListener');
@@ -1459,7 +1459,7 @@ describe('seasonal progress realtime synchronization', () => {
         updated_at: new Date().toISOString(),
         progress_data: {
           ...structuredClone(defaultState.pvp),
-          displayName: 'remote name',
+          displayName: 'remote-name',
           taskObjectives: { objective: { count: 5 }, other: { count: 2 } },
           hideoutParts: { part: { count: 3 } },
           storyChapters: { chapter: { complete: true } },
@@ -1473,12 +1473,12 @@ describe('seasonal progress realtime synchronization', () => {
         updated_at: new Date().toISOString(),
         progress_data: {
           ...structuredClone(defaultState.pve),
-          displayName: 'other mode',
+          displayName: 'other-mode',
         },
       },
     });
-    expect(state.pvp.displayName).toBe('remote name');
-    expect(state.pve.displayName).toBe('other mode');
+    expect(state.pvp.displayName).toBe('remote-name');
+    expect(state.pve.displayName).toBe('other-mode');
     expect(state.pvp.taskObjectives.objective?.count).toBe(0);
     expect(state.pvp.taskObjectives.other?.count).toBe(2);
     expect(state.pvp.hideoutParts.part).toBeUndefined();

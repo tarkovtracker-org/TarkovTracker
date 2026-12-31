@@ -36,7 +36,6 @@ describe('previewTestAccount', () => {
     const user = createPreviewTestUser();
     expect(user.id).toBe(PREVIEW_TEST_USER_ID);
     expect(user.loggedIn).toBe(true);
-    expect(user.displayName).toBe('PreviewOperator');
     setPreviewTestAccountActive(false);
     expect(isPreviewTestAccountActive()).toBe(false);
   });

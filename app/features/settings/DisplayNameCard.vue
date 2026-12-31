@@ -75,7 +75,7 @@
               {{ $t('settings.display_name.label') }}
             </p>
             <p class="text-surface-400 mt-1 text-xs">
-              {{ $t('settings.display_name.explanation') }}
+              {{ $t('settings.display_name.explanation', { max: DISPLAY_NAME_MAX_LENGTH }) }}
             </p>
           </div>
           <div class="grid gap-4 @min-[42rem]:grid-cols-2">
@@ -113,7 +113,7 @@
                       :id="getDisplayNameInputId(mode)"
                       v-model="localDisplayNames[mode]"
                       :maxlength="DISPLAY_NAME_MAX_LENGTH"
-                      :placeholder="$t('settings.display_name.placeholder')"
+                      :placeholder="getDisplayNamePlaceholder(mode)"
                       :name="`${mode}-display-name`"
                       class="min-w-0 grow basis-32"
                     />
@@ -155,8 +155,10 @@
     getGameModeLabel,
     type GameMode,
   } from '@/utils/constants';
+  import { getDefaultDisplayName, sanitizeDisplayName } from '@/utils/displayName';
   import { logger } from '@/utils/logger';
   const { t } = useI18n({ useScope: 'global' });
+  const { $supabase } = useNuxtApp();
   const { trackDisplayNameSaved, trackSettingChanged } = useProductAnalytics();
   const metadataStore = useMetadataStore();
   const toast = useToast();
@@ -178,6 +180,11 @@
     return t('common.pvp');
   };
   const getModeColor = (mode: GameMode) => GAME_MODE_UI[mode].color;
+  /** Shows signed-in players the generated name others see until they choose one. */
+  const getDisplayNamePlaceholder = (mode: GameMode) => {
+    const { id } = $supabase.user;
+    return id ? getDefaultDisplayName(mode, id) : t('settings.display_name.placeholder');
+  };
   const getStoredDisplayName = (mode: GameMode) => tarkovStore.getModeDisplayName(mode) || '';
   const getDisplayNameValidationError = (mode: GameMode) => {
     const trimmed = localDisplayNames[mode].trim();
@@ -186,6 +193,9 @@
     }
     if (trimmed.length > DISPLAY_NAME_MAX_LENGTH) {
       return t('settings.display_name.max_error', { max: DISPLAY_NAME_MAX_LENGTH });
+    }
+    if (!sanitizeDisplayName(trimmed)) {
+      return t('settings.display_name.characters_error');
     }
     return undefined;
   };

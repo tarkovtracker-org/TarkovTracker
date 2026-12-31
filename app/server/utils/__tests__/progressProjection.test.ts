@@ -42,7 +42,7 @@ describe('sanitizeSharedProfileProgress', () => {
         taskCompletions: { task: { complete: true, timestamp: 7 } },
         pmcFaction: 'BEAR',
         level: 31.8,
-        displayName: '  Rat One  ',
+        displayName: '  Rat-One  ',
         achievements: {
           [ACHIEVEMENT_ID]: { complete: true, timestamp: 5 },
           [LOCKED_ACHIEVEMENT_ID]: { complete: false, timestamp: 6 },
@@ -53,7 +53,7 @@ describe('sanitizeSharedProfileProgress', () => {
     );
     expect(result).toEqual({
       achievements: { [ACHIEVEMENT_ID]: { complete: true, timestamp: 5 } },
-      displayName: 'Rat One',
+      displayName: 'Rat-One',
       level: 31,
       pmcFaction: 'BEAR',
       taskCompletions: { task: { complete: true, timestamp: 7 } },
@@ -102,7 +102,7 @@ describe('sanitizeSharedProfileProgress', () => {
     ).toEqual({});
   });
   it('drops the display name unless it may be shown', () => {
-    const value = { displayName: 'Rat One', pmcFaction: 'USEC' };
+    const value = { displayName: 'Rat-One', pmcFaction: 'USEC' };
     expect(sanitizeSharedProfileProgress(value, { includeDisplayName: false })).toEqual({
       pmcFaction: 'USEC',
     });
@@ -356,11 +356,11 @@ describe('projectTeamMemberProfiles', () => {
         [
           {
             user_id: 'one',
-            display_name: `  ${'n'.repeat(70)} `,
+            display_name: ' Killa_99 ',
             level: 15.7,
             tasks_completed: 9.2,
           },
-          { user_id: 'two', display_name: '   ', level: 0, tasks_completed: -4 },
+          { user_id: 'two', display_name: 'Jane Doe', level: 0, tasks_completed: -4 },
           { user_id: 'three', display_name: 7, level: '12', tasks_completed: null },
           { user_id: 'four' },
         ],
@@ -369,7 +369,7 @@ describe('projectTeamMemberProfiles', () => {
       )
     ).toEqual({
       one: {
-        displayName: 'n'.repeat(64),
+        displayName: 'Killa_99',
         gameEdition: 3,
         gameMode: 'pve',
         level: 15,

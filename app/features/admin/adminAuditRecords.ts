@@ -9,8 +9,8 @@ export interface AuditLogEntry {
   ip_address: string | null;
   created_at: string;
 }
-/** The signed-in user, who sees their own entries under their current profile name. */
-export type AuditLogViewer = Pick<SupabaseUser, 'id' | 'email' | 'displayName'>;
+/** The signed-in user, who sees their own entries under their current email. */
+export type AuditLogViewer = Pick<SupabaseUser, 'id' | 'email'>;
 /** Locale keys for an audit log query error the card explains instead of showing it raw. */
 export interface AuditLogFetchFailure {
   errorKey: string;
@@ -39,8 +39,7 @@ export const readAuditDetailString = (
   const value = details?.[key];
   return typeof value === 'string' ? value : null;
 };
-const describeViewer = (viewer: AuditLogViewer, adminId: string) =>
-  viewer.displayName || viewer.email || adminId;
+const describeViewer = (viewer: AuditLogViewer, adminId: string) => viewer.email || adminId;
 type AuditLogAuthor = Pick<AuditLogEntry, 'admin_user_id' | 'details'>;
 const describeRecordedAdmin = (entry: AuditLogAuthor) =>
   readAuditDetailString(entry.details, 'adminDisplayName') ||
