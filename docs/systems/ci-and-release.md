@@ -156,7 +156,7 @@ sooner. Daily checks retry overdue releases after unfinished CI, main advancemen
 attempt; they skip dependency setup and building while a release is not due. A successful main
 CI completion also wakes Release to finalize an already merged version PR; this callback cannot
 prepare a new version or close a stale PR. Drafts and prereleases do not reset the interval, and unreadable publication history fails closed. Releases batch every
-commit since the previous tag; deploys never wait for them. `scripts/release/release-gate.mjs` takes
+commit since the previous tag. Production Pages builds wait for successful main CI for their own commit, independently of version publication. `scripts/release/release-gate.mjs` takes
 the run's trigger commit as the candidate, requires the newest same-repository main CI run
 (push or dispatch of
 `.github/workflows/ci.yml`) for that exact SHA to have succeeded, and checks current main before
@@ -352,6 +352,8 @@ Correct exports in Crowdin and rerun the sync. Keep non-English files generated 
   admission. No personal GitHub token is needed.
   CI dispatch failures fail the workflow; candidate failures prevent merging.
   The fixed squash message must not inherit automation-skip markers from translation commits.
-- Existing release provenance checks stay intact; Cloudflare Git deployment remains independent.
+- Cloudflare Git integration still builds each production commit independently. The build command
+  checks successful main CI for that exact commit before Pages uploads the output. If CI fails or
+  cannot be verified within the build window, resolve CI and retry the deployment for that commit.
 
 See `docs/workflow-automation.md` for triggering, retry, and deployment behavior.

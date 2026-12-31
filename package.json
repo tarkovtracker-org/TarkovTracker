@@ -85,7 +85,7 @@
   "private": true,
   "scripts": {
     "brief": "node scripts/ci/change-brief.mjs",
-    "build": "nuxt build",
+    "build": "nuxt build && node scripts/release/wait-for-pages-ci.mjs",
     "design:lint": "designmd lint DESIGN.md",
     "dev": "nuxt dev",
     "maps:import-landmarks": "node scripts/import-map-landmarks.mjs",

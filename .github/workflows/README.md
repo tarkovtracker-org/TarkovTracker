@@ -127,7 +127,7 @@ synchronization, and both trusted gate scripts are preserved before checkout cha
 [Crowdin automatic merges](../../docs/systems/ci-and-release.md#crowdin-automatic-merges) spec owns
 the invariants and compatibility.
 
-Cloudflare Git deployments run independently of GitHub Actions. Release eligibility still requires
+Cloudflare Git builds run alongside GitHub Actions. Production Pages waits for successful main CI for the built commit before publishing. Release eligibility also requires
 successful push or dispatched CI for current main, and semantic-release decides whether a version is warranted;
 translation-only `chore(i18n)` commits do not themselves require a version bump.
 

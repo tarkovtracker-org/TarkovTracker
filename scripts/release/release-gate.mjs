@@ -150,8 +150,12 @@ async function currentRelease({ github, context, sha, validatePromotion }) {
   return { release: true, sha, reason: `Release validated main commit ${sha}.` };
 }
 /** Shared read-only main CI proof for the operator's local recovery preparation. */
+export async function mainCiState(evidence) {
+  const run = await latestCiRun(evidence);
+  return { run, problem: ciProblem(run) };
+}
 export async function mainValidationProblem(evidence) {
-  return ciProblem(await latestCiRun(evidence));
+  return (await mainCiState(evidence)).problem;
 }
 async function trustedFinalizationWakeup(github, context, sha) {
   if (context.eventName !== 'workflow_run') return true;

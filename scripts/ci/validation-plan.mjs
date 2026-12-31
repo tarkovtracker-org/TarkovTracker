@@ -89,8 +89,8 @@ function touchesWorkflows(paths) {
 }
 // The preview decision is independent of the full/reduced test split: it asks whether the change
 // can reach what Cloudflare Pages serves. Documentation, non-deployment configuration, repository tooling,
-// and tests are never build inputs (`pnpm run build` is only `nuxt build`, and `nuxt.config.ts`
-// imports nothing from these locations), so a change set made only of them needs no deployable
+// and tests do not feed the Nuxt build. The Git-integrated production build separately checks CI
+// at publication time, so a change set that only affects those locations needs no deployable
 // preview; the controller then publishes `Preview Result: success` as not applicable instead of
 // requiring a deployment. Build setup and deployment workflows stay preview-required too.
 // The preview pipeline under `scripts/preview/` is also never inert:
