@@ -319,6 +319,28 @@ describe('storyline page', () => {
     ]);
     wrapper.unmount();
   });
+  it.each([
+    [false, 'smooth'],
+    [true, 'auto'],
+  ])(
+    'returns to the chapter top on pick, with reduced motion %s using %s scrolling',
+    async (matches, behavior) => {
+      vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches }));
+      const scrollIntoView = vi.fn();
+      const originalScrollIntoView = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = scrollIntoView;
+      const wrapper = createWrapper();
+      onTestFinished(() => {
+        wrapper.unmount();
+        Element.prototype.scrollIntoView = originalScrollIntoView;
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+      });
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: -50 } as DOMRect);
+      await wrapper.get('button[aria-label="Chapter 0 (common.completed)"]').trigger('click');
+      expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ behavior, block: 'start' });
+    }
+  );
   it('opens the chapter named by the chapter query', () => {
     router.route.query = { chapter: 'chapter-0' };
     const wrapper = mount(StorylinePage, {

@@ -338,6 +338,8 @@ describe('realtime snapshot recovery', () => {
     expect(onDegraded).not.toHaveBeenCalled();
     state.suspended = false;
     await vi.advanceTimersByTimeAsync(1_000);
+    expect(refresh).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3_000);
     expect(refresh).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(15_000);
     expect(onDegraded).toHaveBeenCalledWith(true);
@@ -351,6 +353,90 @@ describe('realtime snapshot recovery', () => {
     visibility('visible');
     await vi.advanceTimersByTimeAsync(0);
     expect(refresh).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  const hideFor = async (ms: number) => {
+    visibility('hidden');
+    await vi.advanceTimersByTimeAsync(ms);
+    visibility('visible');
+    await vi.advanceTimersByTimeAsync(0);
+  };
+  const joinWithSnapshot = async () => {
+    recovery.onStatus('SUBSCRIBED');
+    await vi.advanceTimersByTimeAsync(0);
+  };
+  it('does not reread after brief tab switches while the channel stays live', async () => {
+    const { refresh } = setup();
+    await joinWithSnapshot();
+    await hideFor(5_000);
+    await hideFor(59_000);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it('rereads on return once the last snapshot is ten minutes old', async () => {
+    const { refresh } = setup();
+    await joinWithSnapshot();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    await hideFor(1_000);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+  it('rereads after a long absence even if no channel failure was reported', async () => {
+    const { refresh } = setup();
+    await joinWithSnapshot();
+    await hideFor(60_000);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+  it('counts device sleep, when timers do not run, as a long absence', async () => {
+    const { refresh } = setup();
+    await joinWithSnapshot();
+    visibility('hidden');
+    vi.setSystemTime(Date.now() + 60_000);
+    visibility('visible');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+  it('rereads after a connectivity gap on a joined channel', async () => {
+    const { refresh } = setup();
+    await joinWithSnapshot();
+    online(false);
+    online(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+  it('keeps retrying a gap whose snapshot failed', async () => {
+    const { refresh } = setup();
+    await joinWithSnapshot();
+    refresh.mockRejectedValueOnce(new Error('read failed'));
+    await hideFor(60_000);
+    await hideFor(1_000);
+    expect(refresh).toHaveBeenCalledTimes(3);
+  });
+  it('does not let a read that began before a gap cover it', async () => {
+    const { refresh } = setup();
+    const pending = deferred();
+    refresh.mockReturnValueOnce(pending.promise);
+    recovery.onStatus('SUBSCRIBED');
+    online(false);
+    online(true);
+    pending.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+  it('reads once when a suspended channel rejoins soon after return', async () => {
+    const { refresh, onDegraded, state } = setup();
+    await joinWithSnapshot();
+    visibility('hidden');
+    await vi.advanceTimersByTimeAsync(60_000);
+    state.suspended = true;
+    recovery.onStatus('CHANNEL_ERROR');
+    state.suspended = false;
+    visibility('visible');
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(refresh).toHaveBeenCalledOnce();
+    await joinWithSnapshot();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(onDegraded).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
   });
   it('pauses offline polling and refreshes on the online event', async () => {

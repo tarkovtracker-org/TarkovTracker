@@ -363,10 +363,9 @@
         "change_folder": "Change folder"
       },
       "auto_switch": {
-        "help": "On screenshot switches the visible Tracker tab from any page. At raid start works from Dashboard or Maps.",
-        "needs_logs": "Map detection requires Live Auto-Sync.",
-        "needs_screenshots": "This mode requires the screenshot watcher.",
-        "needs_both": "This mode requires both Live Auto-Sync and the screenshot watcher."
+        "needs_logs": "To know which map you are on, the Tracker needs to read your EFT logs. Turn on EFT Live Sync in the top bar.",
+        "needs_screenshots": "Start watching your screenshots folder first.",
+        "needs_both": "Start watching your screenshots folder, and turn on EFT Live Sync in the top bar so the Tracker knows which map you are on."
       }
     }
   },
@@ -991,11 +990,16 @@
   },
   "maps": {
     "story": {
-      "title": "Show storyline objectives",
-      "hint": "✦ Available · ◆ Locked · ? Availability unknown · ✓ Completed. Use the task status tabs to change which steps appear.",
+      "title": "Storyline objectives",
+      "steps_here": "No steps here | {count} step here | {count} steps here",
+      "none_for_status": "No steps on this map match the selected task status.",
+      "legend_label": "Storyline step status",
+      "cluster": "{count} storyline steps here",
+      "cluster_mixed": "{count} objectives here, including {story} storyline",
+      "step_status": "Storyline · {status}",
       "possible": "Possible spawn",
       "alternatives": "Pick up at any one of {count} locations.",
-      "browse": "Find a step on this map",
+      "browse": "Storyline steps on this map",
       "open": "View storyline step"
     },
     "basemap_credit": "By: {name}",
@@ -1086,13 +1090,19 @@
     "panel": {
       "title": "Map options",
       "legend": "Legend",
-      "view": "View",
       "shown_count": "{shown} of {total} shown",
       "marker_colors": "Marker colors",
       "change_colors": "Change",
       "display": "Display",
       "controls": "Controls",
-      "customize_colors": "Customize marker colors"
+      "customize_colors": "Customize marker colors",
+      "appearance": "Appearance",
+      "close": "Close {name}",
+      "color_source": {
+        "category": "Your, pinned and team objectives each have a color, shown beside each layer.",
+        "task": "Each quest has its own color, shown beside it in the Quests panel.",
+        "type": "Each objective type has its own color, shown below."
+      }
     },
     "raid_server": {
       "title": "Raid server",
@@ -1127,29 +1137,33 @@
         "reset": "Reset marker"
       },
       "screenshot_title": "Screenshot position",
-      "screenshot_instructions": "Connect Tarkov’s Screenshots folder, then use the in-game screenshot key. Your position updates only when you take a new screenshot; it’s not automatic tracking.",
       "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder. Your position stays here too, unless you share it with your team.",
       "screenshots_folder": "Screenshots folder",
       "choose_folder": "Choose screenshots folder",
+      "folder_setup": "Choose the folder where Tarkov saves its screenshots.",
       "choose_different_folder": "Choose a different folder",
       "remember_folder": "Remember this folder in this browser",
       "remembered_folder": "Remembered folder: {folder}",
-      "reconnect": "Reconnect",
+      "start_watching": "Start watching",
       "allow_read_access": "Allow read access",
       "forget_folder": "Forget folder",
       "remember_folder_error": "This browser couldn’t remember the folder.",
       "forget_folder_error": "This browser couldn’t forget the folder. Try again.",
       "waiting": "Waiting for an in-game screenshot…",
       "status_watching": "Watching folder",
-      "update_note": "Updates only when you take a new screenshot; not automatic tracking.",
+      "update_note": "Updates your position when you take an in-game screenshot. Not live tracking.",
       "last_screenshot": "Last screenshot at {time}",
       "folder_error": "Couldn’t read the screenshots folder. Check access and try again.",
       "center_on_screenshots": "Center on new screenshots",
+      "center_help": "Moves the map and floor to your position each time you take a screenshot.",
       "auto_switch": "Auto-switch map",
       "auto_switch_off": "Off",
       "auto_switch_raid_start": "When a raid starts",
       "auto_switch_screenshot": "When I take a screenshot",
-      "auto_switch_help": "On screenshot opens the raid map in the visible Tracker tab from any page and needs the screenshot watcher. At raid start works from Dashboard or Maps. Both modes require Live Auto-Sync.",
+      "auto_switch_help_raid_start": "When a raid starts: opens the raid map if you have Dashboard or Maps open.",
+      "auto_switch_help_screenshot": "When I take a screenshot: opens the raid map from any page, in the Tracker tab you can see.",
+      "auto_switch_raid_start_description": "Open the raid map when a raid starts, from Dashboard or Maps.",
+      "auto_switch_screenshot_description": "Open the raid map in this Tracker tab when you take a screenshot.",
       "stop_watching": "Stop watching",
       "marker": "Your last screenshot position",
       "you": "You"
@@ -1162,7 +1176,7 @@
       "own_color": "Your color on your teammates’ maps",
       "locked": "Unlocks for everyone in your team while at least one member is an active supporter.",
       "locked_action": "See supporter options",
-      "paused": "Someone new joined your team, so sharing is off. Turn it on again to include them.",
+      "paused": "Sharing is paused because someone joined or rejoined the team. Turn it on again to include them.",
       "view_only": "This browser can’t read your screenshots folder, so you can see teammates but not share. Use Chrome or Edge on a computer to share.",
       "connect_folder": "Connect your Screenshots folder under Screenshot position to start sharing.",
       "connection_error": "Couldn’t connect to your team. Trying again shortly.",
@@ -1182,6 +1196,7 @@
       "pmc": "PMC"
     },
     "layers": {
+      "all": "All layers",
       "always_show_names": "Always show names",
       "off_floor_hidden": "Pins and zones on other floors are hidden",
       "this_floor_only": "This floor only",
@@ -1189,18 +1204,20 @@
       "current_floor_only": "Hide off-floor pins and zones",
       "current_floor_only_hint": "Follows the selected floor, including during raid tracking. Unknown floors stay visible.",
       "coop": "Co-op",
-      "coop_hint": "PMC and Scav together",
+      "coop_hint": "PMC with Scav",
       "groups": {
-        "details": "Map details",
-        "extracts": "Extracts",
-        "locations": "Locations"
+        "exits": "Extracts / Transits",
+        "spawns": "Spawns",
+        "hazards": "Hazards",
+        "interactables": "Interactables"
       },
-      "hazards": "Hazards",
-      "hazards_hint": "Minefields, sniper zones, and other dangerous areas",
       "locks": "Locked doors",
       "switches": "Switches",
-      "switches_hint": "Power, alarms, valves, and buttons",
-      "hidden_count": "{count} hidden",
+      "switches_hint": "Power, alarms, valves, buttons",
+      "minefields": "Minefields",
+      "snipers": "Sniper zones",
+      "other_hazards": "Other hazards",
+      "group_rows": "Show or hide the {name} list",
       "names_hint": "Spawn and off-floor names still appear only on hover or tap.",
       "pmc_spawns": "PMC Spawns",
       "boss_spawns": "Boss Spawns",
@@ -1209,7 +1226,6 @@
       "shared_hint": "Either faction",
       "shared_or_unknown": "Shared / unknown",
       "shared_or_unknown_hint": "Either faction, or faction not supplied",
-      "show_all": "Show all layers",
       "title": "Layers",
       "transit": "Transit"
     },
@@ -1250,21 +1266,27 @@
       "reset_view": "Reset view",
       "open_fullscreen": "Open map full screen",
       "exit_fullscreen": "Exit full screen",
-      "drag_to_resize": "Drag or use the arrow keys to resize the map. Double-click or press Enter to fit the window again."
+      "drag_to_resize": "Drag or use the arrow keys to resize the map. Drag up to hide it. Double-click or press Enter to fit the window."
     },
     "help": {
       "title": "Map controls",
+      "gestures": "Mouse and touch",
+      "keyboard": "Keyboard",
       "actions": {
         "pan": "Pan",
         "zoom": "Zoom",
         "floor": "Change floor",
         "reset": "Reset view",
         "click_at_cursor": "Click at cursor",
-        "copy_coordinates": "Copy coordinates"
+        "copy_coordinates": "Copy coordinates",
+        "zoom_out_in": "Zoom out / in",
+        "open_marker": "Marker details"
       },
-      "or_drag": "or drag",
-      "click_marker": "Click a marker for details.",
-      "resize": "Drag the bottom edge of the map to resize.",
+      "drag": "Drag",
+      "pinch": "Pinch",
+      "click": "Click or tap",
+      "keyboard_focus": "Keys work after you click the map or tab to it.",
+      "resize": "Drag the bar under the map to resize or hide it.",
       "coordinates": "The bottom-left corner shows the game coordinates (x, z) under the cursor."
     },
     "hint": {
@@ -1277,7 +1299,7 @@
       "double_click_zoom": "Double-click to zoom",
       "double_click": "Double-click",
       "scroll_hint": "Wheel zoom hint",
-      "scroll_tip": "Zoom with {shortcut}. Find this setting in Map options → View.",
+      "scroll_tip": "Zoom with {shortcut}. Change this in Map options → Settings.",
       "reset_input": "Reset input controls",
       "binding": {
         "off": "Disabled",
@@ -1299,7 +1321,7 @@
     },
     "basemap": {
       "title": "Map style",
-      "drawn": "Drawn",
+      "drawn": "Illustrated",
       "satellite": "Satellite",
       "floor_unavailable": "This floor has no satellite imagery."
     },
@@ -1314,7 +1336,13 @@
       "task_list": "Task list",
       "key": "Key: {key}",
       "progress": "Progress"
-    }
+    },
+    "rail": {
+      "label": "Quests and layers",
+      "quests": "Quests"
+    },
+    "nav_label": "Zoom and view",
+    "setting_help": "About {name}"
   },
   "page": {
     "traders": {
@@ -1618,8 +1646,6 @@
     "supporter": {
       "season_pass_title": "Season 2 Supporter Pass",
       "season_pass_holiday": "Support in December 2026 UTC to earn the Christmas profile badge. Active subscribers already qualify.",
-      "season_pass_target": "Season 2 is tentatively scheduled for December 26, 2026. Your pass starts when payment is confirmed, even if the season starts later. Recurring subscriptions are separate.",
-      "season_pass_source": "December 17 update",
       "season_pass_description": "Pay $20 USD once. Timmy perks start at payment confirmation and last through Season 2, with a minimum of 90 days and a maximum of 365 days from payment. No automatic renewal. The in-game Battle Pass is not included.",
       "season_pass_original": "Your original terms still apply. Timmy perks last for 90 days from payment or through the end of Season 2, whichever is later. The 365-day limit does not apply.",
       "season_pass_deadline": "Current pass end date: {date}",
@@ -1816,11 +1842,28 @@
       "user_views": {
         "yourself": "Yourself"
       },
+      "counts": {
+        "map_label": "{map}: {count} quest | {map}: {count} quests",
+        "map_total": "{count} quest matching your filters here | {count} quests matching your filters here",
+        "map_any": "Includes {count} you can do on any map",
+        "member": "{name}: {count}",
+        "shared_once": "A quest several people share counts once in the total.",
+        "status_label": "{status}: {count} quest across all maps | {status}: {count} quests across all maps",
+        "status_maps_hint": "Each quest counts once, even when it spans several maps.",
+        "status_unmapped": "{count} more isn’t shown on any map: it has no raid objective, or your map filters hide it. See List. | {count} more aren’t shown on any map: they have no raid objective, or your map filters hide them. See List."
+      },
       "filters": {
-        "team_aria_label": "Show progress for {name}",
-        "whole_team": "Whole team",
+        "team_aria_label": "Quests shown for {name}",
+        "team_title": "Show quests for",
+        "team_hint": "Lists, counts and map markers combine everyone shown.",
+        "team_everyone": "Everyone",
+        "team_some": "{shown} of {total} shown",
+        "team_only": "Only",
+        "team_only_label": "Show only {name}",
+        "team_last_shown": "At least one person stays shown.",
+        "show_everyone": "Show everyone",
         "team_restricted": "Filters are hiding some team tasks or map objectives.",
-        "restore_team": "Show visible members’ tasks and map objectives, including tasks only one member needs",
+        "restore_team": "Show all their quests and markers",
         "title": "Filter tasks",
         "types": {
           "title": "Task types",
@@ -1915,8 +1958,8 @@
       "loading": "Loading tasks",
       "map": {
         "resize_handle": "Resize map height",
-        "show_map": "Show map",
-        "hide_map": "Hide map",
+        "map_height": "{height} pixels tall",
+        "map_hidden": "Map hidden",
         "fullscreen_label": "Full screen",
         "required_items_summary": "Required items for active tasks",
         "show_item": "Show where to use {item} on the map",
@@ -1935,36 +1978,34 @@
         "map_complete_tasks_showing": "{count} map-complete tasks shown on this map.",
         "map_complete_tasks_toggle_show": "Show hidden",
         "map_complete_tasks_toggle_hide": "Hide map-complete",
-        "map_hidden_hint": "Map hidden — click to show",
+        "map_hidden_hint": "Map hidden. Select or drag down to show it.",
         "raid_time_tooltip": "Current in-game raid time",
         "cultist_hours": "Cultist hours: 22:00–07:00 raid time",
         "cultist_hours_hint": "Cultists can spawn on this map during these hours, but it isn't guaranteed.",
         "cultist_hours_hint_ground_zero": "Cultists can spawn during these hours only on Level 21+ Ground Zero, and it isn't guaranteed.",
         "raid_plan": {
           "title": "Quests on map",
-          "summary_all": "Showing all {total}",
+          "quests_on_map": "{count} quest on map | {count} quests on map",
+          "no_quests": "No quests on this map",
+          "no_quests_match": "No quests match",
           "summary_hidden": "{hidden} of {total} hidden",
-          "choose_quests": "Choose quests",
-          "trader_reputation": "Trader reputation",
-          "any_reward": "Any reward",
-          "any_reputation_gain": "Any gain",
+          "trader_reputation": "Filter by trader reputation",
+          "all_quests": "All quests",
+          "grants_reputation": "Grants trader reputation",
+          "no_reputation_rewards": "No reputation rewards here",
           "minimum_reputation": "+{amount} or more",
           "no_reputation_matches": "No mapped quests match this filter.",
-          "reputation_quests_shown": "{count} quest shown | {count} quests shown",
           "clear_reputation_filter": "Clear reputation filter",
           "show_all": "Show all",
-          "popover_description": "Untick quests you're not running this raid to clear them off the map. \"Only\" hides everything else.",
           "only": "Only",
           "show_only_named": "Show only {name} on the map",
           "show_only_quest": "Show only this quest on the map",
           "hide_quest": "Hide from map",
           "show_quest": "Show on map",
-          "all_hidden_hint": "Every quest on this map is hidden. Use Show all to bring them back.",
           "hidden_section_title": "Hidden from map ({count})",
           "hidden_section_description": "Still tracked, just not drawn on the map.",
           "hidden_section_expand": "Show hidden quests",
           "hidden_section_collapse": "Collapse hidden quests",
-          "legend_label": "Quest colors",
           "legend_highlight_named": "Highlight {name} on the map",
           "quest_color_named": "Color for {name}",
           "reset_quest_color_named": "Use the automatic color for {name}",
@@ -3255,6 +3296,7 @@
     "logout": "Log Out",
     "resources": "Resources",
     "profile": "Profile",
+    "season_title": "Season {season}",
     "profile_switcher": "{mode}, {faction}. Change game mode or faction",
     "account_menu": "Account menu",
     "level_display_editable": "Level {level}, click or press Enter to edit",
@@ -3412,7 +3454,7 @@
         "disable": "Turn off cleanup",
         "cleanup_failed": "Cleanup is off. TarkovTracker could not get write access or remove a screenshot. Screenshot position is still on."
       },
-      "screenshot_description": "Show your position and heading on maps from screenshots in your Tarkov Screenshots folder. It updates only when you take a new screenshot; it’s not automatic tracking. Optionally auto-switch maps with Live Auto-Sync.",
+      "screenshot_description": "Show your position and heading on maps. Updates your position when you take an in-game screenshot. Not live tracking.",
       "default_path_label": "Default folder:"
     },
     "app_preferences": {
@@ -3463,7 +3505,7 @@
           },
           "mode_hints": {
             "category": "Your, pinned and team objectives use the category colors below.",
-            "task": "Each quest gets its own color. Pick a quest's color under Choose quests on the Tasks map.",
+            "task": "Each quest gets its own color. Pick a quest's color in the Quests panel on the Tasks map.",
             "type": "Each objective type gets its own color, shown under Objective icons in the map's Legend tab."
           },
           "palette": "Palette",
@@ -3758,6 +3800,7 @@
       "start_time_save_cta": "Save start time",
       "start_time_input_label": "Prestige {level} start time",
       "start_time_future_error": "The start time can't be in the future.",
+      "start_time_invalid_error": "Enter a valid date and time. A clock change can skip some times.",
       "start_time_saved": "Prestige start time saved.",
       "start_time_save_error": "Failed to save the prestige start time. Please try again.",
       "confirm_word": "PRESTIGE",
@@ -4277,6 +4320,8 @@
     "required_levels": "Required levels: {items}"
   },
   "game_settings": {
+    "untar_control": "UNTAR Control",
+    "season_identity": "{season} · {name}",
     "seasonal_label": "Seasonal",
     "seasonal_paused": "Seasonal unlocks once the new season is live",
     "select_game_mode_label": "Select game mode",

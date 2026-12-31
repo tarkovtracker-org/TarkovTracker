@@ -8,18 +8,14 @@ const serverRequire = createRequire(nuxtRequire.resolve('@nuxt/nitro-server/pack
 const nitroRequire = createRequire(serverRequire.resolve('nitropack/package.json'));
 const listhenRequire = createRequire(nitroRequire.resolve('listhen'));
 const forge = listhenRequire('node-forge');
-// Public upstream regression technique: e=1 makes this synthetic signature equal
-// to the encoded message. These are test values, never real RSA keys.
-const publicKey = forge.pki.rsa.setPublicKey(
-  new forge.jsbn.BigInteger('f'.repeat(256), 16),
-  new forge.jsbn.BigInteger('1', 10)
-);
+// Signs raw DigestInfo bytes with a throwaway key, so malformed encodings carry a valid signature.
+const keys = forge.pki.rsa.generateKeyPair({ bits: 1024 });
 const digest = forge.md.sha256.create().update('hello world!').digest().getBytes();
 const oid = '0609608648016503040201';
 const digestHex = `0420${forge.util.bytesToHex(digest)}`;
 function verify(digestInfo: string, expectedDigest = digest) {
-  const padding = 'ff'.repeat(128 - 3 - digestInfo.length / 2);
-  return publicKey.verify(expectedDigest, forge.util.hexToBytes(`0001${padding}00${digestInfo}`));
+  const signature = keys.privateKey.sign(forge.util.hexToBytes(digestInfo), 'NONE');
+  return keys.publicKey.verify(expectedDigest, signature);
 }
 describe('listhen node-forge security', () => {
   it.each([
@@ -37,7 +33,6 @@ describe('listhen node-forge security', () => {
     expect(verify(value, '\x00'.repeat(32))).toBe(false);
   });
   it('preserves local self-signed certificate and PEM round trips', () => {
-    const keys = forge.pki.rsa.generateKeyPair({ bits: 1024 });
     const cert = forge.pki.createCertificate();
     cert.publicKey = keys.publicKey;
     cert.serialNumber = '01';

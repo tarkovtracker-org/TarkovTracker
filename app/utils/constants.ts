@@ -22,11 +22,6 @@ export const GAME_MODES = {
   SEASONAL: 'seasonal',
 } as const;
 export type GameMode = (typeof GAME_MODES)[keyof typeof GAME_MODES];
-export const GAME_MODE_UI = {
-  [GAME_MODES.PVP]: { color: 'pvp' },
-  [GAME_MODES.PVE]: { color: 'pve' },
-  [GAME_MODES.SEASONAL]: { color: 'warning' },
-} as const satisfies Record<GameMode, { color: 'pvp' | 'pve' | 'warning' }>;
 export const GAME_MODE_VALUES = Object.values(GAME_MODES) as GameMode[];
 // Between seasons, remove Seasonal here; the modifier planner and Seasonal teams still use GAME_MODES.
 export const TRACKING_GAME_MODES: readonly GameMode[] = [
@@ -56,6 +51,28 @@ export const ACTIVE_SEASON: SeasonWindow = {
   endsAt: '2027-06-30T09:00:00.000Z',
 };
 export const ACTIVE_SEASON_NUMBER = ACTIVE_SEASON.number;
+export const ACTIVE_SEASON_UI = {
+  nameKey: 'game_settings.untar_control',
+  name: 'UNTAR Control',
+  icon: `/img/game-modes/seasonal.png?v=${ACTIVE_SEASON_NUMBER}`,
+  color: 'info',
+  active: 'bg-info-800 text-info-50 inset-ring inset-ring-info-400/60 enabled:hover:bg-info-700',
+  inactive:
+    'text-info-300 light:text-info-800 enabled:hover:bg-info-950/50 light:enabled:hover:bg-info-100',
+  accent: 'text-info-200 light:text-info-800',
+  highlight:
+    'bg-info-900/50 light:bg-info-100 inset-ring inset-ring-info-400/50 enabled:hover:bg-info-800/60 light:enabled:hover:bg-info-200',
+  control: 'bg-info-950/90 text-info-100 light:bg-info-50 light:text-info-900',
+  emblem:
+    'bg-[url(/img/game-modes/untar-control.svg)] bg-size-[auto_140%] bg-position-[right_-1rem_center] bg-no-repeat',
+  glow: 'drop-shadow-sm drop-shadow-info-400/60',
+  focus: 'focus:ring-info-400',
+} as const;
+export const GAME_MODE_UI = {
+  [GAME_MODES.PVP]: { color: 'pvp', icon: '/img/game-modes/pvp.png' },
+  [GAME_MODES.PVE]: { color: 'pve', icon: '/img/game-modes/pve.png' },
+  [GAME_MODES.SEASONAL]: ACTIVE_SEASON_UI,
+} as const satisfies Record<GameMode, { color: 'pvp' | 'pve' | 'info'; icon: string }>;
 export const API_GAME_MODES = {
   [GAME_MODES.PVP]: 'regular',
   [GAME_MODES.PVE]: 'pve',

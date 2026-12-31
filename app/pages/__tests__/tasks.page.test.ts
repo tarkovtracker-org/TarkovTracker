@@ -153,6 +153,7 @@ const mapTaskCountsMock = {
 const visibleTasksRef = ref<Task[]>([defaultTask]);
 const focusedTaskRef = ref<Task | null>(null);
 const updateVisibleTasksMock = vi.fn();
+const appLocale = ref('en');
 const isGlobalTaskMock = vi.fn((_task: Task) => false);
 const clearPinnedTaskMock = vi.fn(() => {
   focusedTaskRef.value = null;
@@ -192,6 +193,7 @@ vi.mock('@/utils/tarkovApiFetch', async (importOriginal) => ({
 }));
 const progressStoreMock = {
   visibleTeamStores: { self: {} } as Record<string, Record<string, unknown>>,
+  playerFaction: { self: 'USEC', mate: 'USEC', 'teammate-1': 'USEC' } as Record<string, string>,
   tasksCompletions: {} as Record<string, Record<string, boolean>>,
   tasksFailed: {} as Record<string, Record<string, boolean>>,
   unlockedTasks: {} as Record<string, Record<string, boolean>>,
@@ -273,6 +275,7 @@ vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
     currentGameMode: 'pvp',
     getCurrentGameMode: () => metadataStoreMock.currentGameMode,
+    getPrestigeLevel: () => 0,
     switchGameMode: switchGameModeMock,
     getCurrentProgressData: () => ({ taskCompletions: {} }),
     setTaskAcceptanceUnknown: setTaskAcceptanceUnknownMock,
@@ -315,6 +318,7 @@ vi.mock('@/stores/useTarkov', () => ({
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({
+    locale: appLocale,
     n: (value: number) => value.toFixed(2),
     t: (key: string, fallback?: string | Record<string, unknown>) =>
       typeof fallback === 'string' ? fallback : key,
@@ -400,6 +404,7 @@ vi.mock('@/features/maps/LeafletMap.vue', () => ({
     },
     template: `<div data-testid="leaflet-map" :data-marks="JSON.stringify(props.marks ?? [])" :data-initial-view="JSON.stringify(props.initialView ?? null)" :data-initial-floor="props.initialFloor ?? ''" :data-show-extracts="String(props.showExtracts)" :data-can-cleanup="String(props.canCleanupScreenshots)" :data-highlighted-task="props.highlightedTaskId ?? ''">
       <button v-if="props.raidPosition" data-testid="start-raid-position" @click="startRaidPosition" />
+      <slot name="quests" />
       <button
         type="button"
         data-testid="map-marker-hover"
@@ -508,6 +513,11 @@ describe('tasks page', () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     await nextTick();
   };
+  /** The bar under the map resizes, hides and reopens it. */
+  const mapBar = () => wrapper.get('[data-testid="map-resize-handle"]');
+  const isMapShown = () => mapBar().attributes('aria-valuenow') !== '0';
+  const hideMap = () => mapBar().trigger('keydown', { key: 'Home' });
+  const showMap = () => mapBar().trigger('keydown', { key: 'ArrowDown' });
   const isInsideInertSubtree = (element: Element | null): boolean => {
     let node: HTMLElement | null = element as HTMLElement | null;
     while (node) {
@@ -560,6 +570,7 @@ describe('tasks page', () => {
     preferencesStoreMock.clearMapTaskVisibility.mockReset();
     preferencesStoreMock.mapTeamAllHidden = false;
     preferencesStoreMock.setHideCompletedMapObjectives.mockReset();
+    taskUserView.value = 'self';
     progressStoreMock.visibleTeamStores = { self: {} };
     progressStoreMock.tasksCompletions = {};
     progressStoreMock.tasksFailed = {};
@@ -933,6 +944,32 @@ describe('tasks page', () => {
       taskUserView.value = 'self';
     }
   });
+  it('refreshes the settled team map when you hide only yourself', async () => {
+    progressStoreMock.visibleTeamStores = { self: {}, mate: {} };
+    taskUserView.value = 'all';
+    const preferences = preferencesStoreMock as { teamHide?: Record<string, boolean> };
+    const teamHide = reactive({ self: false });
+    preferences.teamHide = teamHide;
+    try {
+      await mountPage('/tasks/maps');
+      updateVisibleTasksMock.mockClear();
+      teamHide.self = true;
+      await vi.waitFor(() => expect(updateVisibleTasksMock).toHaveBeenCalled());
+    } finally {
+      delete preferences.teamHide;
+      taskUserView.value = 'self';
+    }
+  });
+  it('re-sorts the list when only the app locale changes', async () => {
+    await vi.waitFor(() => expect(updateVisibleTasksMock).toHaveBeenCalled());
+    updateVisibleTasksMock.mockClear();
+    appLocale.value = 'uk';
+    try {
+      await vi.waitFor(() => expect(updateVisibleTasksMock).toHaveBeenCalled());
+    } finally {
+      appLocale.value = 'en';
+    }
+  });
   it('refreshes after initialization changes even when the task array is unchanged', async () => {
     metadataStoreMock.hasInitialized = false;
     await nextTick();
@@ -1119,6 +1156,7 @@ describe('tasks page', () => {
     visibleTasksRef.value = [mapTask, globalTask];
     preferencesStoreMock.getTaskPrimaryView = 'maps';
     preferencesStoreMock.getTaskMapView = 'map-1';
+    metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
     await mountPage();
     const toggle = wrapper.get('[data-testid="map-task-expansion"]');
     expect(toggle.text()).toContain('page.tasks.collapse_all');
@@ -1128,14 +1166,13 @@ describe('tasks page', () => {
     await wrapper.get('[data-testid="task-card"]').trigger('click');
     expect(toggle.text()).toContain('page.tasks.collapse_all');
     expect(wrapper.findAll('[data-testid="task-card"][aria-expanded="true"]')).toHaveLength(1);
-    const panel = wrapper.get('[data-testid="map-panel-toggle"]');
-    expect(panel.attributes('aria-expanded')).toBe('true');
-    await panel.trigger('click');
-    expect(panel.attributes('aria-expanded')).toBe('false');
+    expect(isMapShown()).toBe(true);
+    await hideMap();
+    expect(isMapShown()).toBe(false);
     await toggle.trigger('click');
-    expect(panel.attributes('aria-expanded')).toBe('false');
+    expect(isMapShown()).toBe(false);
     await toggle.trigger('click');
-    expect(panel.attributes('aria-expanded')).toBe('false');
+    expect(isMapShown()).toBe(false);
     expect(toggle.text()).toContain('page.tasks.collapse_all');
     expect(wrapper.findAll('[data-testid="task-card"][aria-expanded="true"]')).toHaveLength(2);
     visibleTasksRef.value = [mapTask];
@@ -1185,28 +1222,25 @@ describe('tasks page', () => {
     await nextTick();
     expect(wrapper.findAll('[data-testid="task-card"][aria-expanded="true"]')).toHaveLength(3);
   });
-  it('expands the map panel by default on the map view', async () => {
+  it('shows the map by default on the map view', async () => {
     preferencesStoreMock.getTaskPrimaryView = 'maps';
     preferencesStoreMock.getTaskMapView = 'map-1';
     metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
     await mountPage();
-    const toggleButton = wrapper.find('[data-testid="map-panel-toggle"]');
-    expect(toggleButton.attributes('aria-expanded')).toBe('true');
+    expect(isMapShown()).toBe(true);
   });
-  it('collapses and expands the map panel from the map header toggle', async () => {
+  it('hides and reopens the map from the bar under it, and remembers it', async () => {
     preferencesStoreMock.getTaskPrimaryView = 'maps';
     preferencesStoreMock.getTaskMapView = 'map-1';
     metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
     await mountPage();
-    const toggleButton = wrapper.find('[data-testid="map-panel-toggle"]');
-    expect(toggleButton.exists()).toBe(true);
-    expect(toggleButton.attributes('aria-expanded')).toBe('true');
-    await toggleButton.trigger('click');
-    await nextTick();
-    expect(toggleButton.attributes('aria-expanded')).toBe('false');
-    await toggleButton.trigger('click');
-    await nextTick();
-    expect(toggleButton.attributes('aria-expanded')).toBe('true');
+    expect(isMapShown()).toBe(true);
+    await hideMap();
+    expect(isMapShown()).toBe(false);
+    expect(localStorage.getItem(STORAGE_KEYS.tasksMapPanelExpanded)).toBe('false');
+    await showMap();
+    expect(isMapShown()).toBe(true);
+    expect(localStorage.getItem(STORAGE_KEYS.tasksMapPanelExpanded)).toBe('true');
   });
   it('restores the saved map panel expanded state', async () => {
     localStorage.setItem(STORAGE_KEYS.tasksMapPanelExpanded, 'true');
@@ -1214,8 +1248,7 @@ describe('tasks page', () => {
     preferencesStoreMock.getTaskMapView = 'map-1';
     metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
     await mountPage();
-    const toggleButton = wrapper.find('[data-testid="map-panel-toggle"]');
-    expect(toggleButton.attributes('aria-expanded')).toBe('true');
+    expect(isMapShown()).toBe(true);
   });
   it('expands the map panel when jumping to a map objective from a collapsed state', async () => {
     localStorage.setItem(STORAGE_KEYS.tasksMapPanelExpanded, 'false');
@@ -1243,13 +1276,12 @@ describe('tasks page', () => {
       },
     });
     await vi.waitFor(() => expect(wrapper.find('task-loading-state-stub').exists()).toBe(false));
-    const toggleButton = wrapper.find('[data-testid="map-panel-toggle"]');
-    expect(toggleButton.attributes('aria-expanded')).toBe('false');
+    expect(isMapShown()).toBe(false);
     const jumpButton = wrapper.find('[data-testid="jump-to-map-objective"]');
     expect(jumpButton.exists()).toBe(true);
     await jumpButton.trigger('click');
     await nextTick();
-    expect(toggleButton.attributes('aria-expanded')).toBe('true');
+    expect(isMapShown()).toBe(true);
   });
   it('opens both task maps with extracts following the saved preference', async () => {
     preferencesStoreMock.getTaskPrimaryView = 'maps';
@@ -1345,17 +1377,16 @@ describe('tasks page', () => {
     preferencesStoreMock.getTaskMapView = 'map-1';
     metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
     await mountPage();
-    const toggleButton = wrapper.find('[data-testid="map-panel-toggle"]');
-    expect(toggleButton.attributes('aria-expanded')).toBe('false');
+    expect(isMapShown()).toBe(false);
     const panelContent = wrapper.find('#tasks-map-panel-content');
     expect(panelContent.attributes('style')).toContain('display: none');
     expect(panelContent.find('[data-testid="map-fullscreen-toggle"]').exists()).toBe(true);
     expect(panelContent.get('[data-testid="leaflet-map"]').attributes('data-can-cleanup')).toBe(
       'false'
     );
-    await toggleButton.trigger('click');
+    await showMap();
     await flushTransition();
-    expect(toggleButton.attributes('aria-expanded')).toBe('true');
+    expect(isMapShown()).toBe(true);
     expect(wrapper.find('#tasks-map-panel-content').attributes('style') ?? '').not.toContain(
       'display: none'
     );
@@ -1383,7 +1414,7 @@ describe('tasks page', () => {
     expect(document.activeElement).toBe(overlayMapToggle.element);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
     expect(document.activeElement).toBe(raidClock.element);
-    // Narrow screens hide the clock, so the loop starts at the exit button instead.
+    // A control that is not visible is skipped, so the loop starts at the exit button instead.
     raidClock.element.checkVisibility = () => false;
     exitButton.element.focus();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }));
@@ -1395,41 +1426,21 @@ describe('tasks page', () => {
     expect(wrapper.find('[data-testid="map-fullscreen-overlay"]').exists()).toBe(false);
     expect(document.activeElement).toBe(fullscreenToggle.element);
   });
-  it('keeps both raid times outside the map title when the panel is expanded or collapsed', async () => {
+  it('keeps both raid times readable while the map is shown or hidden', async () => {
     preferencesStoreMock.getTaskPrimaryView = 'maps';
     preferencesStoreMock.getTaskMapView = 'map-1';
     metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
     await mountPage();
-    const title = wrapper.get('[data-testid="map-panel-toggle"]');
     const checkClock = () => {
       const clock = wrapper.get('[data-testid="map-raid-clock"]');
-      expect(title.element.contains(clock.element)).toBe(false);
       expect(clock.isVisible()).toBe(true);
       expect(clock.text().match(/\d{2}:\d{2}:\d{2}/g)).toEqual(['12:00:00', '00:00:00']);
     };
     checkClock();
-    await title.trigger('click');
+    await hideMap();
     await flushTransition();
-    expect(title.attributes('aria-expanded')).toBe('false');
+    expect(isMapShown()).toBe(false);
     checkClock();
-  });
-  it('names the map heading after the map and pairs both disclosure controls', async () => {
-    preferencesStoreMock.getTaskPrimaryView = 'maps';
-    preferencesStoreMock.getTaskMapView = 'map-1';
-    metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
-    await mountPage();
-    const headerToggle = wrapper.find('[data-testid="map-panel-toggle"]');
-    expect(headerToggle.attributes('aria-label')).toBeUndefined();
-    expect(headerToggle.text()).toContain('Map One');
-    const collapseToggle = wrapper.find('[data-testid="map-collapse-toggle"]');
-    expect(collapseToggle.attributes('aria-expanded')).toBe(
-      headerToggle.attributes('aria-expanded')
-    );
-    expect(collapseToggle.attributes('aria-controls')).toBe('tasks-map-panel-content');
-    await collapseToggle.trigger('click');
-    await flushTransition();
-    expect(headerToggle.attributes('aria-expanded')).toBe('false');
-    expect(collapseToggle.attributes('aria-expanded')).toBe('false');
   });
   it('marks background content inert while the full screen map is open', async () => {
     preferencesStoreMock.getTaskPrimaryView = 'maps';
@@ -1440,12 +1451,12 @@ describe('tasks page', () => {
     await flushTransition();
     const overlay = wrapper.find('[data-testid="map-fullscreen-overlay"]');
     expect(overlay.exists()).toBe(true);
-    const panelToggleElement = wrapper.find('[data-testid="map-panel-toggle"]').element;
-    expect(isInsideInertSubtree(panelToggleElement)).toBe(true);
+    const backgroundControl = mapBar().element;
+    expect(isInsideInertSubtree(backgroundControl)).toBe(true);
     expect(isInsideInertSubtree(overlay.element)).toBe(false);
     await wrapper.find('[data-testid="map-fullscreen-exit"]').trigger('click');
     await flushTransition();
-    expect(isInsideInertSubtree(panelToggleElement)).toBe(false);
+    expect(isInsideInertSubtree(backgroundControl)).toBe(false);
   });
   it('leaves focus alone while a portalled popover is open in full screen', async () => {
     preferencesStoreMock.getTaskPrimaryView = 'maps';
@@ -1555,14 +1566,14 @@ describe('tasks page', () => {
     await mountAttachedPage();
     await wrapper.find('[data-testid="map-fullscreen-toggle"]').trigger('click');
     await flushTransition();
-    const panelToggleElement = wrapper.find('[data-testid="map-panel-toggle"]').element;
-    expect(isInsideInertSubtree(panelToggleElement)).toBe(true);
+    const backgroundControl = mapBar().element;
+    expect(isInsideInertSubtree(backgroundControl)).toBe(true);
     mapViewRef.value = 'all';
     await flushTransition();
     expect(wrapper.find('[data-testid="map-fullscreen-overlay"]').exists()).toBe(false);
     expect(leafletSetViewStateSpy).not.toHaveBeenCalled();
     expect(leafletSetFloorSpy).not.toHaveBeenCalled();
-    expect(isInsideInertSubtree(panelToggleElement)).toBe(false);
+    expect(isInsideInertSubtree(backgroundControl)).toBe(false);
   });
   it('shows re-hide footer action in map section when hidden tasks are visible', async () => {
     preferencesStoreMock.getTaskPrimaryView = 'maps';
@@ -2073,6 +2084,11 @@ describe('tasks page', () => {
         finishRewards: { traderStanding: [{ trader, standing: 0.2 }] },
       }),
       createDefaultTask({
+        id: 'task-small-gain',
+        objectives: [createMapObjective({ id: 'obj-small-gain', taskId: 'task-small-gain' })],
+        finishRewards: { traderStanding: [{ trader, standing: 0.02 }] },
+      }),
+      createDefaultTask({
         id: 'task-no-gain',
         objectives: [createMapObjective({ id: 'obj-no-gain', taskId: 'task-no-gain' })],
       }),
@@ -2096,9 +2112,23 @@ describe('tasks page', () => {
     );
     await mountPage();
     const filter = () => wrapper.get('[data-testid="map-raid-plan"] select');
-    expect(getLeafletMarks().map((mark) => mark.id)).toEqual(['obj-gain', 'obj-no-gain']);
+    const markIds = () => getLeafletMarks().map((mark) => mark.id);
+    const all = ['obj-gain', 'obj-small-gain', 'obj-no-gain'];
+    expect(markIds()).toEqual(all);
+    // The reward of a quest without markers on this map is not a choice.
+    const amounts = () =>
+      filter()
+        .findAll('option')
+        .map((option: { attributes: (name: string) => string | undefined }) =>
+          option.attributes('value')
+        );
+    expect(amounts().slice(1)).toEqual(['0', '0.2']);
+    await filter().setValue('0');
+    expect(markIds()).toEqual(['obj-gain', 'obj-small-gain']);
     await filter().setValue('0.2');
-    expect(getLeafletMarks().map((mark) => mark.id)).toEqual(['obj-gain']);
+    expect(markIds()).toEqual(['obj-gain']);
+    // Filtering does not remove the other choices.
+    expect(amounts().slice(1)).toEqual(['0', '0.2']);
     expect(wrapper.findAll('[data-testid="task-card"]')).toHaveLength(1);
     expect(wrapper.get('[data-testid="task-card"]').text()).toBe('task-gain');
     let finishRewards!: () => void;
@@ -2124,14 +2154,22 @@ describe('tasks page', () => {
     } finally {
       vi.useRealTimers();
     }
-    metadataStoreMock.tasks = [offMapQuest];
+    // Without a quest that reaches the minimum the map shows all quests, and the choice returns with it.
+    visibleTasksRef.value = quests.slice(1);
     await nextTick();
-    expect(getLeafletMarks().map((mark) => mark.id)).toEqual(['obj-gain', 'obj-no-gain']);
-    await filter().setValue('0.25');
-    expect(getLeafletMarks()).toHaveLength(0);
-    await wrapper.get('[data-testid="map-collapse-toggle"]').trigger('click');
-    await wrapper.get('[data-testid="clear-map-reputation"]').trigger('click');
-    expect(getLeafletMarks().map((mark) => mark.id)).toEqual(['obj-gain', 'obj-no-gain']);
+    expect(amounts().slice(1)).toEqual(['0']);
+    expect(markIds()).toEqual(['obj-small-gain', 'obj-no-gain']);
+    visibleTasksRef.value = quests.slice(2);
+    await nextTick();
+    expect(filter().attributes('disabled')).toBeDefined();
+    expect(markIds()).toEqual(['obj-no-gain']);
+    visibleTasksRef.value = quests;
+    await nextTick();
+    expect(filter().attributes('disabled')).toBeUndefined();
+    expect(markIds()).toEqual(['obj-gain']);
+    expect(wrapper.find('[data-testid="map-hidden-tasks-section"]').exists()).toBe(false);
+    await filter().setValue(null);
+    expect(markIds()).toEqual(all);
     expect(wrapper.find('[data-testid="map-hidden-tasks-section"]').exists()).toBe(true);
   });
   it('offers the completed-objective toggle when all remaining map quests are manually hidden', async () => {
@@ -2223,6 +2261,7 @@ describe('tasks page', () => {
     preferencesStoreMock.getTaskMapView = 'map-1';
     preferencesStoreMock.getTaskSecondaryView = 'all';
     metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
+    taskUserView.value = 'all';
     progressStoreMock.visibleTeamStores = { self: {}, 'teammate-1': {} };
     progressStoreMock.tasksCompletions = {
       [task.id]: { self: true, 'teammate-1': false },
@@ -2257,6 +2296,7 @@ describe('tasks page', () => {
     preferencesStoreMock.getTaskMapView = 'map-1';
     preferencesStoreMock.getTaskSecondaryView = 'all';
     metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
+    taskUserView.value = 'all';
     progressStoreMock.visibleTeamStores = { self: {}, 'teammate-1': {} };
     progressStoreMock.tasksCompletions = {
       [task.id]: { self: false, 'teammate-1': false },
@@ -2311,6 +2351,7 @@ describe('tasks page', () => {
     preferencesStoreMock.getTaskMapView = 'map-1';
     preferencesStoreMock.getTaskSecondaryView = 'all';
     metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
+    taskUserView.value = 'all';
     progressStoreMock.visibleTeamStores = { self: {}, 'teammate-1': {} };
     progressStoreMock.tasksCompletions = {
       [task.id]: { self: false, 'teammate-1': false },

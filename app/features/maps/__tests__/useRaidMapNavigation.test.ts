@@ -36,12 +36,18 @@ describe('shell raid map navigation', () => {
     const component = { template: '<div />' };
     router = createRouter({
       history: createMemoryHistory(),
-      routes: ['/', '/tasks', '/tasks/maps', '/tasks/graph', '/settings', '/hideout'].map(
-        (path) => ({
-          path,
-          component,
-        })
-      ),
+      routes: [
+        '/',
+        '/tasks',
+        '/tasks/maps',
+        '/tasks/graph',
+        '/settings',
+        '/hideout',
+        '/storyline',
+      ].map((path) => ({
+        path,
+        component,
+      })),
     });
     scope = effectScope();
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
@@ -71,7 +77,7 @@ describe('shell raid map navigation', () => {
     expect(router.currentRoute.value.fullPath).toBe('/tasks/maps?map=factory&status=completed#map');
     expect(session.position.value).toBe(point);
   });
-  it.each(['/tasks', '/tasks/graph', '/settings', '/hideout'])(
+  it.each(['/tasks', '/tasks/graph', '/settings', '/hideout', '/storyline'])(
     'opens the raid map from %s on a fresh screenshot',
     async (path) => {
       await router.push(path);
@@ -117,11 +123,13 @@ describe('shell raid map navigation', () => {
   it('opens the raid map once visible after a screenshot was read behind the game', async () => {
     await router.push('/tasks/maps?map=woods');
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     const { session } = begin();
     session.position.value = point;
     await settleNavigation();
     expect(router.currentRoute.value.query.map).toBe('woods');
     hidden.mockReturnValue(false);
+    state.mockReturnValue('visible');
     document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
     await settleNavigation();
     expect(router.currentRoute.value.query.map).toBe('factory');
@@ -135,11 +143,18 @@ describe('shell raid map navigation', () => {
     expect(router.currentRoute.value.path).toBe('/');
     expect(session.consumeMapTrigger).not.toHaveBeenCalled();
   });
-  it('cancels navigation when the tab becomes hidden during the handoff', async () => {
+  it('waits when the tab becomes hidden during the handoff and resumes once seen', async () => {
     await router.push('/');
     const clearHandoff = vi.fn();
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const setHidden = (isHidden: boolean) => {
+      hidden.mockReturnValue(isHidden);
+      state.mockReturnValue(isHidden ? 'hidden' : 'visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
     const prepareMapEntry = vi.fn(async () => {
-      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      if (prepareMapEntry.mock.calls.length === 1) setHidden(true);
       return clearHandoff;
     });
     const { session } = begin('screenshot', prepareMapEntry);
@@ -147,14 +162,65 @@ describe('shell raid map navigation', () => {
     await settleNavigation();
     expect(router.currentRoute.value.path).toBe('/');
     expect(clearHandoff).toHaveBeenCalledOnce();
-  });
-  it('keeps the raid-start mode scoped to Dashboard or Maps', async () => {
-    await router.push('/settings');
-    const { activeRaid } = begin('raid_start');
-    activeRaid.value = { ...raid, startedAt: 105 };
+    // Other tabs saw the first claim, so a second one would be refused.
+    session.consumeMapTrigger.mockReturnValue(false);
+    setHidden(false);
     await settleNavigation();
-    expect(router.currentRoute.value.path).toBe('/settings');
+    expect(router.currentRoute.value.fullPath).toBe('/tasks/maps?map=factory');
   });
+  it.each([
+    ['screenshot', '/storyline'],
+    ['raid_start', '/tasks/maps?map=woods'],
+  ] as const)('holds a %s event for a covered tab until it is seen again', async (mode, path) => {
+    await router.push(path);
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const { activeRaid, session } = begin(mode);
+    activeRaid.value = { ...raid, startedAt: 105 };
+    session.position.value = point;
+    await settleNavigation();
+    expect(router.currentRoute.value.fullPath).toBe(path);
+    hidden.mockReturnValue(false);
+    state.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settleNavigation();
+    expect(router.currentRoute.value.fullPath).toBe('/tasks/maps?map=factory');
+    expect(session.consumeMapTrigger).toHaveBeenCalledOnce();
+  });
+  it('drops an event held for a covered tab once the raid ends', async () => {
+    await router.push('/storyline');
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const { activeRaid, session } = begin();
+    session.position.value = point;
+    await settleNavigation();
+    activeRaid.value = null;
+    await settleNavigation();
+    hidden.mockReturnValue(false);
+    state.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settleNavigation();
+    expect(router.currentRoute.value.path).toBe('/storyline');
+  });
+  it('never navigates when the option is off', async () => {
+    await router.push('/');
+    const { activeRaid, session } = begin('off');
+    activeRaid.value = { ...raid, startedAt: 105 };
+    session.position.value = point;
+    await settleNavigation();
+    expect(router.currentRoute.value.path).toBe('/');
+    expect(session.consumeMapTrigger).not.toHaveBeenCalled();
+  });
+  it.each(['/settings', '/storyline', '/tasks'])(
+    'keeps the raid-start mode scoped to Dashboard or Maps, not %s',
+    async (page) => {
+      await router.push(page);
+      const { activeRaid } = begin('raid_start');
+      activeRaid.value = { ...raid, startedAt: 105 };
+      await settleNavigation();
+      expect(router.currentRoute.value.path).toBe(page);
+    }
+  );
   it('waits for an active matched raid and ignores a screenshot older than the raid', async () => {
     await router.push('/');
     const { activeRaid, session } = begin();

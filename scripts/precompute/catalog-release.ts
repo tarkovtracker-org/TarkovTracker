@@ -12,6 +12,7 @@ import {
   CATALOG_DATASETS,
   CATALOG_LANGUAGES,
   CATALOG_MANIFEST_KEY,
+  isOptionalCatalog,
   isUpstreamOnlyCatalog,
 } from '@/utils/catalogDatasets';
 import { collectGameDataStrings } from '@/utils/gameDataStrings';
@@ -24,8 +25,14 @@ import type { ValidGameMode } from '@/server/utils/tarkov-cache-config';
 import type { TarkovTaskObjectivesQueryResult } from '@/types/tarkov';
 import type { CatalogDataset, CatalogRelease } from '@/utils/catalogDatasets';
 type Payload = { data: unknown; dataOverlay?: unknown };
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 type Builders = {
-  buildNeutralCatalog: (dataset: CatalogDataset, mode: ValidGameMode) => Promise<Payload>;
+  buildNeutralCatalog: (
+    dataset: CatalogDataset,
+    mode: ValidGameMode,
+    build?: { hideout?: Payload }
+  ) => Promise<Payload>;
   buildCatalogStrings: (lang: string, referenced: Set<string>) => Promise<Payload>;
 };
 type Entry = CatalogRelease['entries'][string];
@@ -57,18 +64,57 @@ function stage(queue: StagingQueue, kv: CatalogStore, scope: string, payload: Pa
     return [scope, entry];
   });
 }
+async function buildCatalog(
+  builders: Builders,
+  dataset: CatalogDataset,
+  mode: ValidGameMode,
+  overlaySha: string,
+  hideout?: Payload
+) {
+  const payload = await builders.buildNeutralCatalog(dataset, mode, { hideout });
+  checkCatalog(dataset, payload, overlaySha);
+  return payload;
+}
+/** An optional catalog that cannot be built is left out of the release and reported. */
+async function stageOptionalCatalog(
+  queue: StagingQueue,
+  kv: CatalogStore,
+  builders: Builders,
+  dataset: CatalogDataset,
+  mode: ValidGameMode,
+  overlaySha: string,
+  failures: string[],
+  hideout?: Payload
+) {
+  const scope = `${dataset}/${mode}`;
+  try {
+    stage(queue, kv, scope, await buildCatalog(builders, dataset, mode, overlaySha, hideout));
+  } catch (error) {
+    // A stopped queue means a required upload failed, which rejects the whole release.
+    if (error instanceof UploadQueueStopped) throw error;
+    failures.push(`${scope}: ${errorMessage(error)}`);
+  }
+}
 async function stageModeCatalogs(
   queue: StagingQueue,
   kv: CatalogStore,
   builders: Builders,
   mode: ValidGameMode,
   overlaySha: string,
-  references: Set<string>
+  references: Set<string>,
+  failures: string[]
 ) {
   let aliases: ReturnType<typeof readTaskAliasLedgerFromCatalog>;
+  // The market takes its crafts from this copy, so both scopes publish the same recipes.
+  let hideout: Payload | undefined;
   for (const dataset of CATALOG_DATASETS) {
-    const payload = await builders.buildNeutralCatalog(dataset, mode);
-    checkCatalog(dataset, payload, overlaySha);
+    // Optional catalogs hold no strings or task aliases, so they skip the checks below.
+    if (isOptionalCatalog(dataset)) {
+      await stageOptionalCatalog(queue, kv, builders, dataset, mode, overlaySha, failures, hideout);
+      continue;
+    }
+    const payload = await buildCatalog(builders, dataset, mode, overlaySha);
+    if (dataset === 'hideout') hideout = payload;
     if (dataset === 'tasks-core') aliases = readTaskAliasLedgerFromCatalog(payload.data);
     assertCatalogTaskAliases(dataset, payload.data, mode, aliases);
     collectGameDataStrings(payload.data, references);
@@ -94,11 +140,12 @@ async function buildAndStage(
   queue: StagingQueue,
   kv: CatalogStore,
   builders: Builders,
-  overlaySha: string
+  overlaySha: string,
+  failures: string[]
 ) {
   const references = new Set<string>();
   for (const mode of VALID_GAME_MODES) {
-    await stageModeCatalogs(queue, kv, builders, mode, overlaySha, references);
+    await stageModeCatalogs(queue, kv, builders, mode, overlaySha, references, failures);
   }
   if (!references.size) throw new Error('Neutral catalogs contain no translation keys');
   for (const lang of CATALOG_LANGUAGES) {
@@ -134,15 +181,17 @@ async function abandonStaging(queue: StagingQueue, error: unknown) {
   );
   return error instanceof UploadQueueStopped ? (uploadError ?? error) : error;
 }
+/** `failures` collects the optional catalogs the release was published without. */
 export async function publishCatalogRelease(
   kv: CatalogStore,
   builders: Builders,
-  overlaySha: string
+  overlaySha: string,
+  failures: string[] = []
 ) {
   const startedAt = Date.now();
   const queue = createUploadQueue<[string, Entry]>();
   try {
-    await buildAndStage(queue, kv, builders, overlaySha);
+    await buildAndStage(queue, kv, builders, overlaySha, failures);
   } catch (error) {
     throw await abandonStaging(queue, error);
   }
@@ -172,15 +221,12 @@ export async function catalogReleaseReport(
   builders: Builders,
   overlaySha: string
 ) {
+  const failures: string[] = [];
   try {
-    return {
-      catalogRelease: await publishCatalogRelease(kv, builders, overlaySha),
-      catalogReleaseError: undefined,
-    };
+    const catalogRelease = await publishCatalogRelease(kv, builders, overlaySha, failures);
+    // A published release with a gap still fails the run.
+    return { catalogRelease, catalogReleaseError: failures.join('; ') || undefined };
   } catch (error) {
-    return {
-      catalogRelease: undefined,
-      catalogReleaseError: error instanceof Error ? error.message : String(error),
-    };
+    return { catalogRelease: undefined, catalogReleaseError: errorMessage(error) };
   }
 }

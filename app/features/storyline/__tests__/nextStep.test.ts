@@ -149,6 +149,14 @@ describe('Storyline next step', () => {
     metadata.storyChapters = [chapter({ objectives: undefined })];
     expect(next()?.kind).toBe('review');
   });
+  it('skips a blocked main objective and recommends the next open one', () => {
+    metadata.storyChapters = [
+      chapter({ objectives: { talk: objective('talk', 1), visit: objective('visit', 2) } }),
+    ];
+    const { normalizedChapters, next } = setup();
+    normalizedChapters.value[0]!.objectives[0]!.routeState = 'blocked';
+    expect(next()).toMatchObject({ kind: 'objective', objectiveId: 'visit' });
+  });
   it('never selects an unresolved objective route or a missing alternative', () => {
     metadata.storyChapters = [
       chapter({
@@ -192,5 +200,25 @@ describe('Storyline next step', () => {
     };
     expect(next()?.kind).toBe('choice');
     expect(next()?.objectiveId).toBeUndefined();
+  });
+  it('skips a route choice whose options are all blocked, and keeps one with an open option', () => {
+    const routes = (sideLinks: string[]) =>
+      chapter({
+        objectives: {
+          side: objective('side', 1, { type: 'optional', mutuallyExclusiveWith: sideLinks }),
+          a: objective('a', 2, { mutuallyExclusiveWith: ['b', 'side'] }),
+          b: objective('b', 3, {
+            mutuallyExclusiveWith: sideLinks.includes('b') ? ['a', 'side'] : ['a'],
+          }),
+          after: objective('after', 4),
+        },
+      });
+    metadata.storyChapters = [routes(['a', 'b'])];
+    const { next } = setup();
+    expect(next()?.kind).toBe('choice');
+    progress.objectives.add('tour:side');
+    expect(next()).toMatchObject({ kind: 'objective', objectiveId: 'after' });
+    metadata.storyChapters = [routes(['a'])];
+    expect(next()?.kind).toBe('choice');
   });
 });

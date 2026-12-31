@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ref } from 'vue';
+import FactionWordmark from '@/components/FactionWordmark.vue';
 import DrawerProfileSwitcher from '@/features/drawer/DrawerProfileSwitcher.vue';
 import DrawerSeasonCountdown from '@/features/drawer/DrawerSeasonCountdown.vue';
 import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
@@ -95,7 +96,8 @@ describe('DrawerProfileSwitcher', () => {
   });
   it('shows only the active mode and faction until opened', async () => {
     const wrapper = mountSwitcher();
-    expect(wrapper.get('button').text()).toBe('PvPUSEC');
+    expect(wrapper.get('button').text()).toBe('PvP');
+    expect(wrapper.getComponent(FactionWordmark).props('faction')).toBe('USEC');
     expect(wrapper.get('button').attributes('aria-label')).toBe(
       'PvP, USEC. Change game mode or faction'
     );
@@ -109,7 +111,7 @@ describe('DrawerProfileSwitcher', () => {
     expect(buttons.map((button) => button.get('img').attributes('src'))).toEqual([
       '/img/game-modes/pvp.png',
       '/img/game-modes/pve.png',
-      '/img/game-modes/seasonal.png',
+      `/img/game-modes/seasonal.png?v=${ACTIVE_SEASON_NUMBER}`,
     ]);
     expect(wrapper.get(`${MODES} [aria-pressed="true"]`).text()).toBe('PvP');
     await buttons[1]!.trigger('click');
@@ -145,11 +147,18 @@ describe('DrawerProfileSwitcher', () => {
     season.live = true;
     const wrapper = await mountOpen();
     const seasonal = wrapper.get(MODES).findAll('button')[2]!;
+    expect(seasonal.text()).toContain(`S${ACTIVE_SEASON_NUMBER} · UNTAR Control`);
+    expect(seasonal.attributes('aria-label')).toBe('Seasonal');
     expect(seasonal.element.disabled).toBe(false);
-    expect(seasonal.attributes('aria-describedby')).toBeUndefined();
+    expect(wrapper.get(`[id="${seasonal.attributes('aria-describedby')}"]`).text()).toContain(
+      'UNTAR Control'
+    );
     expect(wrapper.text()).not.toContain('Seasonal unlocks');
     await seasonal.trigger('click');
     await vi.waitFor(() => expect(switchGameModeMock).toHaveBeenCalledWith(GAME_MODES.SEASONAL));
+    expect(wrapper.get('button').text()).toContain(`Season ${ACTIVE_SEASON_NUMBER}`);
+    expect(wrapper.get('button').text()).toContain('UNTAR Control');
+    expect(wrapper.get('button img').classes()).toContain('drop-shadow-sm');
     wrapper.unmount();
   });
   it('lists BEAR before USEC with their emblems, then saves the choice and closes', async () => {
@@ -163,7 +172,7 @@ describe('DrawerProfileSwitcher', () => {
     await buttons[0]!.trigger('click');
     expect(setPMCFactionMock).toHaveBeenCalledWith('BEAR');
     expect(wrapper.find(MODES).exists()).toBe(false);
-    expect(wrapper.get('button').text()).toContain('BEAR');
+    expect(wrapper.getComponent(FactionWordmark).props('faction')).toBe('BEAR');
     wrapper.unmount();
   });
   it('names the mode and faction and opens the same menu in the collapsed drawer', async () => {

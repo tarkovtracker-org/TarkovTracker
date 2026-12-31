@@ -3,6 +3,7 @@ import { VALID_GAME_MODES } from '@/server/utils/tarkov-cache-config';
 import {
   CATALOG_DATASETS,
   CATALOG_LANGUAGES,
+  isOptionalCatalog,
   isUpstreamOnlyCatalog,
 } from '@/utils/catalogDatasets';
 import { collectGameDataStrings } from '@/utils/gameDataStrings';
@@ -13,6 +14,11 @@ export const CATALOG_SCOPES = [
   ...VALID_GAME_MODES.map((mode) => `tasks-objectives/${mode}/counts`),
   ...CATALOG_LANGUAGES.map((lang) => `strings/${lang}`),
 ];
+/** The scopes a published release must hold: all of them, less any optional one it left out. */
+export const publishedScopes = (entries: object = {}): string[] =>
+  CATALOG_SCOPES.filter(
+    (scope) => scope in entries || !isOptionalCatalog(scope.split('/')[0] ?? '')
+  );
 export type CatalogVerificationRow = {
   scope: string;
   key?: string;
@@ -85,7 +91,8 @@ export function catalogManifestProblems(
   published: unknown,
   value: unknown,
   expectedSha?: string,
-  now = Date.now()
+  now = Date.now(),
+  expectedScopes: string[] = CATALOG_SCOPES
 ): string[] {
   const meta = record(published);
   const manifest = record(value);
@@ -103,14 +110,14 @@ export function catalogManifestProblems(
       'Manifest timestamp is stale, future, or invalid',
     ],
     [
-      scopes.length === CATALOG_SCOPES.length &&
-        CATALOG_SCOPES.every((scope) => scopes.includes(scope)),
+      scopes.length === expectedScopes.length &&
+        expectedScopes.every((scope) => scopes.includes(scope)),
       'Manifest does not contain the exact complete catalog scope set',
     ],
   ]);
   return [
     ...problems,
-    ...CATALOG_SCOPES.flatMap((scope) => entryProblems(scope, entries[scope], meta)),
+    ...expectedScopes.flatMap((scope) => entryProblems(scope, entries[scope], meta)),
   ];
 }
 export function parseCatalogJson(body: Uint8Array): unknown {

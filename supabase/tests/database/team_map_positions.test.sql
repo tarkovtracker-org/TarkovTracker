@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(38);
+SELECT plan(44);
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-000000000a01', 'map-owner@example.invalid'),
@@ -58,9 +58,10 @@ BEGIN
   RESET ROLE;
   RETURN members;
 END $$;
-SELECT is(pg_temp.members_as('a01'), jsonb_build_array('00000000-0000-4000-8000-000000000a01',
-  '00000000-0000-4000-8000-000000000a02', '00000000-0000-4000-8000-000000000a03'),
-  'the topic comes with everyone it reaches');
+SELECT is(pg_temp.members_as('a01'),
+  (SELECT jsonb_object_agg(user_id, extract(epoch FROM joined_at)::text)
+   FROM public.team_memberships WHERE team_id = '00000000-0000-4000-8000-000000000b01'),
+  'the topic comes with everyone it reaches and when each joined');
 
 CREATE TEMP TABLE map_topic AS SELECT pg_temp.topic_as('a01') AS topic;
 SELECT ok(pg_temp.may_join('a01', (SELECT topic FROM map_topic)), 'a non-supporter teammate may join');
@@ -99,6 +100,33 @@ SELECT isnt(pg_temp.topic_as('a01'), (SELECT topic FROM map_topic), 'a departure
 SELECT ok(NOT pg_temp.may_join('a01', (SELECT topic FROM map_topic)), 'the previous topic is retired');
 SELECT is(pg_temp.topic_as('a03'), NULL, 'a former member gets no topic');
 SELECT ok(NOT pg_temp.may_join('a03', pg_temp.topic_as('a01')), 'a former member may not join the new topic');
+
+-- Rejoining starts a new membership: neither the old topic nor the old join time comes back.
+CREATE TEMP TABLE shrunk AS SELECT pg_temp.topic_as('a01') AS topic;
+INSERT INTO public.team_memberships (team_id, user_id, role, game_mode, joined_at) VALUES
+  ('00000000-0000-4000-8000-000000000b01', '00000000-0000-4000-8000-000000000a03', 'member', 'pvp',
+    now() + interval '1 second');
+SELECT isnt(pg_temp.topic_as('a01'), (SELECT topic FROM map_topic),
+  'the same people after a rejoin get a different topic');
+SELECT ok(NOT pg_temp.may_join('a03', (SELECT topic FROM map_topic)),
+  'the returning member may not use the topic from before they left');
+SELECT ok(NOT pg_temp.may_join('a01', (SELECT topic FROM shrunk)),
+  'the topic from while they were away is retired');
+SELECT set_config('realtime.topic', (SELECT topic FROM map_topic), true);
+SELECT pg_temp.topic_as('a03');
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$
+  INSERT INTO realtime.messages (topic, extension, event, private)
+  VALUES (current_setting('realtime.topic'), 'broadcast', 'position', true)
+$$, '42501', NULL, 'a returning member cannot broadcast on the earlier topic');
+RESET ROLE;
+SELECT ok(NOT has_table_privilege('authenticated', 'public.team_memberships', 'UPDATE')
+  AND NOT has_table_privilege('authenticated', 'public.team_memberships', 'INSERT'),
+  'clients cannot set their own join time');
+UPDATE public.team_memberships SET joined_at = NULL
+  WHERE user_id = '00000000-0000-4000-8000-000000000a03';
+SELECT is(pg_temp.topic_as('a01'), NULL, 'a membership without a join time locks the team');
+DELETE FROM public.team_memberships WHERE user_id = '00000000-0000-4000-8000-000000000a03';
 
 -- Support that lapses locks the team again, whoever asks.
 UPDATE public.supporters SET expires_at = now() - interval '1 second';

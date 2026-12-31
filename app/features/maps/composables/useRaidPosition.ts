@@ -143,6 +143,29 @@ async function captureScreenshotProof(point: RaidPosition) {
     // If Web Crypto is unavailable, leave the map open without restoring the marker.
   }
 }
+/** A trigger ends in its event time; what comes before names the kind of event and the raid. */
+function splitMapTrigger(trigger: string) {
+  const end = trigger.lastIndexOf(':');
+  return { scope: trigger.slice(0, end), time: Number(trigger.slice(end + 1)) };
+}
+/** True for the last answered event and for earlier ones of the same raid. */
+function isAnsweredMapTrigger(trigger: string, last: string | null) {
+  if (!last) return false;
+  const event = splitMapTrigger(trigger);
+  const answered = splitMapTrigger(last);
+  return event.scope === answered.scope && event.time <= answered.time;
+}
+/** One raid event opens the map in one tab: the first visible tab to see it claims it. */
+function claimSharedMapTrigger(trigger: string) {
+  try {
+    const last = localStorage.getItem(STORAGE_KEYS.raidMapLastTrigger);
+    if (isAnsweredMapTrigger(trigger, last)) return false;
+    localStorage.setItem(STORAGE_KEYS.raidMapLastTrigger, trigger);
+  } catch {
+    // Without storage each tab still answers an event at most once.
+  }
+  return true;
+}
 export function useRaidPosition() {
   const supported = useSupported(() => typeof getScreenshotPicker() === 'function');
   const remembered = useRememberedRaidFolder();
@@ -203,7 +226,7 @@ export function useRaidPosition() {
   function consumeMapTrigger(trigger: string) {
     if (lastMapTrigger === trigger) return false;
     lastMapTrigger = trigger;
-    return true;
+    return claimSharedMapTrigger(trigger);
   }
   function stop() {
     cleanup.disable();

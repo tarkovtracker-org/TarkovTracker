@@ -48,14 +48,18 @@ function createServer() {
   const supporters = new Set<string>();
   const rosters = new Map<string, string[]>();
   let messages = 0;
-  const topicFor = (teamId: string, userId: string) => {
+  /** Bumped by `rejoin`, like a fresh `joined_at`. */
+  const epochs = new Map<string, number>();
+  const since = (id: string) => String(epochs.get(id) ?? 1);
+  const rejoin = (id: string) => epochs.set(id, (epochs.get(id) ?? 1) + 1);
+  const accessFor = (teamId: string, userId: string) => {
     const roster = rosters.get(teamId) ?? [];
     if (!roster.includes(userId) || !roster.some((id) => supporters.has(id))) return null;
-    return `team-map:${teamId}:${[...roster].sort().join('+')}`;
-  };
-  const accessFor = (teamId: string, userId: string) => {
-    const topic = topicFor(teamId, userId);
-    return topic && { topic, members: [...(rosters.get(teamId) ?? [])] };
+    const named = [...roster].sort().map((id) => `${id}@${since(id)}`);
+    return {
+      topic: `team-map:${teamId}:${named.join('+')}`,
+      members: Object.fromEntries(roster.map((id) => [id, since(id)])),
+    };
   };
   const deliver = (from: Member, event: string, payload: unknown) => {
     messages += 1;
@@ -89,7 +93,7 @@ function createServer() {
       });
     },
   });
-  return { clientFor, rosters, supporters, countMessages: () => messages };
+  return { clientFor, rejoin, rosters, supporters, countMessages: () => messages };
 }
 const TEAM = 'team-1';
 type Server = ReturnType<typeof createServer>;
@@ -157,6 +161,14 @@ const settle = async (ms = 0) => {
   await vi.advanceTimersByTimeAsync(ms);
   await nextTick();
 };
+/** Turns sharing on as the panel does: with the map open, after the server answered. */
+async function share(...players: ReturnType<typeof startPlayer>[]) {
+  const releases = players.map(({ session }) => session.watchFromMap());
+  await settle();
+  for (const { session } of players) session.setSharing(true);
+  releases.forEach((release) => release());
+  await settle();
+}
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
@@ -165,11 +177,8 @@ afterEach(() => {
 describe('team map positions', () => {
   it('shows four teammates each other when only one of them supports', async () => {
     const { players } = startTeam(['ana', 'ben', 'cy', 'dee'], ['cy']);
-    for (const { session } of players) {
-      session.watchFromMap();
-      session.setSharing(true);
-    }
-    await settle();
+    for (const { session } of players) session.watchFromMap();
+    await share(...players);
     players.forEach(({ capture }, index) => capture(index + 1));
     await settle();
     expect(players[0]!.sees()).toEqual({ ben: 2, cy: 3, dee: 4 });
@@ -196,20 +205,22 @@ describe('team map positions', () => {
   it('does nothing for a team without a supporter until one starts', async () => {
     const { players, server } = startTeam(['ana', 'ben'], []);
     const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
-    ana.session.setSharing(true);
     ben.session.watchFromMap();
-    await settle();
+    await share(ana);
     ana.capture(1);
     await settle();
+    expect(ana.session.ready.value).toBe(false);
+    expect(ana.session.sharing.value).toBe(false);
     expect(ben.session.state.value).toBe('locked');
     expect(ben.sees()).toEqual({});
     expect(ana.hiddenReaders.value).toBe(0);
     expect(server.countMessages()).toBe(0);
     server.supporters.add('ben');
-    ana.session.recheck();
     ben.session.recheck();
+    await share(ana);
+    ana.capture(2);
     await settle(1_000);
-    expect(ben.sees()).toEqual({ ana: 1 });
+    expect(ben.sees()).toEqual({ ana: 2 });
   });
   it('keeps a screenshot taken as a teammate is removed from reaching them', async () => {
     const { players, server } = startTeam(['ana', 'ben', 'cy'], ['ana']);
@@ -219,8 +230,7 @@ describe('team map positions', () => {
       (typeof players)[0],
     ];
     for (const { session } of players) session.watchFromMap();
-    ana.session.setSharing(true);
-    await settle();
+    await share(ana);
     ana.capture(1);
     await settle();
     expect(ben.sees()).toEqual({ ana: 1 });
@@ -243,9 +253,7 @@ describe('team map positions', () => {
   });
   it('gives a teammate who opens the map later the latest positions', async () => {
     const { players } = startTeam(['ana', 'ben', 'cy'], ['ana']);
-    players[0]!.session.setSharing(true);
-    players[1]!.session.setSharing(true);
-    await settle();
+    await share(players[0]!, players[1]!);
     players[0]!.capture(1);
     players[1]!.capture(2);
     await settle(60_000);
@@ -257,9 +265,8 @@ describe('team map positions', () => {
   it('fades an old position and then removes it', async () => {
     const { players } = startTeam(['ana', 'ben'], ['ana']);
     const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
-    ana.session.setSharing(true);
     ben.session.watchFromMap();
-    await settle();
+    await share(ana);
     ana.capture(1);
     await settle();
     expect(ben.session.members.value[0]!.stale).toBe(false);
@@ -271,9 +278,8 @@ describe('team map positions', () => {
   it('removes the marker when a player stops sharing or their raid resets', async () => {
     const { players } = startTeam(['ana', 'ben'], ['ana']);
     const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
-    ana.session.setSharing(true);
     ben.session.watchFromMap();
-    await settle();
+    await share(ana);
     ana.capture(1);
     await settle();
     ana.position.value = null;
@@ -290,8 +296,7 @@ describe('team map positions', () => {
     const { players, server } = startTeam(['ana', 'ben', 'cy'], ['ana']);
     const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
     ben.session.watchFromMap();
-    ana.session.setSharing(true);
-    await settle();
+    await share(ana);
     ana.capture(1);
     await settle();
     expect(ben.sees()).toEqual({ ana: 1 });
@@ -304,9 +309,10 @@ describe('team map positions', () => {
   it('pauses for someone new until the player turns sharing on again', async () => {
     const { players, server } = startTeam(['ana', 'ben'], ['ana']);
     const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
-    ana.session.setSharing(true);
+    // The switch lives on the map, so the map stays open.
+    ana.session.watchFromMap();
     ben.session.watchFromMap();
-    await settle();
+    await share(ana);
     ana.capture(1);
     await settle();
     expect(ben.sees()).toEqual({ ana: 1 });
@@ -333,8 +339,7 @@ describe('team map positions', () => {
   it('sends nothing to a newcomer the sharer has not heard about yet', async () => {
     const { players, server } = startTeam(['ana', 'ben'], ['ana']);
     const ana = players[0]!;
-    ana.session.setSharing(true);
-    await settle();
+    await share(ana);
     ana.capture(1);
     await settle();
     // Only the server and the newcomer know: the sharer's membership event is late, or was lost.
@@ -345,7 +350,8 @@ describe('team map positions', () => {
     await settle(1_000);
     ana.capture(2);
     await settle(60_000);
-    expect(ana.session.sharing.value).toBe(true);
+    // The server's answer before that send named the newcomer.
+    expect(ana.session.paused.value).toBe(true);
     expect(cy.sees()).toEqual({});
     ana.team.members = [...grown];
     await settle();
@@ -358,9 +364,8 @@ describe('team map positions', () => {
   it('keeps sharing when someone leaves', async () => {
     const { players, server } = startTeam(['ana', 'ben', 'cy'], ['ana']);
     const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
-    ana.session.setSharing(true);
     ben.session.watchFromMap();
-    await settle();
+    await share(ana);
     server.rosters.set(TEAM, ['ana', 'ben']);
     for (const { team } of [ana, ben]) team.members = ['ana', 'ben'];
     ana.capture(1);
@@ -373,7 +378,7 @@ describe('team map positions', () => {
     ben.session.watchFromMap();
     ana.capture(1);
     await settle(60_000);
-    ana.session.setSharing(true);
+    await share(ana);
     await settle(1_000);
     expect(ben.sees()).toEqual({});
     ana.capture(2);
@@ -383,9 +388,8 @@ describe('team map positions', () => {
   it('withdraws the marker when the player signs out', async () => {
     const { players } = startTeam(['ana', 'ben'], ['ana']);
     const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
-    ana.session.setSharing(true);
     ben.session.watchFromMap();
-    await settle();
+    await share(ana);
     ana.capture(1);
     await settle();
     expect(ben.sees()).toEqual({ ana: 1 });
@@ -396,9 +400,8 @@ describe('team map positions', () => {
   it('keeps no position for a viewer who closed the map', async () => {
     const { players } = startTeam(['ana', 'ben'], ['ana']);
     const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
-    ana.session.setSharing(true);
     const closeMap = ben.session.watchFromMap();
-    await settle();
+    await share(ana);
     ana.capture(1);
     await settle();
     closeMap();
@@ -414,7 +417,10 @@ describe('team map positions', () => {
     const { serializer } = storageOptions.at(-1)![3] as {
       serializer: { read: (raw: string) => unknown; write: (value: unknown) => string };
     };
-    const choice = { _userId: 'ana', data: { teamId: TEAM, members: ['ben'], since: 1 } };
+    const choice = {
+      _userId: 'ana',
+      data: { teamId: TEAM, joined: { ana: '1', ben: '1' }, since: 1 },
+    };
     const raw = serializer.write(choice);
     expect(serializer.read(raw)).toEqual(choice);
     expect(parseUserScopedStorage(raw)?._userId).toBe('ana');
@@ -423,9 +429,8 @@ describe('team map positions', () => {
     const { players } = startTeam(['ana', 'ben'], ['ana']);
     const [ana, ben] = players as [(typeof players)[0], (typeof players)[0]];
     ana.scopedMapId.value = null;
-    ana.session.setSharing(true);
     ben.session.watchFromMap();
-    await settle();
+    await share(ana);
     ana.capture(1);
     await settle();
     expect(ben.sees()).toEqual({});
@@ -435,8 +440,7 @@ describe('team map positions', () => {
   });
   it('locks everyone out when the only supporter leaves', async () => {
     const { players, server } = startTeam(['ana', 'ben', 'cy'], ['cy']);
-    for (const { session } of players) session.setSharing(true);
-    await settle();
+    await share(...players);
     players[0]!.capture(1);
     await settle();
     expect(players[1]!.sees()).toEqual({ ana: 1 });
@@ -451,12 +455,140 @@ describe('team map positions', () => {
   });
   it('keeps to a handful of messages for each screenshot', async () => {
     const { players, server } = startTeam(['ana', 'ben', 'cy', 'dee'], ['ana']);
-    for (const { session } of players) session.setSharing(true);
+    await share(...players);
     await settle(1_000);
     const before = server.countMessages();
     players[0]!.capture(1);
     await settle(5 * 60_000);
     // One sent and three received; watching the clock tick sends nothing.
     expect(server.countMessages() - before).toBe(4);
+  });
+  describe('membership lifecycle', () => {
+    async function pair(ids = ['ana', 'ben']) {
+      const { players, server } = startTeam(ids, ['ana']);
+      for (const { session } of players) session.watchFromMap();
+      await share(...players);
+      players.forEach(({ capture }, index) => capture(index + 1));
+      await settle(1_000);
+      return { players, server };
+    }
+    type Team = Awaited<ReturnType<typeof pair>>;
+    const setRoster = async ({ players, server }: Team, ids: string[], stores = players) => {
+      server.rosters.set(TEAM, ids);
+      for (const { team } of stores) team.members = [...ids];
+      await settle(1_000);
+    };
+    it('asks again after the player leaves and rejoins the same team', async () => {
+      const team = await pair();
+      const [ana, ben] = team.players as [Team['players'][0], Team['players'][0]];
+      ana.system.$state.teamId = null;
+      await setRoster(team, ['ben']);
+      team.server.rejoin('ana');
+      await setRoster(team, ['ana', 'ben']);
+      ana.system.$state.teamId = TEAM;
+      await settle(1_000);
+      expect(ana.session.sharing.value).toBe(false);
+      expect(ana.session.paused.value).toBe(false);
+      expect(ana.hiddenReaders.value).toBe(0);
+      ana.capture(7);
+      await settle(1_000);
+      expect(ben.sees()).toEqual({});
+    });
+    it('does not resume for a rejoin that happened while the app was closed', async () => {
+      const team = await pair();
+      const [ana, ben] = team.players as [Team['players'][0], Team['players'][0]];
+      // The roster on screen never changed: only the server knows both memberships are new ones.
+      team.server.rejoin('ana');
+      ana.capture(7);
+      await settle(1_000);
+      expect(ana.session.sharing.value).toBe(false);
+      expect(ben.sees()).not.toHaveProperty('ana', 7);
+    });
+    it('pauses when a teammate leaves and returns, and sends them nothing old', async () => {
+      const team = await pair(['ana', 'ben', 'cy']);
+      const [ana, , cy] = team.players as [
+        Team['players'][0],
+        Team['players'][0],
+        Team['players'][0],
+      ];
+      const staying = team.players.slice(0, 2);
+      cy.system.$state.teamId = null;
+      await setRoster(team, ['ana', 'ben'], staying);
+      team.server.rejoin('cy');
+      await setRoster(team, ['ana', 'ben', 'cy'], staying);
+      cy.system.$state.teamId = TEAM;
+      await settle(1_000);
+      expect(ana.session.paused.value).toBe(true);
+      ana.capture(7);
+      await settle(60_000);
+      expect(cy.sees()).toEqual({});
+      ana.session.setSharing(true);
+      await settle(1_000);
+      expect(cy.sees()).toEqual({});
+      ana.capture(8);
+      await settle(1_000);
+      expect(cy.sees()).toHaveProperty('ana', 8);
+    });
+    it('forgets a position sent under a membership that has ended', async () => {
+      const team = await pair();
+      const [ana, ben] = team.players as [Team['players'][0], Team['players'][0]];
+      expect(ana.sees()).toEqual({ ben: 2 });
+      team.server.rejoin('ben');
+      ana.capture(7);
+      await settle(1_000);
+      expect(ana.session.paused.value).toBe(true);
+      expect(ana.sees()).toEqual({});
+      expect(ben.sees()).not.toHaveProperty('ana', 7);
+    });
+    it('stays paused after the newcomer leaves again, until the player chooses', async () => {
+      const team = await pair();
+      const [ana, ben] = team.players as [Team['players'][0], Team['players'][0]];
+      await setRoster(team, ['ana', 'ben', 'cy']);
+      expect(ana.session.paused.value).toBe(true);
+      ana.capture(7);
+      await setRoster(team, ['ana', 'ben']);
+      expect(ana.session.sharing.value).toBe(false);
+      expect(ana.session.paused.value).toBe(true);
+      expect(ana.hiddenReaders.value).toBe(0);
+      expect(ben.sees()).not.toHaveProperty('ana', 7);
+      ana.session.setSharing(true);
+      await settle(1_000);
+      expect(ana.session.sharing.value).toBe(true);
+      expect(ben.sees()).not.toHaveProperty('ana', 7);
+    });
+    it('removes the marker when sharing is switched off by a page that did not send it', async () => {
+      const team = await pair();
+      const [ana, ben] = team.players as [Team['players'][0], Team['players'][0]];
+      expect(ben.sees()).toEqual({ ana: 1 });
+      // As after a reload: this page holds no position and has sent none.
+      ana.wrapper.unmount();
+      const reloaded = startPlayer(team.server, 'ana', ['ana', 'ben']);
+      reloaded.session.watchFromMap();
+      await settle(1_000);
+      reloaded.session.setSharing(false);
+      await settle();
+      expect(ben.sees()).toEqual({});
+    });
+    it('ignores a consent click until the server has named everyone on screen', async () => {
+      const { players } = startTeam(['ana', 'ben'], ['ana']);
+      const ana = players[0]!;
+      expect(ana.session.ready.value).toBe(false);
+      ana.session.setSharing(true);
+      await settle();
+      expect(ana.session.sharing.value).toBe(false);
+      ana.session.watchFromMap();
+      await settle();
+      expect(ana.session.ready.value).toBe(true);
+      ana.team.members = ['ana', 'ben', 'cy'];
+      expect(ana.session.ready.value).toBe(false);
+    });
+    it('does not carry consent or memberships to another account on this browser', async () => {
+      const team = await pair();
+      const ana = team.players[0]!;
+      ana.user.id = 'ben';
+      // Read before the next answer arrives: nothing read for the old account may be used.
+      expect(ana.session.ready.value).toBe(false);
+      expect(ana.session.sharing.value).toBe(false);
+    });
   });
 });

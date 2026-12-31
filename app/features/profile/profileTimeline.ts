@@ -193,19 +193,26 @@ export const buildHideoutPartLabelById = (
   }
   return lookup;
 };
+const takeObjectiveEvents = (
+  task: Task,
+  byKey: ReadonlyMap<string, TimelineEvent>,
+  nested: Set<string>
+): TimelineEvent[] =>
+  (task.objectives ?? []).flatMap((objective) => {
+    const child = byKey.get('objective:' + objective.id);
+    if (!child || nested.has(child.key)) return [];
+    nested.add(child.key);
+    return [child];
+  });
 export function groupedActivity(events: TimelineEvent[], tasks: readonly Task[]) {
   const byKey = new Map(events.map((event) => [event.key, event]));
   const nested = new Set<string>();
   const parents = new Map<string, { portrait?: string; children: TimelineEvent[] }>();
-  for (const task of tasks) {
+  // Match buildObjectiveMetaById: later tasks get first claim on shared objectives.
+  for (const task of tasks.toReversed()) {
     const key = 'task:' + task.id;
     if (!byKey.has(key)) continue;
-    const children = (task.objectives ?? []).flatMap((objective) => {
-      const child = byKey.get('objective:' + objective.id);
-      if (!child) return [];
-      nested.add(child.key);
-      return [child];
-    });
+    const children = takeObjectiveEvents(task, byKey, nested);
     parents.set(key, { portrait: task.trader?.imageLink ?? undefined, children });
   }
   return events

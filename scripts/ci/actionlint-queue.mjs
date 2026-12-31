@@ -1,9 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-const queuedFiles = new Map([
-  ['.github/workflows/preview-retention.yml', 'pages-preview-lifecycle'],
-]);
 const specializedNormalizers = new Map([
   ['.github/workflows/ci.yml', normalizeCiWorkflow],
   ['.github/workflows/preview.yml', normalizePreviewWorkflow],
@@ -13,14 +10,7 @@ const specializedNormalizers = new Map([
 /** Validate the documented queue extension before the older native parser sees the workflow. */
 export function normalizeQueueWorkflow(source, filename) {
   const specialized = specializedNormalizers.get(filename);
-  if (specialized) return specialized(source, filename);
-  const group = queuedFiles.get(filename);
-  if (!group) return source;
-  const concurrency = `concurrency:\n  group: ${group}\n  queue: max\n  cancel-in-progress: false\n`;
-  const block = matchingBlock(source, /^concurrency:\n(?:[ \t]+[^\n]*\n)*/m);
-  if (block !== concurrency) throw new Error(`Invalid preview lifecycle concurrency: ${filename}`);
-  // Preserve line numbers. Every other key/expression/shell check remains native actionlint input.
-  return source.replace(concurrency, concurrency.replace('  queue: max', ''));
+  return specialized ? specialized(source, filename) : source;
 }
 function normalizePreviewWorkflow(source, filename) {
   const expected =

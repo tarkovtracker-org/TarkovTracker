@@ -8,6 +8,7 @@ import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import {
+  getDrawnMapIds,
   hasZoneArea,
   isDrawablePlace,
   isDrawableZone,
@@ -61,6 +62,8 @@ interface MapObjectiveMarksOptions {
   // The Locked and All filters list tasks the player has not unlocked; draw their objectives too.
   shouldShowLockedObjectives?: ComputedRef<boolean>;
   tasks: ComputedRef<Task[]>;
+  /** A last filter over the quests with markers here; `eligibleTaskIds` ignores it. */
+  isTaskIncluded?: (taskId: string) => boolean;
 }
 type SelectedMap = { id: string; ids: readonly string[] };
 interface ObjectiveLocations {
@@ -74,6 +77,8 @@ interface ObjectiveUsersOptions {
   taskId: string;
   objectiveId: string;
   teammateIds: string[];
+  /** Whether the player is one of the members the view shows. */
+  isSelfShown: boolean;
   selfNeedsObjective: boolean;
   selfComplete: boolean;
   selfTaskComplete: boolean;
@@ -151,7 +156,7 @@ const canShowSelfFallback = (options: ObjectiveUsersOptions): boolean =>
     options.shouldShowCompletedObjectives
   ) || canShowLockedObjective(options);
 const getPlayersInNeed = (options: ObjectiveUsersOptions): string[] => [
-  ...(options.selfNeedsObjective ? ['self'] : []),
+  ...(options.isSelfShown && options.selfNeedsObjective ? ['self'] : []),
   ...getTeammateUsers(options),
 ];
 const getObjectiveUsers = (options: ObjectiveUsersOptions, neededBy: string[]): string[] => {
@@ -301,15 +306,19 @@ export function useMapObjectiveMarks({
   shouldShowCompletedObjectives,
   shouldShowLockedObjectives,
   tasks,
+  isTaskIncluded = () => true,
 }: MapObjectiveMarksOptions): {
   mapObjectiveMarks: ComputedRef<MapObjectiveMark[]>;
   mapObjectiveVisibility: ComputedRef<ReadonlyMap<string, MapObjectiveVisibility>>;
   mapTaskIds: ComputedRef<string[]>;
+  eligibleTaskIds: ComputedRef<string[]>;
+  /** The game has quests on this map, whether or not the current filters list any. */
+  hasMapQuests: ComputedRef<boolean>;
   hiddenTaskIds: ComputedRef<ReadonlySet<string>>;
   mapTaskColors: ComputedRef<ReadonlyMap<string, string>>;
 } {
   const metadataStore = useMetadataStore();
-  const { isTeamMap, matchesMember } = useTaskAccountScope();
+  const { isTeamMap, matchesMember, shownMemberIds } = useTaskAccountScope();
   const preferencesStore = usePreferencesStore();
   const progressStore = useProgressStore();
   const tarkovStore = useTarkovStore();
@@ -329,19 +338,28 @@ export function useMapObjectiveMarks({
     };
     return { ...state, selfNeedsObjective: includeSelf && selfStillNeedsObjective(state) };
   };
-  const mapObjectiveEntries = computed<MapObjectiveEntry[]>(() => {
+  const selectedMapIds = computed(() =>
+    mapId.value ? resolveSelectedMapIds(mapId.value, metadataStore.mapsWithSvg) : []
+  );
+  const isSelectedMap = (id: string) => selectedMapIds.value.includes(id);
+  const hasListedQuests = () =>
+    Object.values(metadataStore.objectiveMaps ?? {}).some((objectives) =>
+      objectives.some(({ mapID }) => isSelectedMap(mapID))
+    );
+  const hasDrawnQuests = () =>
+    (metadataStore.tasks ?? []).some((task) =>
+      task.objectives?.some((objective) => getDrawnMapIds(objective).some(isSelectedMap))
+    );
+  const hasMapQuests = computed(() => hasListedQuests() || hasDrawnQuests());
+  const eligibleEntries = computed<MapObjectiveEntry[]>(() => {
     if (!mapId.value) return [];
-    const selectedMap = {
-      id: mapId.value,
-      ids: resolveSelectedMapIds(mapId.value, metadataStore.mapsWithSvg),
-    };
+    const selectedMap = { id: mapId.value, ids: selectedMapIds.value };
     const map = metadataStore.mapsWithSvg?.find(({ id }) => id === selectedMap.id);
     const entries: MapObjectiveEntry[] = [];
     const includeTeammates =
       !preferencesStore.mapTeamAllHidden && preferencesStore.mapRecommendation?.mode !== 'solo';
-    const teammateIds = includeTeammates
-      ? Object.keys(progressStore.visibleTeamStores).filter((id) => id !== 'self')
-      : [];
+    const teammateIds = includeTeammates ? shownMemberIds().filter((id) => id !== 'self') : [];
+    const isSelfShown = shownMemberIds().includes('self');
     const pinnedTaskIds = new Set(preferencesStore.getPinnedTaskIds);
     tasks.value.forEach((task) => {
       if (!task.objectives) return;
@@ -358,6 +376,7 @@ export function useMapObjectiveMarks({
           objectiveId: obj.id,
           teammateIds: eligibleTeammates,
           ...selfState,
+          isSelfShown,
           shouldShowCompletedObjectives: includeSelf && shouldShowCompletedObjectives.value,
           shouldShowLockedObjectives: includeSelf && showLockedObjectives.value,
           unlockedTasks: unlockedTasks.value,
@@ -404,6 +423,9 @@ export function useMapObjectiveMarks({
     });
     return entries;
   });
+  const mapObjectiveEntries = computed(() =>
+    eligibleEntries.value.filter((entry) => isTaskIncluded(entry.taskId))
+  );
   // Tasks that draw at least one marker in an enabled category on this map, before the user's
   // hidden list is applied. Mirrors LeafletMap's category gate, so quests without a drawable
   // marker here (e.g. global quests) never get hide controls or count toward "show only".
@@ -414,6 +436,9 @@ export function useMapObjectiveMarks({
   }));
   const mapTaskIds = computed(() =>
     collectMapTaskIds(mapObjectiveEntries.value, categoryEnabled.value)
+  );
+  const eligibleTaskIds = computed(() =>
+    collectMapTaskIds(eligibleEntries.value, categoryEnabled.value)
   );
   const hiddenTaskIds = computed<ReadonlySet<string>>(
     () => new Set(preferencesStore.getMapHiddenTaskIds ?? [])
@@ -450,6 +475,8 @@ export function useMapObjectiveMarks({
     mapObjectiveMarks,
     mapObjectiveVisibility,
     mapTaskIds,
+    eligibleTaskIds,
+    hasMapQuests,
     hiddenTaskIds,
     mapTaskColors,
   };

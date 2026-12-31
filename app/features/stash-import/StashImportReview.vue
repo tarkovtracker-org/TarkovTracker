@@ -117,6 +117,7 @@
 </template>
 <script setup lang="ts">
   import StashReviewRow from '@/features/stash-import/StashReviewRow.vue';
+  import { preferredScrollBehavior } from '@/utils/motion';
   import { blocksImport, reviewState } from '@/utils/stashScan/review';
   import type { ReviewedCell, ScanItemImages, ScanResult } from '@/utils/stashScan/types';
   const props = defineProps<{
@@ -193,7 +194,7 @@
   watch(activeKey, async (key) => {
     if (key === undefined) return;
     await nextTick();
-    elements.get(key)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    elements.get(key)?.scrollIntoView?.({ block: 'nearest', behavior: preferredScrollBehavior() });
   });
   function markFir() {
     allFir.value = false;

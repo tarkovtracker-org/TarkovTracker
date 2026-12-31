@@ -56,6 +56,7 @@ function setup(initial: TeamMapMember[] = [member('ben'), member('cy')]) {
     ownColor: computed(() => teamPositionColor(['ana', 'ben', 'cy'], 'ana')),
     paused,
     sharing,
+    ready: ref(true),
     setSharing: (enabled: boolean) => {
       sharing.value = enabled;
     },

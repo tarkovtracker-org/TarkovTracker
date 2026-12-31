@@ -1,6 +1,555 @@
 {
   "schemaVersion": 1,
-  "releases": {},
+  "releases": {
+    "node-forge@1.5.0": {
+      "integrity": "sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==",
+      "reviewedAt": "2026-12-29T00:20:51.109Z",
+      "expires": "2027-01-04T18:29:25.000Z",
+      "source": {
+        "repository": "digitalbazaar/forge",
+        "commit": "f20c9b0f486dc857368dd3becede8e08db05933a",
+        "tag": "v1.5.0",
+        "comparisonSha256": "5450670d51cbfdc213e9d0e27294631a21225cdef788bf910c42e448bc5433b9"
+      },
+      "evidence": "Verified npm tarball SHA-512, the annotated upstream v1.5.0 tag (unsigned; commit equals npm gitHead) and publisher continuity (davidlehn for 1.4.1 through 1.5.0). All 49 lib/ runtime modules match upstream source byte for byte; dist/*.min.js browser bundles are outside this source-comparison scope and outside the listhen require path (main: lib/index.js). The v1.4.4..v1.5.0 lib diff was read in full: it hardens certificate, name-constraint, PEM, PKCS#12, RSA and TLS validation and adds no requires, I/O, eval or network calls. No install hooks or dependencies. listhen uses only pki/rsa/md.sha256/asn1/pkcs12/PEM helpers for dev certificates. This review does not exempt vulnerabilities or Socket findings.",
+      "comparison": [
+        {
+          "file": "lib/aes.js",
+          "publishedSha256": "be13b617cfff1d583f616c0ce97147cebd9bf101cf893f027cc18c3a54bd3a2f",
+          "source": "lib/aes.js",
+          "sourceSha256": "be13b617cfff1d583f616c0ce97147cebd9bf101cf893f027cc18c3a54bd3a2f",
+          "sourceBlob": "5bdd2acc3e9b83cd889fc19adb2e7158ce0f9e30",
+          "method": "identical"
+        },
+        {
+          "file": "lib/aesCipherSuites.js",
+          "publishedSha256": "b41acee8d279cfb9b061adc052c931697591f7f7d257f21e12f3a321300beabd",
+          "source": "lib/aesCipherSuites.js",
+          "sourceSha256": "b41acee8d279cfb9b061adc052c931697591f7f7d257f21e12f3a321300beabd",
+          "sourceBlob": "b71b81fa994d832b39f3562b8ff1ba11495f25b2",
+          "method": "identical"
+        },
+        {
+          "file": "lib/asn1-validator.js",
+          "publishedSha256": "6f206656ab557712c2a09f3b8bba69004dd41b2b37cee0cb836d44ea8034004b",
+          "source": "lib/asn1-validator.js",
+          "sourceSha256": "6f206656ab557712c2a09f3b8bba69004dd41b2b37cee0cb836d44ea8034004b",
+          "sourceBlob": "2be328501e93e5f0e38245b6ee797bfc426dfcaa",
+          "method": "identical"
+        },
+        {
+          "file": "lib/asn1.js",
+          "publishedSha256": "e4d05a5e9c0b710e2e156f2c5d35a859079189787b796cefa9e47a779bdf988b",
+          "source": "lib/asn1.js",
+          "sourceSha256": "e4d05a5e9c0b710e2e156f2c5d35a859079189787b796cefa9e47a779bdf988b",
+          "sourceBlob": "6d793c75ab78b75047f599e42707ab27a64ab0a8",
+          "method": "identical"
+        },
+        {
+          "file": "lib/baseN.js",
+          "publishedSha256": "08175e677127132340002bdb63dd19ba41c0baae546936032c7d6a6335e219b6",
+          "source": "lib/baseN.js",
+          "sourceSha256": "08175e677127132340002bdb63dd19ba41c0baae546936032c7d6a6335e219b6",
+          "sourceBlob": "824fa36da56f33d2fc5ea268ba10da2179134214",
+          "method": "identical"
+        },
+        {
+          "file": "lib/cipher.js",
+          "publishedSha256": "96071054448e0569d5ac83facd03fff9316f7e7325a478e93ffeeecbe3e776ac",
+          "source": "lib/cipher.js",
+          "sourceSha256": "96071054448e0569d5ac83facd03fff9316f7e7325a478e93ffeeecbe3e776ac",
+          "sourceBlob": "8f1aff9f3ff7b85b3604afff9dc54a2ec11cd351",
+          "method": "identical"
+        },
+        {
+          "file": "lib/cipherModes.js",
+          "publishedSha256": "a108d80fb717f79c9ab253158f6b037a63185fb4bfc14765d5ebf4e8fec97818",
+          "source": "lib/cipherModes.js",
+          "sourceSha256": "a108d80fb717f79c9ab253158f6b037a63185fb4bfc14765d5ebf4e8fec97818",
+          "sourceBlob": "53963e6799c92fd7a7625b6ea2b79ea48d6e627d",
+          "method": "identical"
+        },
+        {
+          "file": "lib/des.js",
+          "publishedSha256": "cb0ae63c8477e61be95c3948bf52f1b7ed02d8522791d9ed1704b6b8b8517734",
+          "source": "lib/des.js",
+          "sourceSha256": "cb0ae63c8477e61be95c3948bf52f1b7ed02d8522791d9ed1704b6b8b8517734",
+          "sourceBlob": "ed8239aa9c8e778656fb3b798f99167e623577a6",
+          "method": "identical"
+        },
+        {
+          "file": "lib/ed25519.js",
+          "publishedSha256": "1b2e4cf0cd4f89647f667dc2ab77912ea2e434e57f87cdd094420afbad5b0175",
+          "source": "lib/ed25519.js",
+          "sourceSha256": "1b2e4cf0cd4f89647f667dc2ab77912ea2e434e57f87cdd094420afbad5b0175",
+          "sourceBlob": "40060e1242b6ea4faff24933db6e549d1d840816",
+          "method": "identical"
+        },
+        {
+          "file": "lib/forge.js",
+          "publishedSha256": "4300955cc75f3cb5b71287b0fa37ec07d3a6bb721a9f6f8b7db19328801046bf",
+          "source": "lib/forge.js",
+          "sourceSha256": "4300955cc75f3cb5b71287b0fa37ec07d3a6bb721a9f6f8b7db19328801046bf",
+          "sourceBlob": "2e243a9d74aa68a6dac649a048d4bbfd6a30fe52",
+          "method": "identical"
+        },
+        {
+          "file": "lib/form.js",
+          "publishedSha256": "56c46218e6c43d1fbff88069b57da7b096c79b63dd5791ca9bbed019dae94e39",
+          "source": "lib/form.js",
+          "sourceSha256": "56c46218e6c43d1fbff88069b57da7b096c79b63dd5791ca9bbed019dae94e39",
+          "sourceBlob": "d37e47c32ead91afd45ef7f66c27ac0b2854ee5a",
+          "method": "identical"
+        },
+        {
+          "file": "lib/hmac.js",
+          "publishedSha256": "bab6d0f322458186f6d123cfdd208ab1298a64ab6925b478968a0dfb446a8fa9",
+          "source": "lib/hmac.js",
+          "sourceSha256": "bab6d0f322458186f6d123cfdd208ab1298a64ab6925b478968a0dfb446a8fa9",
+          "sourceBlob": "b155f247f80742b950b360405633f3e6aae1288b",
+          "method": "identical"
+        },
+        {
+          "file": "lib/http.js",
+          "publishedSha256": "9c33c847ea816f310a1779ec7cc47f3899aef79350d1e2dcb88dafbb060bc58d",
+          "source": "lib/http.js",
+          "sourceSha256": "9c33c847ea816f310a1779ec7cc47f3899aef79350d1e2dcb88dafbb060bc58d",
+          "sourceBlob": "099b646d814e60c5f889cb527f6e11ce934a7550",
+          "method": "identical"
+        },
+        {
+          "file": "lib/index.all.js",
+          "publishedSha256": "48fa7454923f3baa3dd5a5bf9475892aa5f272c4cc8b5a0ec4f3d6c2370ac631",
+          "source": "lib/index.all.js",
+          "sourceSha256": "48fa7454923f3baa3dd5a5bf9475892aa5f272c4cc8b5a0ec4f3d6c2370ac631",
+          "sourceBlob": "22ba72b64b3ac789bb14b1a29cefd5b288ddb5f7",
+          "method": "identical"
+        },
+        {
+          "file": "lib/index.js",
+          "publishedSha256": "c231851a9d065df1fae045d6e6fb17cf5688b260f9ee0db4965fe1ef3c0607ab",
+          "source": "lib/index.js",
+          "sourceSha256": "c231851a9d065df1fae045d6e6fb17cf5688b260f9ee0db4965fe1ef3c0607ab",
+          "sourceBlob": "6cdd5a9cca257b882290b249623f8ec0ba6bd837",
+          "method": "identical"
+        },
+        {
+          "file": "lib/jsbn.js",
+          "publishedSha256": "fe52ad3e8a65884c78d1a115ca2fa869e98c353ee2a3c0df76a7cf4f0df87594",
+          "source": "lib/jsbn.js",
+          "sourceSha256": "fe52ad3e8a65884c78d1a115ca2fa869e98c353ee2a3c0df76a7cf4f0df87594",
+          "sourceBlob": "5367a5f804e1438a66c186d19036a8440b7ca6b2",
+          "method": "identical"
+        },
+        {
+          "file": "lib/kem.js",
+          "publishedSha256": "6552b048e05b92278f70b2810317e1505d521ee9e2ec5496047d927f5f7d1f70",
+          "source": "lib/kem.js",
+          "sourceSha256": "6552b048e05b92278f70b2810317e1505d521ee9e2ec5496047d927f5f7d1f70",
+          "sourceBlob": "1967016df513b442c4b32abe7e42e887bb6cf8df",
+          "method": "identical"
+        },
+        {
+          "file": "lib/log.js",
+          "publishedSha256": "da7dbd8ca698423197d9305e74b5f68e4165515be9e641d7c8e02ba1ceb11668",
+          "source": "lib/log.js",
+          "sourceSha256": "da7dbd8ca698423197d9305e74b5f68e4165515be9e641d7c8e02ba1ceb11668",
+          "sourceBlob": "f9993b813b3714aa2c25d0805e9a8604c8f5a40a",
+          "method": "identical"
+        },
+        {
+          "file": "lib/md.all.js",
+          "publishedSha256": "6a10918cc8f727cc8cec20fee5e13f55c11e30b3f03b8800108cabb299211d4d",
+          "source": "lib/md.all.js",
+          "sourceSha256": "6a10918cc8f727cc8cec20fee5e13f55c11e30b3f03b8800108cabb299211d4d",
+          "sourceBlob": "4e0974bd0dc13072fd05f965ef2d5de79226332c",
+          "method": "identical"
+        },
+        {
+          "file": "lib/md.js",
+          "publishedSha256": "ebfc33ed52d3c8cf2d584310fe0f45b23d911f532deef8044844bf2271b04402",
+          "source": "lib/md.js",
+          "sourceSha256": "ebfc33ed52d3c8cf2d584310fe0f45b23d911f532deef8044844bf2271b04402",
+          "sourceBlob": "e4a280c5bd04455f1c1f124a80d214c8e96e0ff6",
+          "method": "identical"
+        },
+        {
+          "file": "lib/md5.js",
+          "publishedSha256": "ed58ce89d124a276a083280bd7003b09c294c4063e6925d83fe422664a51f810",
+          "source": "lib/md5.js",
+          "sourceSha256": "ed58ce89d124a276a083280bd7003b09c294c4063e6925d83fe422664a51f810",
+          "sourceBlob": "d0ba8f65601e3cecf22e31babe9e5e3c61cd521f",
+          "method": "identical"
+        },
+        {
+          "file": "lib/mgf.js",
+          "publishedSha256": "2d6d851d6791d0cc1697342edf275993e745fd8c33ef13ad7201026d8a0eea54",
+          "source": "lib/mgf.js",
+          "sourceSha256": "2d6d851d6791d0cc1697342edf275993e745fd8c33ef13ad7201026d8a0eea54",
+          "sourceBlob": "0223bc36eb0165a2c0697419923ceacfe8d33639",
+          "method": "identical"
+        },
+        {
+          "file": "lib/mgf1.js",
+          "publishedSha256": "9a4acd26ee423034995a811c357e69a6c2368480664b62862982f5c404cfcc0e",
+          "source": "lib/mgf1.js",
+          "sourceSha256": "9a4acd26ee423034995a811c357e69a6c2368480664b62862982f5c404cfcc0e",
+          "sourceBlob": "25ed1f7f059f8ca3cf544857f23200c8857d3b43",
+          "method": "identical"
+        },
+        {
+          "file": "lib/oids.js",
+          "publishedSha256": "13e31fe08ccb431fefe44f9d2285891b846e65b17b24329bf14eed04de584015",
+          "source": "lib/oids.js",
+          "sourceSha256": "13e31fe08ccb431fefe44f9d2285891b846e65b17b24329bf14eed04de584015",
+          "sourceBlob": "817ed1be2001cf1640df2b59cc4822cb01877cce",
+          "method": "identical"
+        },
+        {
+          "file": "lib/pbe.js",
+          "publishedSha256": "bc1a19c0db715faec39ae5eaac2d388135a7d2d7dd429a9fd9e69b95f4ebb453",
+          "source": "lib/pbe.js",
+          "sourceSha256": "bc1a19c0db715faec39ae5eaac2d388135a7d2d7dd429a9fd9e69b95f4ebb453",
+          "sourceBlob": "c29a0201593c073cceb110b7ff9066d52e4c9d7a",
+          "method": "identical"
+        },
+        {
+          "file": "lib/pbkdf2.js",
+          "publishedSha256": "1cd2f133c60cf860f23d05313a39a5dc060389adcca8423c2143ee904db9f627",
+          "source": "lib/pbkdf2.js",
+          "sourceSha256": "1cd2f133c60cf860f23d05313a39a5dc060389adcca8423c2143ee904db9f627",
+          "sourceBlob": "714560e389f3a0ce937374e00712e30491b068d4",
+          "method": "identical"
+        },
+        {
+          "file": "lib/pem.js",
+          "publishedSha256": "9cbd542e2ca81ec9f716b71ac2a4b26df1a5a9cb19ea2d2b56a6da3230e4ce98",
+          "source": "lib/pem.js",
+          "sourceSha256": "9cbd542e2ca81ec9f716b71ac2a4b26df1a5a9cb19ea2d2b56a6da3230e4ce98",
+          "sourceBlob": "59b54eec68271dfd1b364a01590887befa59dffa",
+          "method": "identical"
+        },
+        {
+          "file": "lib/pkcs1.js",
+          "publishedSha256": "c43cf348520a3f6adc4769a3c3410cde502a6bc7a768d5a71a575fa72d19acc7",
+          "source": "lib/pkcs1.js",
+          "sourceSha256": "c43cf348520a3f6adc4769a3c3410cde502a6bc7a768d5a71a575fa72d19acc7",
+          "sourceBlob": "a3af9242ef2c2329a1f8bc00dbae7ecc5517f421",
+          "method": "identical"
+        },
+        {
+          "file": "lib/pkcs12.js",
+          "publishedSha256": "b8de1fcb0e43235b897338581224e09876c4a012b53a448a0276a3c10ae89551",
+          "source": "lib/pkcs12.js",
+          "sourceSha256": "b8de1fcb0e43235b897338581224e09876c4a012b53a448a0276a3c10ae89551",
+          "sourceBlob": "e765e34f56d0441d4f7b09adf97a013d3a1ea951",
+          "method": "identical"
+        },
+        {
+          "file": "lib/pkcs7.js",
+          "publishedSha256": "bc8e410b1aee5ec0369bf742eefa31277b858da65ef9a21dcbbde987f19f44cc",
+          "source": "lib/pkcs7.js",
+          "sourceSha256": "bc8e410b1aee5ec0369bf742eefa31277b858da65ef9a21dcbbde987f19f44cc",
+          "sourceBlob": "1d38a1bb7815566bab47f3540f54506e4a58e643",
+          "method": "identical"
+        },
+        {
+          "file": "lib/pkcs7asn1.js",
+          "publishedSha256": "9a00faef7bff964e3c983eb4a435e8218bdd631b0f0217807b1b2bff895ab76a",
+          "source": "lib/pkcs7asn1.js",
+          "sourceSha256": "9a00faef7bff964e3c983eb4a435e8218bdd631b0f0217807b1b2bff895ab76a",
+          "sourceBlob": "0e13c891529bed76242d679e113e0b8bc43b0eb2",
+          "method": "identical"
+        },
+        {
+          "file": "lib/pki.js",
+          "publishedSha256": "43f1b98dbd39a0c8277b7c0d44325a851712ce5434146ca2a2587a2a7ae1bb1e",
+          "source": "lib/pki.js",
+          "sourceSha256": "43f1b98dbd39a0c8277b7c0d44325a851712ce5434146ca2a2587a2a7ae1bb1e",
+          "sourceBlob": "ee82ff1cef21b8f54e206fa7f97456b366721601",
+          "method": "identical"
+        },
+        {
+          "file": "lib/prime.js",
+          "publishedSha256": "5c63550c13aa4351c210b0766a8ad4a1f23101e1968c6244be7aad8f008e4073",
+          "source": "lib/prime.js",
+          "sourceSha256": "5c63550c13aa4351c210b0766a8ad4a1f23101e1968c6244be7aad8f008e4073",
+          "sourceBlob": "3d51473f472890e7911ced09bc92b526e7426ede",
+          "method": "identical"
+        },
+        {
+          "file": "lib/prime.worker.js",
+          "publishedSha256": "c2fc7777c7a07c7bc3909d400f9f65dabd6c484a11840e1ef71b2b67236ffd9d",
+          "source": "lib/prime.worker.js",
+          "sourceSha256": "c2fc7777c7a07c7bc3909d400f9f65dabd6c484a11840e1ef71b2b67236ffd9d",
+          "sourceBlob": "b145f8aeb60ceeb7d6e5960bd0360445dab17d82",
+          "method": "identical"
+        },
+        {
+          "file": "lib/prng.js",
+          "publishedSha256": "704985066b56e48e705e0d240eb0fa554956034e08a644d688b7283b3614cbba",
+          "source": "lib/prng.js",
+          "sourceSha256": "704985066b56e48e705e0d240eb0fa554956034e08a644d688b7283b3614cbba",
+          "sourceBlob": "279a9b500782bb9026c9c0c5fe5f823d57679708",
+          "method": "identical"
+        },
+        {
+          "file": "lib/pss.js",
+          "publishedSha256": "374f47248b52d1927a41a4d26a394064d0e4866f1dba752535df580ba7bfa3fe",
+          "source": "lib/pss.js",
+          "sourceSha256": "374f47248b52d1927a41a4d26a394064d0e4866f1dba752535df580ba7bfa3fe",
+          "sourceBlob": "9725cd52d4b85f88fbd09c12d870f6a48fd3734f",
+          "method": "identical"
+        },
+        {
+          "file": "lib/random.js",
+          "publishedSha256": "13daf47db350648ebb98cc0d694f246ae7be508aa03a0d7b9c9f2dbdf127add0",
+          "source": "lib/random.js",
+          "sourceSha256": "13daf47db350648ebb98cc0d694f246ae7be508aa03a0d7b9c9f2dbdf127add0",
+          "sourceBlob": "d4e4bea9e80690745b8f6d82805f383f31caf7e4",
+          "method": "identical"
+        },
+        {
+          "file": "lib/rc2.js",
+          "publishedSha256": "eafc2ef838633313932e037466be5356bbd1d6539c6fabf5b39c81448b4e4cc3",
+          "source": "lib/rc2.js",
+          "sourceSha256": "eafc2ef838633313932e037466be5356bbd1d6539c6fabf5b39c81448b4e4cc3",
+          "sourceBlob": "543af9ceb802d9dcffff9dcc31656ce3aca319a4",
+          "method": "identical"
+        },
+        {
+          "file": "lib/rsa.js",
+          "publishedSha256": "391bc9f600a905cdc5fcd8ff29fd923a5ce0d5d54bf0bae1b963101bc3677a12",
+          "source": "lib/rsa.js",
+          "sourceSha256": "391bc9f600a905cdc5fcd8ff29fd923a5ce0d5d54bf0bae1b963101bc3677a12",
+          "sourceBlob": "767ffaede09dd85c24cdb6691337ca29dbd5ecf0",
+          "method": "identical"
+        },
+        {
+          "file": "lib/sha1.js",
+          "publishedSha256": "0792cc13fa342fd9d8c213c4ffd0d697fc019144258e383dd0ac985bd717564c",
+          "source": "lib/sha1.js",
+          "sourceSha256": "0792cc13fa342fd9d8c213c4ffd0d697fc019144258e383dd0ac985bd717564c",
+          "sourceBlob": "5f84eb667c521ee15c70157513522a5267ffb86c",
+          "method": "identical"
+        },
+        {
+          "file": "lib/sha256.js",
+          "publishedSha256": "54b2f4c0ee9d4a561b6d18b1713fddeb815ea1c9d50537f7cbb4fc4474ab732d",
+          "source": "lib/sha256.js",
+          "sourceSha256": "54b2f4c0ee9d4a561b6d18b1713fddeb815ea1c9d50537f7cbb4fc4474ab732d",
+          "sourceBlob": "0659ad71af5d83cf261eeee81327a801ec126000",
+          "method": "identical"
+        },
+        {
+          "file": "lib/sha512.js",
+          "publishedSha256": "d600f189d7bd22630b9301a5dea0fd49bb0ac3687f2c8feb7ecdcccd3d21c092",
+          "source": "lib/sha512.js",
+          "sourceSha256": "d600f189d7bd22630b9301a5dea0fd49bb0ac3687f2c8feb7ecdcccd3d21c092",
+          "sourceBlob": "e09b442afa83f8fa2bf5cce75676f419e0017eb3",
+          "method": "identical"
+        },
+        {
+          "file": "lib/socket.js",
+          "publishedSha256": "689715cdeeba3274d6763ab92716a8a3dc1d24a684ea88fee9e2aca72e2dade0",
+          "source": "lib/socket.js",
+          "sourceSha256": "689715cdeeba3274d6763ab92716a8a3dc1d24a684ea88fee9e2aca72e2dade0",
+          "sourceBlob": "3a1d7ff21dee37cb365618252d4ce7b7be8d44a7",
+          "method": "identical"
+        },
+        {
+          "file": "lib/ssh.js",
+          "publishedSha256": "4a30cf3f2117670c847c0f3956ecd95ffa21f6371e4a666c818f7adc43bfe9ed",
+          "source": "lib/ssh.js",
+          "sourceSha256": "4a30cf3f2117670c847c0f3956ecd95ffa21f6371e4a666c818f7adc43bfe9ed",
+          "sourceBlob": "26d35f072e3b36fa1c7448dc2cf7a419995208d4",
+          "method": "identical"
+        },
+        {
+          "file": "lib/tls.js",
+          "publishedSha256": "bfbb0de424b9e2e8ffb84a2b41519533a6010491111d96d0edf9587fb228ec2e",
+          "source": "lib/tls.js",
+          "sourceSha256": "bfbb0de424b9e2e8ffb84a2b41519533a6010491111d96d0edf9587fb228ec2e",
+          "sourceBlob": "9b55cc10f38f8aa51318f66f3006a20291688113",
+          "method": "identical"
+        },
+        {
+          "file": "lib/tlssocket.js",
+          "publishedSha256": "99728e72301548ee5233c16bc0417f07892022d24fd178dfb9c0a40aff541a47",
+          "source": "lib/tlssocket.js",
+          "sourceSha256": "99728e72301548ee5233c16bc0417f07892022d24fd178dfb9c0a40aff541a47",
+          "sourceBlob": "d09b65095d1c57ed3fd7dda1ccf39ba4f2c04064",
+          "method": "identical"
+        },
+        {
+          "file": "lib/util.js",
+          "publishedSha256": "b57e2b834a9a8888b1c91e98b1737e759c27b8dcd71f79a4bb325b1ffbce66d8",
+          "source": "lib/util.js",
+          "sourceSha256": "b57e2b834a9a8888b1c91e98b1737e759c27b8dcd71f79a4bb325b1ffbce66d8",
+          "sourceBlob": "6d719f69acb5acc73a47dbc0dd891c4fde1e23e8",
+          "method": "identical"
+        },
+        {
+          "file": "lib/x509.js",
+          "publishedSha256": "310047a9662607a4e8fb31bb0dd7ef965d9bd20b1ed470ab70328db544649abb",
+          "source": "lib/x509.js",
+          "sourceSha256": "310047a9662607a4e8fb31bb0dd7ef965d9bd20b1ed470ab70328db544649abb",
+          "sourceBlob": "2ac388fe4aef99aa1b821c06933d2680e2962e90",
+          "method": "identical"
+        },
+        {
+          "file": "lib/xhr.js",
+          "publishedSha256": "d9abf523180b6d03b2cc99909eef3488a6b4bc1f822d7fb9d1e945abf555cb42",
+          "source": "lib/xhr.js",
+          "sourceSha256": "d9abf523180b6d03b2cc99909eef3488a6b4bc1f822d7fb9d1e945abf555cb42",
+          "sourceBlob": "1527042b6d26e1b8a03401a0221dbcace71d287c",
+          "method": "identical"
+        }
+      ]
+    },
+    "@isaacs/nonrecursive-glob-match@1.1.13": {
+      "parent": "minimatch@11.0.26",
+      "integrity": "sha512-ap2HdFYRGVOtvlEWco4U6rroKG8eFIjVCZPggbCBzctGQ/b/U6AFpfYiQazEkpo7aHxf6e7rJjjuRttbcgCylQ==",
+      "reviewedAt": "2026-12-30T11:05:22.163Z",
+      "expires": "2027-01-02T17:59:00.000Z",
+      "source": {
+        "repository": "isaacs/nonrecursive-glob-match",
+        "commit": "d3211aa9d110a4ea2633d425ed4d1fdb921b4391",
+        "tag": "v1.1.13",
+        "comparisonSha256": "d1d6a0191622f4620754158e05215609bcc468e7838a6a9cc304f615aa15bba0"
+      },
+      "evidence": "Required by minimatch 11.0.26 (^1.1.13), with no mature compatible release. The npm tarball SHA-512 matches its npm provenance, which names upstream tag v1.1.13 at the npm gitHead; this covers the whole tarball, including the default minified entry points. All six unminified CommonJS and ESM runtime modules match upstream via TypeScript 6.0.3 AST comparison; the minified files are outside that comparison. No runtime dependencies or install hooks.",
+      "comparison": [
+        {
+          "file": "dist/commonjs/index.js",
+          "publishedSha256": "e66f7e1c789b8e9084272f81df4182a40ad0f8b2d70d0818cbe5e0ea0e5ab13f",
+          "source": "src/index.ts",
+          "sourceSha256": "b9a3685d9a7188e304893787c4e80367de33231eb96eb0af868c182620929bb6",
+          "sourceBlob": "f79655549f848b76513c23342429e32746d8b813",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/commonjs/numeric-range.js",
+          "publishedSha256": "63149659524006fa8fc8502e8c3873305a949c3e97acf5af3e291bc96dd6b840",
+          "source": "src/numeric-range.ts",
+          "sourceSha256": "41079d0374ed497a778a1a746e6c8ad31949106efc4eb076d5f77029dbfc7335",
+          "sourceBlob": "a5c684b0a6fda7fc8cc0fb2246af8cc84cef386a",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/commonjs/parse-class.js",
+          "publishedSha256": "4faa88f3b2d25a64dbec0deace2caa5f0b3e649e50d2ab6e0ca83fa47a376a5d",
+          "source": "src/parse-class.ts",
+          "sourceSha256": "022190610c8ef408fa601861fee7044469256403bad7bc1b602f0a6faebc6f93",
+          "sourceBlob": "451a0ff1618db69a1861b67068d3aa433aa097ba",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/index.js",
+          "publishedSha256": "7e9694d7d387d9968e820c1da203cd0d7807716b3957e5a0fa606b3b255e8642",
+          "source": "src/index.ts",
+          "sourceSha256": "b9a3685d9a7188e304893787c4e80367de33231eb96eb0af868c182620929bb6",
+          "sourceBlob": "f79655549f848b76513c23342429e32746d8b813",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/numeric-range.js",
+          "publishedSha256": "7498535a3a6b17c3eeafb8181878da5d6f4c2a57b2dce78354e05c87e47fd8b3",
+          "source": "src/numeric-range.ts",
+          "sourceSha256": "41079d0374ed497a778a1a746e6c8ad31949106efc4eb076d5f77029dbfc7335",
+          "sourceBlob": "a5c684b0a6fda7fc8cc0fb2246af8cc84cef386a",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/parse-class.js",
+          "publishedSha256": "5ce7d72d72b8e9f2cfebf4c8bab2dbff99c01ac297acef6b71bef15941317962",
+          "source": "src/parse-class.ts",
+          "sourceSha256": "022190610c8ef408fa601861fee7044469256403bad7bc1b602f0a6faebc6f93",
+          "sourceBlob": "451a0ff1618db69a1861b67068d3aa433aa097ba",
+          "method": "typescript-6.0.3-ast-parity"
+        }
+      ]
+    },
+    "minimatch@11.0.26": {
+      "parent": "glob@15.0.14",
+      "integrity": "sha512-WI2868MTC3bkfoY/6xWsokxhcQe6vELiVHGqdC2u2d1trdIbSk3+fX9gVBkY84RXBP1zVntpcqySanCH9LzhJA==",
+      "reviewedAt": "2026-12-31T04:40:00.000Z",
+      "expires": "2027-01-02T21:37:00.000Z",
+      "source": {
+        "repository": "isaacs/minimatch",
+        "commit": "4b83cf063904554f0f55f5b4861987efdf7af95d",
+        "tag": "v11.0.26",
+        "comparisonSha256": "5d41490dab2a6c11f4ad48974b6a63f815ebbde97086f7ee964663c4b199fe72"
+      },
+      "evidence": "Required by glob 15.0.14 (^11.0.26), with no earlier mature compatible release. Verified the npm tarball SHA-512, annotated tag v11.0.26 and npm gitHead; all eight unminified CommonJS/ESM runtime modules match upstream using TypeScript 6.0.3 AST comparison. Default minified outputs are outside AST comparison; npm provenance binds the complete tarball. The v11.0.25..v11.0.26 source diff changes Windows brace escaping and normalized literal case handling; no new runtime imports or install hooks. Does not exempt vulnerabilities or Socket findings.",
+      "comparison": [
+        {
+          "file": "dist/commonjs/assert-valid-pattern.js",
+          "publishedSha256": "f448d3e9db5dc574350bd2516e7bff9f607f6b9889a192115edf4b91226c5afe",
+          "source": "src/assert-valid-pattern.ts",
+          "sourceSha256": "0962b23ac592c079b60567dea007e9b3172c527b6f2f28558813df959c7b2f6b",
+          "sourceBlob": "7fa8f5dd3084dd1ca773b87c0f0c8cfd42e158c3",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/commonjs/escape.js",
+          "publishedSha256": "4bc31aa5c1cd101f6355d41c8280868d1dbe7c8630bfee1f7c52d9f777bf6bc3",
+          "source": "src/escape.ts",
+          "sourceSha256": "f1ac73fc182a369344b4be596fdb8afe9b2b634d3c8edbcf977f59b568b30c97",
+          "sourceBlob": "84dcde073b65fa19f4462c31b6c9036a1150cefc",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/commonjs/index.js",
+          "publishedSha256": "48cc86c6b461a027dbb9e58b2f9d198dceca31c41d79a9e3ef31cc66496433e6",
+          "source": "src/index.ts",
+          "sourceSha256": "01a9cfa21bb9d83813e0f5342941df3772969fd2d3fdfebc68c772d858cfa15b",
+          "sourceBlob": "c7dccbabefed05e4ae1eac930062ac2045f979eb",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/commonjs/unescape.js",
+          "publishedSha256": "1fb19f9e439c62f0e6dee70b6c9f24e0a2fd629c3616f8fc237be0d791c549de",
+          "source": "src/unescape.ts",
+          "sourceSha256": "06bb52a5747c269b64376a4035a4517bee38cde253d6d71362655d19cf802809",
+          "sourceBlob": "6a41fcf67166993acc5f43e7353f0864d575e8ce",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/assert-valid-pattern.js",
+          "publishedSha256": "ea875c9dae10f57f1c88686f8ff4a297eaa254eb64f3be68cb607810c32ab4e9",
+          "source": "src/assert-valid-pattern.ts",
+          "sourceSha256": "0962b23ac592c079b60567dea007e9b3172c527b6f2f28558813df959c7b2f6b",
+          "sourceBlob": "7fa8f5dd3084dd1ca773b87c0f0c8cfd42e158c3",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/escape.js",
+          "publishedSha256": "a2dcc4392a45f80c36192c3c42fb165159227e63b7de8edcf45eec09aba8cc9d",
+          "source": "src/escape.ts",
+          "sourceSha256": "f1ac73fc182a369344b4be596fdb8afe9b2b634d3c8edbcf977f59b568b30c97",
+          "sourceBlob": "84dcde073b65fa19f4462c31b6c9036a1150cefc",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/index.js",
+          "publishedSha256": "a34ce663f4f0a066795c00f32dcdc9de83f060e20d4e33be8c57b87c8a0a14e7",
+          "source": "src/index.ts",
+          "sourceSha256": "01a9cfa21bb9d83813e0f5342941df3772969fd2d3fdfebc68c772d858cfa15b",
+          "sourceBlob": "c7dccbabefed05e4ae1eac930062ac2045f979eb",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/unescape.js",
+          "publishedSha256": "6b524b58078c7d99c928e8654e04900c687ccb9216613d85798c9fe6a742b7bf",
+          "source": "src/unescape.ts",
+          "sourceSha256": "06bb52a5747c269b64376a4035a4517bee38cde253d6d71362655d19cf802809",
+          "sourceBlob": "6a41fcf67166993acc5f43e7353f0864d575e8ce",
+          "method": "typescript-6.0.3-ast-parity"
+        }
+      ]
+    }
+  },
   "socket": {
     "head": "190082a971f5fa6264724d5d0f89c6a514845d9c",
     "warnings": []

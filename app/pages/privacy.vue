@@ -3,7 +3,7 @@
     <div class="mx-auto max-w-4xl">
       <PageHeader
         :title="t('common.privacy_policy')"
-        description="Last Updated: December 28, 2026"
+        description="Last Updated: December 31, 2026"
         class="mb-12"
       />
       <div class="space-y-12 wrap-break-word">
@@ -350,13 +350,14 @@
           <p class="mb-4 leading-relaxed">
             Position sharing is off by default. While it is on, every member of that team can see
             your latest position, including members who do not share their own, and your browser
-            keeps reading new screenshot names while the game covers the tab. If someone new joins
-            the team, sharing pauses until you turn it on again. Positions pass through our
-            real-time messaging provider (Supabase) to your teammates' browsers. We do not save them
-            in our database, and TarkovTracker stops showing a position 10 minutes after the
-            screenshot. Turning sharing off removes your marker for teammates who are connected;
-            otherwise it can remain until those 10 minutes end. A teammate could still record what
-            they saw.
+            keeps reading new screenshot names while the game covers the tab. Your choice covers the
+            people in the team when you made it. If someone joins, or leaves and returns, sharing
+            pauses until you turn it on again. If you leave or are removed and later rejoin, sharing
+            stays off until you turn it on again. Positions pass through our real-time messaging
+            provider (Supabase) to your teammates' browsers. We do not save them in our database,
+            and TarkovTracker stops showing a position 10 minutes after the screenshot. Turning
+            sharing off removes your marker for teammates who are connected; otherwise it can remain
+            until those 10 minutes end. A teammate could still record what they saw.
           </p>
           <p class="mb-4 leading-relaxed">
             You control what you share by managing your team memberships and your position sharing

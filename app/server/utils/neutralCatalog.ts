@@ -1,3 +1,5 @@
+import { adaptMarketSnapshot } from '@/server/tarkov-json/adapters/market';
+import { toRecordArray } from '@/server/tarkov-json/records';
 import { adaptAchievementCatalog } from '@/server/utils/achievementCatalog';
 import { handOverDescription } from '@/server/utils/catalogTemplates';
 import { isPlainObject } from '@/server/utils/deepMerge';
@@ -20,6 +22,7 @@ import {
   createTarkovJsonHideoutFetcher,
   createTarkovJsonItemsFetcher,
   createTarkovJsonMapSpawnsFetcher,
+  createTarkovJsonMarketFetcher,
   createTarkovJsonPrestigeFetcher,
   createTarkovJsonTaskObjectivesFetcher,
   createTarkovJsonTaskRewardsFetcher,
@@ -40,12 +43,18 @@ import type {
   TarkovJsonEndpoint,
   TarkovJsonOptions,
 } from '@/server/utils/tarkov-json';
+import type { TarkovItem } from '@/types/tarkov';
 import type { CatalogDataset } from '@/utils/catalogDatasets';
 export type NeutralCatalogPayload = {
   data: Record<string, unknown>;
   dataOverlay?: OverlayMeta;
 };
-type BuildOptions = { snapshot?: NeutralOverlaySnapshot; upstream?: TarkovJsonOptions };
+type BuildOptions = {
+  snapshot?: NeutralOverlaySnapshot;
+  upstream?: TarkovJsonOptions;
+  /** The mode's hideout catalog, when the caller already built it from the same overlay. */
+  hideout?: { data: unknown };
+};
 const DATASET_ROWS: Record<CatalogDataset, string[]> = {
   bootstrap: ['playerLevels'],
   'tasks-core': ['tasks', 'maps', 'traders'],
@@ -58,6 +67,7 @@ const DATASET_ROWS: Record<CatalogDataset, string[]> = {
   prestige: ['prestige'],
   editions: ['editions', 'storyChapters'],
   achievements: ['achievements'],
+  market: ['items', 'barters', 'crafts'],
 };
 function assertCatalogRows(
   dataset: CatalogDataset,
@@ -107,6 +117,37 @@ async function editionsCatalog(
     dataOverlay: snapshot.meta,
   };
 }
+/** Crafts come from the corrected hideout catalog so both datasets describe the same recipes. */
+async function marketCatalog(
+  snapshot: NeutralOverlaySnapshot,
+  gameMode: ValidGameMode,
+  options: TarkovJsonOptions,
+  builtHideout?: BuildOptions['hideout']
+): Promise<NeutralCatalogPayload> {
+  const [sources, hideout] = await Promise.all([
+    createTarkovJsonMarketFetcher(options)(),
+    builtHideout ?? buildNeutralCatalog('hideout', gameMode, { snapshot, upstream: options }),
+  ]);
+  const { hideoutStations } = hideout.data as { hideoutStations?: unknown };
+  // Upstream keys items by ID, and the overlay only applies to an array.
+  const upstreamItems = toRecordArray(sources.items) as unknown as TarkovItem[];
+  // Overlay additions must not make an empty source look complete.
+  if (!upstreamItems.length) throw new Error('Invalid or empty market source catalog');
+  const items = await applyOverlay(
+    { data: { items: upstreamItems } },
+    { gameMode, locale: 'en', snapshot }
+  );
+  return {
+    data: {
+      ...adaptMarketSnapshot({
+        ...sources,
+        items: items.data.items,
+        hideoutStations,
+      }),
+    },
+    dataOverlay: snapshot.meta,
+  };
+}
 function withCatalogTaskAliases(
   dataset: CatalogDataset,
   mode: ValidGameMode,
@@ -136,6 +177,11 @@ export async function buildNeutralCatalog(
     const response = await editionsCatalog(snapshot, gameMode, options);
     if (snapshot.meta.status !== 'missing') assertCatalogRows(dataset, response);
     return bindOverlayLocaleTargets(response, snapshot, gameMode, true);
+  }
+  if (dataset === 'market') {
+    const response = await marketCatalog(snapshot, gameMode, options, build.hideout);
+    assertCatalogRows(dataset, response);
+    return response;
   }
   if (dataset === 'prestige') {
     const response = await createTarkovJsonPrestigeFetcher({

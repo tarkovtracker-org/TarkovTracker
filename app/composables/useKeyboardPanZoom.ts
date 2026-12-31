@@ -67,6 +67,13 @@ const PAN_ZOOM_CODES: ReadonlyMap<string, PanZoomKey> = new Map([
   ['KeyQ', 'zoom-out'],
 ]);
 const printedKey = (event: KeyIdentity) => event.key.toLowerCase();
+const keyIdentity = (event: KeyIdentity): KeyIdentity => ({
+  code: event.code === 'Unidentified' ? '' : event.code,
+  key: printedKey(event),
+});
+// Some keyboards report a physical code on only one side of a press.
+const sameKey = (a: KeyIdentity, b: KeyIdentity) =>
+  a.code && b.code ? a.code === b.code : a.key === b.key;
 type PanZoomKeyReader = (event: KeyIdentity) => PanZoomKey | undefined;
 type ShortcutMatcher = (event: KeyIdentity, letter: string) => boolean;
 const PAN_ZOOM_KEY_READERS: Record<PanZoomKeyMatch, PanZoomKeyReader> = {
@@ -131,7 +138,19 @@ const hasCommandModifier = (event: KeyboardEvent): boolean =>
  * its setup and teardown stays under its control.
  */
 export function useKeyboardPanZoom(options: KeyboardPanZoomOptions) {
-  const heldKeys = new Set<PanZoomKey>();
+  // W and ArrowUp can be held independently even though both mean up.
+  const heldKeys = new Map<KeyIdentity, PanZoomKey>();
+  const findHeldKey = (event: KeyboardEvent) => {
+    const identity = keyIdentity(event);
+    for (const held of heldKeys.keys()) {
+      if (sameKey(held, identity)) return held;
+    }
+    return identity;
+  };
+  let directions: PanZoomDirections = { x: 0, y: 0, zoom: 0 };
+  const updateDirections = () => {
+    directions = resolvePanZoomDirections(new Set(heldKeys.values()));
+  };
   let frameId: number | null = null;
   let lastTick = 0;
   const stop = (clearKeys = false) => {
@@ -150,7 +169,7 @@ export function useKeyboardPanZoom(options: KeyboardPanZoomOptions) {
     if (!options.isActive() || !heldKeys.size) return release();
     const elapsedMs = keyboardFrameElapsed(timestamp, lastTick);
     lastTick = timestamp;
-    options.step(elapsedMs, resolvePanZoomDirections(heldKeys));
+    options.step(elapsedMs, directions);
     frameId = window.requestAnimationFrame(tick);
   };
   const start = () => {
@@ -171,7 +190,11 @@ export function useKeyboardPanZoom(options: KeyboardPanZoomOptions) {
     if (!acceptsKeydown(event)) return;
     event.preventDefault();
     options.onHold?.();
-    heldKeys.add(key);
+    const id = findHeldKey(event);
+    if (heldKeys.get(id) !== key) {
+      heldKeys.set(id, key);
+      updateDirections();
+    }
     start();
   };
   const onKeydown = (event: KeyboardEvent) => {
@@ -183,10 +206,9 @@ export function useKeyboardPanZoom(options: KeyboardPanZoomOptions) {
     if (key) hold(key, event);
   };
   const onKeyup = (event: KeyboardEvent) => {
-    const key = readPanZoomKey(event, options.match);
-    if (!key) return;
-    heldKeys.delete(key);
+    if (!heldKeys.delete(findHeldKey(event))) return;
     if (!heldKeys.size) stop();
+    else updateDirections();
   };
   const addWindowListeners = () => {
     window.addEventListener('keydown', onKeydown);

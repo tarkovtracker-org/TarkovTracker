@@ -55,6 +55,7 @@ jobs:
           echo "::error::Preview refresh requires a complete release. Remove both filters."
           exit 1
       - name: Precompute and write to KV
+        id: publish
         if: '!inputs.previewOnly'
         # Filters flow through env vars, never shell interpolation, so
         # workflow_dispatch inputs cannot inject into the run command.
@@ -68,7 +69,12 @@ jobs:
           PRECOMPUTE_GAME_MODE: ${{ inputs.gameMode }}
         run: pnpm run precompute:tarkov
       - name: Refresh the isolated preview catalog
-        if: inputs.previewOnly || (!inputs.lang && !inputs.gameMode)
+        # Also after a failed run: a release published without an optional catalog still has to
+        # reach preview, whose smoke tests reject a catalog older than six days.
+        if: >-
+          !cancelled() && !inputs.lang && !inputs.gameMode &&
+          (steps.publish.outcome == 'success' || steps.publish.outcome == 'failure' ||
+          (success() && inputs.previewOnly))
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

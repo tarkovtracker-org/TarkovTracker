@@ -21,7 +21,7 @@ overrides:
   # GHSA-6746-99mh-37fc: patched floor for the optional axios peer of @vueuse/integrations
   # (via @nuxt/ui). Nothing imports axios, so pnpm now leaves it uninstalled.
   'axios@<1.21.0': '1.21.0'
-  brace-expansion: '^5.0.12'
+  brace-expansion: '^5.1.6'
   'cross-spawn@^7': '7.1.1'
   # Vetted deepmerge 4-compatible fix; upstream 4.3.1 has no patched release.
   deepmerge: 'npm:@stackline/deepmerge@1.1.0'
@@ -32,19 +32,22 @@ overrides:
   # SNYK-JS-FFLATE-23401432: 0.8.4 fixes unzip hangs and bounds DEFLATE expansion (app EFT log import).
   'fflate@<0.8.4': '0.8.4'
   follow-redirects: '1.16.2'
-  glob: '14.0.6'
+  glob: '15.0.14'
   handlebars: '^4.7.10'
   hasown: 'npm:@socketregistry/hasown@^1'
   indent-string: 'npm:@socketregistry/indent-string@^1'
   is-core-module: 'npm:@socketregistry/is-core-module@^1'
   is-unicode-supported: 'npm:@socketregistry/is-unicode-supported@^1'
   isarray: 'npm:@socketregistry/isarray@^1'
-  'js-yaml@<4.3.2': '4.3.2'
+  # SNYK-JS-APIDEVTOOLSJSONSCHEMAREFPARSER-17937352 (Pointer.set prototype pollution): first fixed release.
+  '@apidevtools/json-schema-ref-parser@<15.3.6': '15.3.6'
+  'highlight.js@<11.13.0': '11.13.0'
+  'js-yaml@<4.3.3': '4.3.3'
   launch-editor: '^2.14.2'
   lodash-es: '^4.18.1'
   lru-cache: '11.3.5'
-  minimatch: '11.0.10'
-  node-forge: '1.4.4'
+  minimatch: '11.0.26'
+  node-forge: '1.5.0'
   npm: '^11.18.0'
   # Source-verified backport for GHSA-fc5q-39xc-vjpf. Covers both transitive major lines.
   picomatch: 'npm:@ryotsu/picomatch@4.0.7-a'
@@ -60,7 +63,7 @@ overrides:
   seroval: '1.6.12'
   'sharp@<0.35.5': '0.35.5'
   shell-quote: '1.11.0'
-  tar: '8.0.2'
+  tar: '8.2.2'
   terser: '5.51.3'
   # Floors for the undici advisories published 2026-11-05 and 2026-12-04 (e.g. GHSA-5p8q-mfqp-v63m).
   'undici@6': '^6.29.2'
@@ -70,7 +73,7 @@ overrides:
   uri-js: 'npm:fast-uri@^3.1.9'
   vite: '8.4.0'
   vue-i18n: 'catalog:'
-  ws: '8.23.0'
+  ws: '8.23.4'
   yaml: '^2.8.3'
   zod: '4.6.7'
 allowBuilds:
@@ -81,8 +84,20 @@ allowBuilds:
   vue-demi: true
   workerd: true
 minimumReleaseAge: 10080
+# Exact name@version excludes only, each justified by scripts/checks/release-age-exceptions.mjs.
+minimumReleaseAgeExclude:
+  # GHSA-w4g8-mp59-hhc3: glob 15.0.14 requires minimatch ^11.0.26.
+  # Remove helper entry/receipt after 2027-01-01T17:59Z, minimatch entry/receipt
+  # after 2027-01-01T21:37Z, and glob entry after 2027-01-01T21:53Z.
+  - '@isaacs/nonrecursive-glob-match@1.1.13'
+  - 'minimatch@11.0.26'
+  - 'glob@15.0.14'
+  # GHSA-h4px-73qx-fmc4. Remove after 2027-01-03T01:00Z.
+  - 'tar@8.2.2'
+  # Advisory fix published 2026-12-27; remove this and its dependency-reviews.json entry after 2027-01-03T18:29Z.
+  - 'node-forge@1.5.0'
 patchedDependencies:
   '@mapbox/node-pre-gyp@2.0.3': patches/@mapbox__node-pre-gyp@2.0.3.patch
   '@types/leaflet@1.9.23': patches/@types__leaflet@1.9.23.patch
   eslint-plugin-import-x@4.17.1: patches/eslint-plugin-import-x@4.17.1.patch
-  glob@14.0.6: patches/glob@14.0.6.patch
+  glob@15.0.14: patches/glob@15.0.14.patch

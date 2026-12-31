@@ -33,6 +33,8 @@ export const STORAGE_KEYS = {
   activityLogManual: `${STORAGE_PREFIX}activity_log_manual`,
   activityLogLastRead: `${STORAGE_PREFIX}activity_log_last_read`,
   hideoutStationSort: `${STORAGE_PREFIX}hideout_station_sort`,
+  /** Last raid event a tab opened the map for, so other tabs do not repeat it. */
+  raidMapLastTrigger: `${STORAGE_PREFIX}raid_map_last_trigger`,
   tasksMapPanelExpanded: `${STORAGE_PREFIX}tasks_map_panel_expanded`,
   tasksCollapsedTraderSections: `${STORAGE_PREFIX}tasks_collapsed_trader_sections`,
   supportBannerDismissedAt: `${STORAGE_PREFIX}support_banner_dismissed_at`,

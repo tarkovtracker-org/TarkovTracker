@@ -12,6 +12,8 @@ export interface StatusTabItem<V extends string = string> {
   /** Display an unknown count while a tab-specific catalog is not ready. */
   countPending?: boolean;
   tone: StatusTone;
+  /** What the count covers, shown on hover and focus and read out with the tab. */
+  description?: string[];
   /** Help tour anchor for this tab. */
   helpTarget?: string;
 }

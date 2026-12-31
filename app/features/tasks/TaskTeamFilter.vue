@@ -6,104 +6,95 @@
       size="sm"
       trailing-icon="i-mdi-chevron-down"
       class="text-surface-200 border-line border leading-none"
-      :aria-label="t('page.tasks.filters.team_aria_label', { name: selectedLabel })"
+      data-testid="task-team-filter"
+      :aria-label="t('page.tasks.filters.team_aria_label', { name: shownNames })"
       :aria-description="teamRestricted ? t('page.tasks.filters.team_restricted') : undefined"
     >
-      <UIcon :name="selectedIcon" class="h-4 w-4 shrink-0" />
-      <span class="hidden max-w-28 truncate text-xs leading-none uppercase sm:inline">
-        {{ selectedLabel }}
+      <UIcon :name="summaryIcon" class="h-4 w-4 shrink-0" />
+      <span class="hidden max-w-36 truncate text-xs leading-none uppercase sm:inline">
+        {{ summaryLabel }}
       </span>
       <UIcon v-if="teamRestricted" name="i-mdi-filter-alert" class="size-4" />
     </UButton>
     <template #content>
-      <div class="w-64 space-y-0.5 p-1.5">
-        <button
-          type="button"
-          :class="rowClass(userView === 'self')"
-          :aria-pressed="userView === 'self'"
-          @click="selectUserView('self')"
-        >
-          <UIcon name="i-mdi-account-circle" class="h-4 w-4 shrink-0" />
-          <span class="flex-1 truncate">{{ currentUserDisplayName }}</span>
-          <UBadge size="sm" color="primary" variant="solid" class="uppercase">
-            {{ t('page.tasks.user_views.yourself') }}
-          </UBadge>
-        </button>
+      <div class="w-72 space-y-1 p-2" role="group" :aria-labelledby="titleId">
+        <div class="flex min-h-7 items-center justify-between gap-2 px-1">
+          <h3 :id="titleId" class="text-surface-200 text-xs font-semibold">
+            {{ t('page.tasks.filters.team_title') }}
+          </h3>
+          <UButton
+            v-if="!isEveryoneShown"
+            size="xs"
+            variant="ghost"
+            color="primary"
+            :label="t('page.tasks.filters.show_everyone')"
+            @click="showEveryone"
+          />
+        </div>
+        <TaskTeamFilterRow
+          v-for="id in members"
+          :key="id"
+          :member-id="id"
+          :name="memberName(id)"
+          :shown="isShown(id)"
+          :last-shown="isLastShown(id)"
+          @toggle="toggleMember(id)"
+          @only="showOnly(id)"
+        />
         <button
           v-if="teamRestricted"
           type="button"
-          class="text-primary w-full p-2 text-left text-xs"
+          class="text-primary w-full px-2 py-1.5 text-left text-xs"
           @click="showTeamTasks"
         >
           {{ t('page.tasks.filters.restore_team') }}
         </button>
-        <div v-for="teamId in teammates" :key="teamId" class="flex items-center gap-1">
-          <button
-            type="button"
-            :class="[rowClass(userView === teamId), { 'opacity-50': isTeammateHidden(teamId) }]"
-            :aria-pressed="userView === teamId"
-            @click="selectUserView(teamId)"
-          >
-            <UIcon name="i-mdi-account" class="h-4 w-4 shrink-0" />
-            <span class="flex-1 truncate">{{ getTeammateDisplayName(teamId) }}</span>
-          </button>
-          <UButton
-            variant="ghost"
-            size="sm"
-            :color="isTeammateHidden(teamId) ? 'error' : 'success'"
-            :icon="isTeammateHidden(teamId) ? 'i-mdi-eye-off' : 'i-mdi-eye'"
-            :disabled="preferencesStore.taskTeamAllHidden"
-            :aria-label="getTeammateVisibilityLabel(teamId)"
-            :aria-pressed="!isTeammateHidden(teamId)"
-            @click="toggleTeammateVisibility(teamId)"
-          />
-        </div>
-        <button
-          type="button"
-          :class="rowClass(userView === 'all')"
-          :aria-pressed="userView === 'all'"
-          @click="selectUserView('all')"
-        >
-          <UIcon name="i-mdi-account-multiple" class="h-4 w-4 shrink-0" />
-          <span class="flex-1 truncate">{{ t('page.tasks.filters.whole_team') }}</span>
-        </button>
+        <p class="text-surface-400 px-1 text-xs">{{ t('page.tasks.filters.team_hint') }}</p>
       </div>
     </template>
   </UPopover>
 </template>
 <script setup lang="ts">
+  import { useTaskTeamVisibility } from '@/features/tasks/composables/useTaskTeamVisibility';
+  import TaskTeamFilterRow from '@/features/tasks/TaskTeamFilterRow.vue';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
   import { useSystemStoreWithSupabase } from '@/stores/useSystemStore';
   import { useTeamStore } from '@/stores/useTeamStore';
   const { t } = useI18n({ useScope: 'global' });
+  const titleId = useId();
   const preferencesStore = usePreferencesStore();
   const progressStore = useProgressStore();
   const teamStore = useTeamStore();
   const { hasInitiallyLoaded: hasSystemInitiallyLoaded, hasTeam } = useSystemStoreWithSupabase();
-  const userView = computed(() => preferencesStore.getTaskUserView);
-  const teammates = computed(() => teamStore.teammates || []);
-  const currentUserDisplayName = computed(
-    () => progressStore.getDisplayName('self') || t('page.tasks.user_views.yourself', 'You')
-  );
-  const getTeammateDisplayName = (teamId: string): string =>
-    progressStore.getDisplayName(teamId) || teamId;
-  const selectedLabel = computed(() => {
-    if (userView.value === 'all') return t('page.tasks.filters.whole_team');
-    if (userView.value === 'self') return currentUserDisplayName.value;
-    return getTeammateDisplayName(userView.value);
+  const {
+    teammates,
+    members,
+    shownIds,
+    isMemberHidden,
+    isShown,
+    isLastShown,
+    isEveryoneShown,
+    toggleMember,
+    showOnly,
+    showEveryone,
+  } = useTaskTeamVisibility();
+  const memberName = (id: string): string =>
+    progressStore.getDisplayName(id) ||
+    (id === 'self' ? t('page.tasks.user_views.yourself', 'You') : id);
+  const shownNames = computed(() => shownIds.value.map(memberName).join(', '));
+  const summaryLabel = computed(() => {
+    if (shownIds.value.length === 1) return shownNames.value;
+    if (isEveryoneShown.value) return t('page.tasks.filters.team_everyone');
+    return t('page.tasks.filters.team_some', {
+      shown: shownIds.value.length,
+      total: members.value.length,
+    });
   });
-  const SELECTED_ICONS: Record<string, string> = {
-    all: 'i-mdi-account-multiple',
-    self: 'i-mdi-account-circle',
-  };
-  const selectedIcon = computed(() => SELECTED_ICONS[userView.value] ?? 'i-mdi-account');
-  const rowClass = (isActive: boolean) => [
-    'flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors',
-    isActive
-      ? 'bg-primary-500/12 text-white ring-1 ring-primary-500/25 light:text-primary-700'
-      : 'text-surface-300 hover:bg-state-hover hover:text-white light:hover:text-surface-50',
-  ];
+  const summaryIcon = computed(() => {
+    if (shownIds.value.length > 1) return 'i-mdi-account-multiple';
+    return isShown('self') ? 'i-mdi-account-circle' : 'i-mdi-account';
+  });
   const canValidateSelectedTeammateView = computed(() => {
     if (teammates.value.length > 0) return true;
     if (teamStore.teamMembers.length > 0) return true;
@@ -126,36 +117,19 @@
     preferencesStore.setTaskUserView('all');
     preferencesStore.setTaskSharedByAllOnly(false);
   };
-  const isTeammateHidden = (teamId: string): boolean => preferencesStore.teamIsHidden(teamId);
-  const isTeammateIndividuallyHidden = (teamId: string): boolean =>
-    preferencesStore.teamHide?.[teamId] === true;
-  const getTeammateVisibilityLabel = (teamId: string): string => {
-    const actionLabel = isTeammateHidden(teamId) ? t('common.show') : t('common.hide');
-    return `${actionLabel} ${getTeammateDisplayName(teamId)}`;
-  };
-  const toggleTeammateVisibility = (teamId: string) => {
-    if (preferencesStore.taskTeamAllHidden) return;
-    const wasHidden = isTeammateHidden(teamId);
-    preferencesStore.toggleHidden(teamId);
-    if (!wasHidden && userView.value === teamId) preferencesStore.setTaskUserView('all');
-  };
-  // Picking a teammate shows them again, unless the whole team is hidden.
-  const shouldUnhideOnSelect = (teamId: string) =>
-    teamId !== 'self' &&
-    teamId !== 'all' &&
-    !preferencesStore.taskTeamAllHidden &&
-    isTeammateIndividuallyHidden(teamId);
-  const selectUserView = (teamId: string) => {
-    if (userView.value === teamId) return;
-    if (shouldUnhideOnSelect(teamId)) preferencesStore.toggleHidden(teamId);
-    preferencesStore.setTaskUserView(teamId);
-  };
   watch(
-    [userView, teammates, canValidateSelectedTeammateView],
-    ([selectedUserView, currentTeammates, canValidate]) => {
-      if (selectedUserView === 'self' || selectedUserView === 'all') return;
+    () => teammates.value.length > 0,
+    (present) => {
+      preferencesStore.taskTeammatesPresent = present;
+    },
+    { immediate: true }
+  );
+  watch(
+    [() => preferencesStore.getTaskUserView, teammates, canValidateSelectedTeammateView],
+    ([userView, currentTeammates, canValidate]) => {
+      if (userView === 'self' || userView === 'all') return;
       if (!canValidate) return;
-      if (!currentTeammates.includes(selectedUserView) || isTeammateHidden(selectedUserView)) {
+      if (!currentTeammates.includes(userView) || isMemberHidden(userView)) {
         preferencesStore.setTaskUserView(currentTeammates.length > 0 ? 'all' : 'self');
       }
     },

@@ -1,7 +1,7 @@
-import catalog from './factory.json' with { type: 'json' };
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
+import catalog from './factory.json' with { type: 'json' };
 import { APP_ORIGIN, SUPABASE_ORIGIN, assertLocalSupabase } from './targets.mjs';
 assertLocalSupabase();
 test.skip(process.env.SIGNED_IN_TEAMS !== '1', 'Requires disposable team Edge Functions.');
@@ -259,10 +259,14 @@ async function openFactory(page) {
     };
   }, objectives);
   await page.goto('/tasks/maps?map=55f2d3fd4bdc2d5f408b4567');
-  const filter = page.locator('[aria-label^="Show progress for"]:visible').first();
+  const filter = page.locator('[data-testid="task-team-filter"]:visible').first();
   await filter.click({ timeout: 45000 });
-  await page.getByText('Whole team', { exact: true }).last().click();
-  await expect(filter).toHaveAttribute('aria-label', 'Show progress for Whole team');
+  // A team's maps show everyone until someone is hidden.
+  const members = page.locator('button[data-member]:visible');
+  await expect(members.first()).toBeVisible();
+  expect(await members.count()).toBeGreaterThan(1);
+  for (const member of await members.all())
+    await expect(member).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => state(page)).toEqual([true, true]);
   for (const t of tasks) await expect(page.locator(`[data-task-id="${t}"]`)).toBeVisible();
 }
@@ -386,5 +390,83 @@ testWithTeam(
     await member.page.getByTestId('map-team-positions-toggle').click();
     await expect(locked(member.page)).toBeVisible();
     await expect(teammateMarker(member.page, owner.id)).toHaveCount(0);
+  }
+);
+const shareSwitch = (page) =>
+  page.getByRole('switch', { name: 'Share my position with this team' });
+const panelNotice = (page) =>
+  page.getByRole('status').filter({ hasText: 'someone joined or rejoined the team' });
+/** Leaves and rejoins through the same Edge Functions the team page calls. */
+async function rejoin({ member, admin }, teamId) {
+  const { data: team, error } = await admin
+    .from('teams')
+    .select('join_code')
+    .eq('id', teamId)
+    .single();
+  if (error) throw new Error(`Could not read the disposable join code: ${error.message}`);
+  const left = await member.client.functions.invoke('team-leave', { body: { teamId } });
+  if (left.error) throw new Error(`Disposable leave failed: ${left.error.message}`);
+  await expect.poll(() => membership(member, teamId)).toBeNull();
+  const joined = await member.client.functions.invoke('team-join', {
+    body: { teamId, join_code: team.join_code },
+  });
+  if (joined.error) throw new Error(`Disposable rejoin failed: ${joined.error.message}`);
+  await expect.poll(() => membership(member, teamId)).toBe(teamId);
+}
+/** Opts in from the switch. No folder yet: headless Chromium cannot reload a page holding one. */
+async function optIn(page) {
+  await shareSwitch(page).click();
+  await expect(page.getByTestId('map-team-positions-own-color')).toBeVisible();
+}
+async function connectFolderAndCapture(page, minute) {
+  await page.keyboard.press('Escape');
+  await page.getByTestId('map-raid-position-toggle').click();
+  await page.getByRole('button', { name: 'Choose screenshots folder' }).click();
+  await expect(page.getByTestId('map-raid-position-status')).toBeVisible();
+  await takeScreenshot(
+    page,
+    `2026-01-02[03-${minute}]_10.00, 1.00, 20.00_0.00000, 0.00000, 0.00000, 1.00000 (0).png`
+  );
+}
+async function reopenPanel(page) {
+  await page.reload();
+  await page.getByTestId('map-team-positions-toggle').click({ timeout: 45_000 });
+  await expect(shareSwitch(page)).toBeEnabled({ timeout: 45_000 });
+}
+testWithTeam(
+  'asks for a new opt-in after a teammate leaves and rejoins unseen',
+  async ({ identities }) => {
+    test.slow();
+    const { owner, member, admin } = identities;
+    const teamId = await joinTeam(identities);
+    await setSupport(admin, owner.id, 'active');
+    await fakeScreenshotsFolder(owner.page);
+    for (const { page } of [owner, member]) {
+      await openTeamPositions(page);
+      await optIn(page);
+    }
+    // Neither tab hears about the membership ending and starting again: both are offline, then
+    // reload with only the saved choice.
+    await Promise.all([owner.setOffline(true), member.setOffline(true)]);
+    await rejoin(identities, teamId);
+    await Promise.all([owner.setOffline(false), member.setOffline(false)]);
+    await reopenPanel(member.page);
+    await expect(shareSwitch(member.page)).not.toBeChecked();
+    await reopenPanel(owner.page);
+    await expect(panelNotice(owner.page)).toBeVisible();
+    await expect(shareSwitch(owner.page)).not.toBeChecked();
+    // A screenshot taken while paused reaches nobody.
+    await connectFolderAndCapture(owner.page, '04');
+    await expect(teammateMarker(member.page, owner.id)).toHaveCount(0);
+    await owner.page.keyboard.press('Escape');
+    await owner.page.getByTestId('map-team-positions-toggle').click();
+    await optIn(owner.page);
+    // Consent starts with the next screenshot.
+    await expect(teammateMarker(member.page, owner.id)).toHaveCount(0);
+    await takeScreenshot(
+      owner.page,
+      '2026-01-02[03-05]_11.00, 1.00, 20.00_0.00000, 0.00000, 0.00000, 1.00000 (0).png'
+    );
+    await expect(teammateMarker(member.page, owner.id)).toHaveCount(1);
   }
 );

@@ -51,12 +51,14 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
   const leave = () => {
     pendingSend = undefined;
     clearRetry();
-    if (owned) {
-      left = owned;
-      release.hold(left, removeOwnedChannel(left, LABEL));
-    }
+    // Disowned first: removing a channel can report it closed before the call returns.
+    const leaving = owned;
     owned = null;
     joined = false;
+    if (leaving) {
+      left = leaving;
+      release.hold(leaving, removeOwnedChannel(leaving, LABEL));
+    }
   };
   /** A failed leave keeps its topic occupied, so it has to be left again before the next try. */
   const leaveAgain = (topic: string) => {

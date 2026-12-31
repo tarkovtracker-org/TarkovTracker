@@ -19,7 +19,10 @@ The sale label covers personal quests and hideout only. Visible teammate needs t
 The craft badge indicates a recipe exists, not that its unlocks or materials are ready.
 Ctrl+K (also Cmd+K with the default binding) or / focuses search outside editable fields.
 On other pages the dropdown jumps to tasks, items, or hideout
-stations. Opening a `?task=` link clears `q` first so the linked task is not filtered out.
+stations. While results are pending, the dropdown hides previous matches. Enter applies a page
+filter immediately or waits for the current query's first jump result. Editing the query cancels
+that queued jump.
+Opening a `?task=` link clears `q` first so the linked task is not filtered out.
 Task deep-link cleanup retains the selected status filter when removing `task` from the URL, so
 the focused task remains visible after route preferences synchronize.
 
@@ -143,8 +146,10 @@ app-bar Live Sync popover, or Settings → Imports. Live Log Sync must be connec
 from a confirmed raid start. Choose to switch at the start or on the next in-raid screenshot, which
 also requires the Screenshots folder. Both the app bar and Settings surface readiness hints when the
 chosen mode needs an inactive watcher. Screenshot mode opens the raid map from any Tracker page
-in the same visible tab, even if the game has keyboard focus on another monitor. It does not open
-new tabs or navigate while the tab is hidden. At raid start works from Dashboard or Maps only.
+in the same visible tab, even if the game has keyboard focus on another monitor. At raid start works
+from Dashboard or Maps only. Neither mode opens new tabs or navigates while the tab is hidden: an
+event that arrives while the game covers the tab waits until the tab is seen again, and is dropped
+when the raid or its latest event has moved on. Each event opens the map in one Tracker tab only.
 Map detection uses the game's location or scene path from the already-loaded catalog; screenshots
 are used only for the position.
 When entering Maps requires a new document to protect replay privacy,
@@ -168,7 +173,7 @@ Cleanup does not persist across reloads, folder changes, or stops. Write errors 
 interrupting position tracking. The map's position control shows when cleanup is on and can turn it off.
 
 The **You** marker shows the position and heading from the last detected in-game screenshot.
-In Map options → View, **Your position marker** adjusts size and switches between Standard
+In Map options → Settings, **Your position marker** adjusts size and switches between Standard
 (the default pulsing halo when motion is enabled) and Arrow only. Arrow only removes the halo
 and label without removing the floor indicator. Appearance is saved in this browser and does
 not change tracking, follow, or screenshot cleanup. Follow mode centers the map
@@ -178,8 +183,8 @@ share the same session.
 ### Team positions
 
 Teammates can see each other's last screenshot position on the map. Sharing is off by default and
-is turned on per account and team in this browser. A new team member pauses it until the player
-turns it on again. While it is on, each screenshot taken since then sends the map ID, coordinates,
+is turned on per account and team in this browser. A new or returning team member pauses it until the
+player turns it on again, and rejoining a team starts with it off. While it is on, each screenshot taken since then sends the map ID, coordinates,
 heading and capture age to the team over a private Realtime topic. Nothing is stored: a teammate who opens a map later asks the sharers to send their position again. Access,
 supporter rules and the topic are owned by [teams](./teams.md).
 
@@ -222,8 +227,12 @@ combines them in `app/features/tasks/TaskOptionsMenu.vue`.
   overlaid otherwise. Needed Items keeps its appearance options in the toolbar.
 - Navigation stays in the toolbar, including task status tabs, the team view selector on Tasks,
   and the All, Tasks and Hideout scope tabs on Needed Items.
+- The team selector is one checklist of you and your teammates. One checked person is a personal
+  view; several are combined into one list. The choice follows from who is checked, so there is no
+  separate whole-team option: **Show everyone** checks everybody and **Only** leaves one person.
+  Maps start with everyone checked until you choose, and later choices are remembered.
 - The team selector flags settings that hide team tasks or map objectives. Its restore action
-  returns to Whole team and removes the broad visibility restrictions, without changing which
+  shows the team again and removes the broad visibility restrictions, without changing which
   individual teammates you have hidden or what they share.
 - **Sort** (`SortControl`): the sort select plus a direction button.
 
@@ -529,8 +538,7 @@ Transits belong to their containing source map; their `map` field identifies the
 Other maps retain edge extracts outside artwork bounds. Existing cached catalogs receive the
 same presentation validation, without waiting for a server cache refresh.
 
-**Map options → Layers → Map details → Landmarks** remembers an opt-in separately from Show all and the hidden
-count. Upstream place names sit below pins on both basemaps. Overlapping names yield to earlier
+**Layers → Landmarks** is a row of its own that starts off and remembers the player's choice. Upstream place names sit below pins on both basemaps. Overlapping names yield to earlier
 entries at the current zoom. The source is the interactive maps' `labels` in
 [tarkov.dev maps.json](https://github.com/the-hideout/tarkov-dev/blob/1ad8184dd784a878235ce7be2445e0b1e0c49934/src/data/maps.json)
 ([MIT notice](../../public/licenses/tarkov-dev.txt)). To refresh, review the upstream license and
@@ -603,7 +611,7 @@ Off-floor task zones use 25% of the fill and 40% of the outline opacity that the
 would have on its own floor. [Zone styles](../../app/features/maps/utils/objectiveZoneOutline.ts)
 apply this reduction after hover and task highlighting.
 
-On multi-floor maps, **Map options → View → Hide off-floor pins and zones** filters
+On multi-floor maps, **Map options → Settings → Hide off-floor pins and zones** filters
 task points, zones and location markers before rendering and stacking. While active, the floor picker
 shows **This floor only**. Select it to restore off-floor pins and zones without changing floors.
 The option defaults to off and is saved locally as `map_current_floor_only`. Unknown heights
@@ -695,9 +703,10 @@ projecting the rings into Leaflet. If clipping fails, the original areas remain 
 
 ## Map detail layers
 
-Three opt-in layers show hazards, switches and locked doors from the map's own `hazards`,
-`switches` and `locks` lists in `tasks-core`. All start off, have no account sync, and get no
-Layers row on a map without usable data. `app/utils/maps/tacticalLocations.ts` validates the
+Five opt-in layers show minefields, sniper zones, other hazards, switches and locked doors from the
+map's own `hazards`, `switches` and `locks` lists in `tasks-core`. All start off, have no account
+sync, and get no Layers row on a map without usable data. The hazard row follows the upstream type;
+anything that is not a minefield or sniper zone is an other hazard, never a guess. `app/utils/maps/tacticalLocations.ts` validates the
 lists, and `app/features/maps/composables/useTacticalMapLayers.ts` draws them.
 
 - An outline needs at least three finite points; otherwise the hazard falls back to a pin at its
@@ -721,15 +730,16 @@ lists, and `app/features/maps/composables/useTacticalMapLayers.ts` draws them.
 ## Map markers, legend, and sizing
 
 The map links to the creator of the active artwork using the credits in
-[`app/data/maps.json`](../../app/data/maps.json). Maps with a `satellite` entry offer a Map style choice
-(Drawn or Satellite) at the top of the Layers tab. The choice is stored locally as
+[`app/data/maps.json`](../../app/data/maps.json). Maps with a `satellite` entry offer a two-icon Map style
+switch (Satellite or Illustrated) in the same card as the floor buttons, or on its own when the map
+has a single floor. The choice is stored locally as
 `map_basemap_style` and shared by every map, inline and full screen. Satellite mode uses a shared basemap
 and a raster floor overlay when one is configured. The drawing stays visible until the satellite
 basemap loads and on floors without imagery. If the basemap has no loaded tiles in the current
 view after requests settle, the drawing returns. Moving back to a supported floor restores
 the selected style. Both styles use the same map projection, viewport, quest markers and extracts.
 
-Map options → View changes wheel zoom, the floor-wheel shortcut, double-click zoom, and hint
+**Map options → Settings** changes wheel zoom, the floor-wheel shortcut, double-click zoom, and hint
 frequency for every inline and full-screen map on this browser. Defaults are Shift + Scroll for
 zoom, Ctrl + Scroll on multi-floor maps, and double-click zoom on. Unmodified wheel can be set
 to zoom instead of scrolling the page. The nonblocking hint appears once by default, and only
@@ -772,7 +782,8 @@ Task-card jump buttons, markers and jump targets share the drawable-location rul
 [mapLocations.ts](../../app/utils/maps/mapLocations.ts), so a button appears only when the map can
 draw the objective.
 An objective with several places is framed with all of them in view and highlighted, clear of the
-popup and an open options panel (small maps close the panel). When a plant or
+popup and an open options panel (small maps close the panel). Opening any place's
+popup also closes panels that would leave too little room to read it. When a plant or
 mark objective needs one item and has several places, `objectiveSpots.ts` counts the choices, and the
 summary and popup say that any one works. Copies of one place count once.
 
@@ -783,35 +794,54 @@ row, or after the description without one. Its color is the map's Regular, Pinne
 color-blind-safe palettes and overrides. Stable automatic colors use pre-hide `mapTaskIds`.
 Hiding, show-only and manual overrides cannot recolor other quests. Changing the eligible
 set may reassign colors. Category rows still filter in other color modes. Glyphs always identify
-types and the quest legend labels each color.
+types and the Quests panel shows each quest's color.
 
 `app/features/maps/utils/objectivePopup.ts` builds trader, task, trusted links, level, action,
 item/gear, quantity, FIR and key-group details. Multi-count objectives show progress. Read-only
 popups omit toggles/progress. Editable popups mark/unmark, jump to the task list and hide or
 show only that quest. Compact density uses icon-only footer controls.
 
-`MapControlPanel.vue` is the map's one options panel, with one control type per tab: Layers
-(checkboxes), Legend (reference only) and View (switch, segmented choice and sliders that apply to
-the open map at once, so zoom and pan speed can be tried in place). A group checkbox is mixed
-while some rows are hidden; clicking it shows the hidden rows, or hides the group once all show.
-Legend explains chip colors for the current color mode and lists only objective icons present in
-the map's marks. Map options is its own card: its header button opens the panel directly under it, apart from
-the Screenshot position and Help toolbar. The panel covers the map's right side, opens by default only
-on maps at least 768 px wide, and moves the zoom controls to its left edge while open.
+What the map draws is chosen in the left rail (`MapRail.vue`, `MapRailPanel.vue`): **Quests**
+lists the quests on the open map and **Layers** lists its markers. Each opens down and to the right
+inside the rail, one at a time, only as far as its rows need, and scrolls once it reaches the bottom of
+the map. Opening one never moves the map. **Map options**
+(`MapOptionsPanel.vue`) holds the rest: Legend (reference only) and Settings, whose foldable sections
+apply to the open map at once. `useMapPanels.ts` owns what is open. A map at least 880 px wide
+starts with Layers open, can show the rail and Map options together, and remembers the rail choice in
+this browser. A smaller map starts with both closed, shows one at a time and remembers nothing. The
+first fit and Reset keep a fixed strip for the rail on a map at least 880 px wide, zooming out up to
+one level past the map's lowest zoom. On a smaller map the rail lies over the map. A map that still
+does not fit uses the full width. Map options always lies over the map, beside the zoom buttons, and
+opening it moves neither.
+
+**All layers** is a checkbox above the list: checked, unchecked or mixed from what is shown. Pressing it
+shows every layer listed for the map, storyline objectives included, or hides them all once
+everything shows. Only a press changes or saves choices; opening the list never does.
+
+Layers rows nest: each group's rows sit indented under a line from its checkbox, with checkboxes on
+the left and folding arrows on the right. Folding a group or settings section only hides its rows; the
+group checkbox is what changes the map. A group checkbox is mixed while some rows are hidden;
+clicking it shows the hidden rows, or hides the group once all show. Layers is the key for marker
+colors, so Legend mentions chip colors only when they follow the quest or objective type. Legend lists
+only objective icons present in the map's marks. Zoom, reset, full screen and the controls help share the
+bottom-right corner.
 
 `app/features/maps/utils/mapLayerGroups.ts` owns the Layers rows. Task rows are always
 listed; extract/location/detail rows depend on drawable markers. Hidden rows remain listed.
-The opt-in Map details group is left out of the hidden count and Show all layers.
+Landmarks, Hazards and Interactables start off and follow Spawns.
 Shared/unknown and co-op start visible when either faction's extracts starts visible.
 The shared row shows “unknown” only when the map contains unclassified markers. Local
 `mapLayerVisibility` overrides defaults across refresh, navigation and fullscreen. Changing
 the extract default clears remembered extract rows locally. Synced changes update unremembered
-rows only. Panel open state and tab are local. In narrow containers controls stack above the map and
-the panel scrolls within its height cap.
+rows only. The former single hazards choice seeds all three hazard rows once. Folded groups and the
+options tab are local. In narrow containers controls stack above the map and the panel scrolls
+within its height cap.
 
 Inline height follows 75% of the window, bounded by 320 px and 85%, until an explicit
 drag/keyboard resize. Enter/double-click reset it. The resize bar sits below the required
-items, so the list stays next to the map. Migrate legacy `tasks_map_height` unless
+items, so the list stays next to the map. Dragging the bar well past the minimum height, or pressing
+Home, hides the map; the bar stays, and a click, drag, Enter or Arrow Down brings the map back at its
+last height. The raid clock stays above the map either way. Migrate legacy `tasks_map_height` unless
 it equals the old untouched default of 520. Keep panned or zoomed views on resize. Otherwise
 refit via ResizeObserver with Leaflet native resize disabled.
 
@@ -854,6 +884,13 @@ tasks without changing their own progress from the card, grouped objectives or m
 **Shared by whole team** requires every visible member to qualify for the task and still
 need it. If even one visible member cannot take a quest, it stays out of this filtered
 view. The Available badge, map totals and trader counts use the same rule.
+
+Each map in the picker counts the distinct tasks the selected status shows there. With several
+people checked, small chips add how many of those tasks each person has; a task two people share
+counts once in the total and once per person. In the Maps view the status totals count the
+distinct tasks found on at least one listed map, so a task on three maps counts once, and the
+tooltip says how many more have no map location. List and Traders keep counting every task.
+`calculateMapTaskCounts` and `calculateMapStatusCounts` in `useTaskFiltering.ts` own both.
 Restoring team tasks from the player picker exits the recommendation and clears
 the saved shared-only filter. Individually hidden teammates stay hidden.
 
@@ -887,14 +924,18 @@ A direct-linked task stays in focus. Jumping to an objective unhides its task. S
 other current `mapTaskIds`, show all unhides current map tasks, and new unlocks are shown.
 The hidden list, layer choices and quest colors stay user-local.
 
-Quest highlights prioritize marker hover, then legend hover/focus, then an explicit legend lock.
+Quest highlights prioritize marker hover, then hover/focus of a row in the Quests panel, then a row
+locked with a click.
 Hover channels clear independently on redraw, fullscreen switch or disposal. Hiding or losing
 a quest, or changing color mode, drops its lock without automatic restoration. Share state
 across inline/fullscreen and update chip classes without rebuilding markers.
 
 Trader reputation filters the same tasks, marks and item summary by mode-scoped completion
-rewards. Any gain is always offered. Clear an unavailable numbered minimum or the filter
-when leaving Tasks → Maps. Preserve hidden state and direct-link focus. The empty state can
+rewards. `useMapReputationFilter.ts` offers All quests, Grants trader reputation, and one minimum
+per larger reward among the quests the open map could list before this filter, so every choice changes
+the result. A map without such rewards disables the filter and says so. A chosen minimum is kept while
+switching maps: it reads as the next reward offered, or as All quests when no quest reaches it. Clear
+the filter when leaving Tasks → Maps. Preserve hidden state and direct-link focus. The empty state can
 reset the filter even with the map closed.
 
 Hit-test visible points and zones in container pixels. Count a zone/center as one. For
@@ -916,17 +957,18 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 - `app/pages/tasks.vue` — passes filtered tasks and shared visibility into the map components.
 - `app/utils/maps/mapTaskVisibility.ts` — hidden-quest helpers and popup action type.
 - `app/features/maps/MapTaskVisibilityPanel.vue` and `app/features/tasks/TaskMapVisibilityToggles.vue`
-  — hide / "show only" controls above the map and on task cards (via `mapTaskVisibilityKey`).
+  — hide / "show only" controls in the map's Quests panel and on task cards (via `mapTaskVisibilityKey`).
 - `app/utils/maps/objectiveColors.ts`, `app/features/maps/MapObjectiveColorControls.vue`,
-  `app/features/maps/MapQuestLegend.vue` and `app/features/maps/composables/useMapTaskHighlight.ts` — objective color modes, quest colors and quest highlight.
+  `app/features/maps/MapQuestRow.vue` and `app/features/maps/composables/useMapTaskHighlight.ts` —
+  objective color modes, quest colors and quest highlight.
 - `app/features/tasks/MapHiddenTasksSection.vue` — collapsed list section for hidden map quests.
 
 ## Task list and Needed Items
 
 ### Storyline map layer
 
-**Map options → Layers → Show storyline objectives** starts enabled. This toggle is shared by
-inline and fullscreen maps. It hides only storyline markers. The count stays visible when the
+**Layers → Storyline objectives** starts off until the player turns it or All layers on, and this browser remembers
+the choice. The toggle is shared by inline and fullscreen maps. It hides only storyline markers. The count stays visible when the
 layer is off and counts each objective once across alternate spawns. Search matches chapter or
 objective text.
 
@@ -944,8 +986,10 @@ restores the saved tab. Storyline markers follow that same selection.
 
 Locked, unknown, and completed markers keep fixed colors and distinct glyphs.
 
-Use **Find a step on this map** to locate a marker. Select the step again to cycle through local
-alternatives. The popup links to Storyline for completion. All possible spawns share one completion
+Choose a step in the list under the toggle to locate its marker; the step stays marked as selected.
+Select it again to cycle through local alternatives. A numbered cluster says how many of its
+objectives are storyline steps and names them on hover and to screen readers; ✦ marks a cluster of
+storyline steps only. The popup links to Storyline for completion. All possible spawns share one completion
 record across maps. Markers do not guarantee a spawn. Teammate progress does not grant availability.
 
 ### Storyline status

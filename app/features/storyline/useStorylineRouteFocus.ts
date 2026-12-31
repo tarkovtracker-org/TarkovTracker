@@ -1,4 +1,5 @@
 import { storylineObjectiveInputId } from '@/features/storyline/objectiveInputId';
+import { preferredScrollBehavior } from '@/utils/motion';
 import { getQueryString } from '@/utils/routeHelpers';
 import type { Ref } from '#imports';
 const FOCUS_CLASSES = ['ring-2', 'ring-primary-400', 'ring-offset-2', 'ring-offset-surface-950'];
@@ -12,7 +13,7 @@ const focusTarget = (chapterId: string, objectiveId: string | undefined) =>
   objectiveElement(chapterId, objectiveId) ??
   document.getElementById(`storyline-chapter-${chapterId}`);
 const highlight = (element: HTMLElement) => {
-  element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  element.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
   element.classList.add(...FOCUS_CLASSES);
 };
 /**
@@ -20,6 +21,7 @@ const highlight = (element: HTMLElement) => {
  * scroll to and highlight the objective until the user interacts, then drop the query.
  */
 export function useStorylineRouteFocus(chapterCount: Ref<number>) {
+  if (!import.meta.client) return;
   const route = useRoute();
   const router = useRouter();
   let focused: HTMLElement | null = null;
@@ -28,11 +30,8 @@ export function useStorylineRouteFocus(chapterCount: Ref<number>) {
     focused?.classList.remove(...FOCUS_CLASSES);
     focused = null;
   };
-  const focusFromRoute = async () => {
-    const chapterId = getQueryString(route.query.chapter);
-    if (!import.meta.client || !chapterId || chapterCount.value === 0) return;
-    await nextTick();
-    const target = focusTarget(chapterId, getQueryString(route.query.objective));
+  const focusFromRoute = (chapterId: string, objectiveId: string | undefined) => {
+    const target = focusTarget(chapterId, objectiveId);
     if (!target) return;
     clearFocus();
     highlight(target);
@@ -43,9 +42,22 @@ export function useStorylineRouteFocus(chapterCount: Ref<number>) {
     delete nextQuery.objective;
     router.replace({ hash: route.hash, path: route.path, query: nextQuery });
   };
-  watch([() => route.query.chapter, () => route.query.objective, chapterCount], focusFromRoute, {
-    immediate: true,
-  });
+  watch(
+    [() => route.query.chapter, () => route.query.objective, chapterCount],
+    async ([chapter, objective, count], _, onCleanup) => {
+      const chapterId = getQueryString(chapter);
+      if (!chapterId || count === 0) return;
+      const objectiveId = getQueryString(objective);
+      let cancelled = false;
+      onCleanup(() => {
+        cancelled = true;
+      });
+      await nextTick();
+      if (cancelled) return;
+      focusFromRoute(chapterId, objectiveId);
+    },
+    { immediate: true, flush: 'sync' }
+  );
   watch(chapterCount, (count) => {
     if (count === 0) clearFocus();
   });

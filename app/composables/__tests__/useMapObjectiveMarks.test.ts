@@ -14,8 +14,11 @@ const unlockedTasks = ref<Record<string, Record<string, boolean>>>({});
 const visibleTeamStores = ref<Record<string, Record<string, unknown>>>({ self: {} });
 const objectiveMaps = ref<Record<string, Array<{ objectiveID: string; mapID: string }>>>({});
 const objectiveGPS = ref<Record<string, ObjectiveGPSInfo[]>>({});
+const metadataTasks = ref<Task[]>([]);
 const mapTeamAllHidden = ref(false);
 const pinnedTaskIds = ref<string[]>([]);
+const taskUserView = ref('all');
+const teamHide = ref<Record<string, boolean>>({});
 const mapHiddenTaskIds = ref<string[]>([]);
 const mapShowSelfObjectives = ref(true);
 const mapObjectiveColorMode = ref('category');
@@ -33,8 +36,11 @@ const setup = async (mapsWithSvg: { id: string; mergedIds: string[] }[] = []) =>
   visibleTeamStores.value = { self: {} };
   objectiveMaps.value = {};
   objectiveGPS.value = {};
+  metadataTasks.value = [];
   mapTeamAllHidden.value = false;
   pinnedTaskIds.value = [];
+  taskUserView.value = 'all';
+  teamHide.value = {};
   mapHiddenTaskIds.value = [];
   mapShowSelfObjectives.value = true;
   mapObjectiveColorMode.value = 'category';
@@ -62,12 +68,19 @@ const setup = async (mapsWithSvg: { id: string; mergedIds: string[] }[] = []) =>
       mapsWithSvg,
       objectiveMaps: objectiveMaps.value,
       objectiveGPS: objectiveGPS.value,
+      tasks: metadataTasks.value,
     }),
   }));
   vi.doMock('@/stores/usePreferences', () => ({
     usePreferencesStore: () => ({
       get mapTeamAllHidden() {
         return mapTeamAllHidden.value;
+      },
+      get getTaskUserView() {
+        return taskUserView.value;
+      },
+      get teamHide() {
+        return teamHide.value;
       },
       get getPinnedTaskIds() {
         return pinnedTaskIds.value;
@@ -140,6 +153,49 @@ describe('useMapObjectiveMarks', () => {
     expect(mapObjectiveMarks.value).toHaveLength(located ? 1 : 0);
     expect(objectiveHasMapLocation(objective)).toBe(located);
     expect(targets).toEqual(located ? ['customs'] : []);
+  });
+  it('drops filtered quests while still reporting which quests the map could list', async () => {
+    const { useMapObjectiveMarks } = await setup();
+    unlockedTasks.value = { a: { self: true }, b: { self: true } };
+    objectiveMaps.value = { a: [{ objectiveID: 'a1', mapID: 'customs' }] };
+    const included = ref(['a', 'b']);
+    const mapId = ref('customs');
+    const marks = useMapObjectiveMarks({
+      mapId: computed(() => mapId.value),
+      tasks: computed(
+        () =>
+          ['a', 'b'].map((id) => ({
+            id,
+            name: id,
+            objectives: [objectiveWithLocation(`${id}1`, 'customs')],
+          })) as Task[]
+      ),
+      shouldShowCompletedObjectives: computed(() => false),
+      isTaskIncluded: (taskId) => included.value.includes(taskId),
+    });
+    expect(marks.mapTaskIds.value).toEqual(['a', 'b']);
+    included.value = ['b'];
+    expect(marks.mapTaskIds.value).toEqual(['b']);
+    expect(marks.mapObjectiveMarks.value.map((mark) => mark.id)).toEqual(['b1']);
+    expect(marks.eligibleTaskIds.value).toEqual(['a', 'b']);
+    expect(marks.hasMapQuests.value).toBe(true);
+    mapId.value = 'woods';
+    expect(marks.hasMapQuests.value).toBe(false);
+  });
+  it('knows a map has quests when they only name zones or possible locations', async () => {
+    const { useMapObjectiveMarks } = await setup();
+    metadataTasks.value = [
+      { id: 'a', name: 'a', objectives: [objectiveWithLocation('a1', 'customs')] },
+    ];
+    const mapId = ref('customs');
+    const marks = useMapObjectiveMarks({
+      mapId: computed(() => mapId.value),
+      tasks: computed(() => []),
+      shouldShowCompletedObjectives: computed(() => false),
+    });
+    expect(marks.hasMapQuests.value).toBe(true);
+    mapId.value = 'woods';
+    expect(marks.hasMapQuests.value).toBe(false);
   });
   it('projects variant zones, points and GPS onto the selected map without duplicate markers', async () => {
     const { useMapObjectiveMarks } = await setup([{ id: 'factory', mergedIds: ['night'] }]);

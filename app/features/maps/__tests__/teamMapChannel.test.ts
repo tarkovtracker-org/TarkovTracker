@@ -216,4 +216,18 @@ describe('team map channel', () => {
     expect(channels).toHaveLength(0);
     expect(states).toEqual(['idle']);
   });
+  it('leaves once when removing the channel reports it closed straight away', async () => {
+    const { channel, channels, removeChannel, states } = setup(['team-map:one', 'team-map:two']);
+    await channel.refresh();
+    channels[0]!.report('SUBSCRIBED');
+    // The SDK can run the status callback inside `removeChannel`.
+    removeChannel.mockImplementation((_channel: unknown) => {
+      channels[0]!.report('CLOSED');
+      return Promise.resolve('ok' as const);
+    });
+    await channel.restart();
+    expect(removeChannel).toHaveBeenCalledTimes(1);
+    expect(channels.map(({ topic }) => topic)).toEqual(['team-map:one', 'team-map:two']);
+    expect(states).not.toContain('error');
+  });
 });

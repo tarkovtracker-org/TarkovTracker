@@ -4,6 +4,7 @@ import { useRouteSearchQuery } from '@/composables/useRouteSearchQuery';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
+import { preferredScrollBehavior } from '@/utils/motion';
 import { getQueryString } from '@/utils/routeHelpers';
 import {
   classifyTaskLinkTraits,
@@ -15,6 +16,12 @@ import {
 } from '@/utils/taskRouteView';
 import type { Task } from '@/types/tarkov';
 import type { TaskSecondaryView } from '@/types/taskFilter';
+const TASK_HIGHLIGHT_CLASSES = [
+  'ring-2',
+  'ring-primary-400',
+  'ring-offset-2',
+  'ring-offset-surface-900',
+];
 export type UseTaskDeepLinkOptions = {
   filteredTasks: Ref<Task[]>;
   expandMapPanel?: () => void;
@@ -48,7 +55,8 @@ export function useTaskDeepLink({
   const { tasksCompletions, unlockedTasks, tasksFailed } = storeToRefs(progressStore);
   const pinnedTaskId = ref<string | null>(null);
   const linkedMapTask = shallowRef<{ taskId: string; mapId: string } | null>(null);
-  const highlightTimeout = ref<ReturnType<typeof setTimeout> | null>(null);
+  let highlightedTask: HTMLElement | null = null;
+  let highlightTimeout: ReturnType<typeof setTimeout> | null = null;
   const objectiveHighlightTimeout = ref<ReturnType<typeof setTimeout> | null>(null);
   const findFocusableTask = (taskId: string | null) => {
     const linked = linkedMapTask.value;
@@ -72,25 +80,17 @@ export function useTaskDeepLink({
     if (tasksCompletions.value[taskId]?.[userView]) return 'completed';
     return unlockedTasks.value[taskId]?.[userView] ? 'available' : 'locked';
   };
+  const clearTaskHighlight = () => {
+    if (highlightTimeout !== null) clearTimeout(highlightTimeout);
+    highlightTimeout = null;
+    highlightedTask?.classList.remove(...TASK_HIGHLIGHT_CLASSES);
+    highlightedTask = null;
+  };
   const highlightTask = (taskElement: HTMLElement) => {
-    taskElement.classList.add(
-      'ring-2',
-      'ring-primary-400',
-      'ring-offset-2',
-      'ring-offset-surface-900'
-    );
-    if (highlightTimeout.value) {
-      clearTimeout(highlightTimeout.value);
-    }
-    highlightTimeout.value = setTimeout(() => {
-      taskElement.classList.remove(
-        'ring-2',
-        'ring-primary-400',
-        'ring-offset-2',
-        'ring-offset-surface-900'
-      );
-      highlightTimeout.value = null;
-    }, 2000);
+    clearTaskHighlight();
+    highlightedTask = taskElement;
+    taskElement.classList.add(...TASK_HIGHLIGHT_CLASSES);
+    highlightTimeout = setTimeout(clearTaskHighlight, 2000);
   };
   const waitForObjectiveElement = async (
     objectiveId: string,
@@ -150,7 +150,7 @@ export function useTaskDeepLink({
     });
     const element = await waitForObjectiveElement(objectiveId, 30);
     if (!element) return;
-    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    element.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
     element.classList.add('objective-highlight');
     objectiveHighlightTimeout.value = setTimeout(() => {
       element.classList.remove('objective-highlight');
@@ -191,7 +191,7 @@ export function useTaskDeepLink({
     pinnedTaskId.value = taskId;
     const focusedTaskElement = await waitForTaskElement(taskId);
     if (!focusedTaskElement || !isCurrent()) return false;
-    focusedTaskElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    focusedTaskElement.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
     highlightTask(focusedTaskElement);
     return true;
   };
@@ -302,10 +302,7 @@ export function useTaskDeepLink({
     await finishTaskLink(link.taskId, link.objectiveId, isCurrent);
   };
   const cleanup = () => {
-    if (highlightTimeout.value) {
-      clearTimeout(highlightTimeout.value);
-      highlightTimeout.value = null;
-    }
+    clearTaskHighlight();
     if (objectiveHighlightTimeout.value) {
       clearTimeout(objectiveHighlightTimeout.value);
       objectiveHighlightTimeout.value = null;

@@ -19,6 +19,7 @@
       size="sm"
       :label="t('maps.team_positions.share')"
       :description="t('maps.team_positions.share_help')"
+      :disabled="!session.sharing.value && !session.ready.value"
     />
     <p
       v-if="session.sharing.value"
