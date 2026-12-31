@@ -3281,6 +3281,7 @@
     "logout": "Log Out",
     "resources": "Resources",
     "profile": "Profile",
+    "season_title": "Season {season}",
     "profile_switcher": "{mode}, {faction}. Change game mode or faction",
     "account_menu": "Account menu",
     "level_display_editable": "Level {level}, click or press Enter to edit",
@@ -4304,7 +4305,7 @@
     "required_levels": "Required levels: {items}"
   },
   "game_settings": {
-    "untarnished": "Untarnished",
+    "untar_control": "UNTAR Control",
     "season_identity": "{season} · {name}",
     "seasonal_label": "Seasonal",
     "seasonal_paused": "Seasonal unlocks once the new season is live",
