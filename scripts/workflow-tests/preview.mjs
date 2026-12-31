@@ -1395,6 +1395,36 @@ test('fork candidates wait for a manual request and route through the protected 
   assert.match(state.statuses[0].description, /Comment \/preview/);
   assert.ok(state.statuses[0].description.includes(HEAD.slice(0, 12)));
 });
+test('fork auto-merge waits for explicit preview intent on CI completion and enable', async (t) => {
+  const run = runFixture({ head_repository: { full_name: FORK_NAME }, pull_requests: [] });
+  const pull = pullFixture({
+    head: { sha: HEAD, ref: 'feature', repo: { full_name: FORK_NAME } },
+    auto_merge: { enabled_by: { login: 'maintainer' } },
+  });
+  for (const context of [workflowRunContext(run), pullTargetContext(pull, 'auto_merge_enabled')]) {
+    const result = await plan(t, context, { pull, run, associated: [] });
+    assert.equal(result.decision.action, 'wait');
+    assert.equal(result.decision.state, 'pending');
+    assert.match(result.decision.description, /Comment \/preview/);
+    assert.deepEqual(result.state.dispatches, []);
+  }
+  const approved = await plan(t, workflowRunContext(run), {
+    pull,
+    run,
+    associated: [],
+    comments: [previewRequestComment()],
+  });
+  assert.equal(approved.decision.action, 'request');
+  assert.equal(approved.state.dispatches[0].inputs.request_comment_id, '1');
+  const manual = await plan(t, workflowDispatchContext(), {
+    pull,
+    run,
+    associated: [],
+    inputs: { run_id: '900' },
+  });
+  assert.equal(manual.decision.action, 'deploy');
+  assert.equal(manual.decision.environment, ENVIRONMENTS.fork);
+});
 test('one maintainer command requests previews after later CI runs and when a draft becomes ready', async (t) => {
   const comments = [previewRequestComment()];
   for (const id of [900, 901]) {

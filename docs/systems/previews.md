@@ -17,8 +17,9 @@ is staged; see [merge queue rollout](../merge-queue-rollout.md).
 Open, ready ordinary same-repository PRs targeting main request a preview after successful
 current PR CI, without a command or merge intent. `ready_for_review` and `reopened` reuse
 already-passed current CI; they do not request another build. Drafts pause and `/preview stop`
-revokes automatic readiness until a fresh maintainer `/preview`. Forks retain their command
-or protected environment approval gates. Dependabot, Crowdin and release staging retain
+revokes automatic readiness until a fresh maintainer `/preview`. Fork auto-merge alone does not
+request a deployment: a maintainer must opt in with `/preview` or explicitly dispatch a preview
+through the protected environment. Dependabot, Crowdin and release staging retain
 their dedicated owners; non-deployable paths still skip deployment. The state
 workflow records the GitHub test merge when same-repository PR CI is requested and again
 at completion, including for drafts. The request event only records the ref. Preview decisions
@@ -72,7 +73,7 @@ widens it, because Pages applies every matching block.
 PR update → CI (selected validation + security + preview build + manifest + artifact)
           → CI Result succeeds
           → Preview State (workflow_run / pull_request_target) publishes pending
-          → auto-merge intent, maintainer `/preview`, or trusted merge automation requests Preview
+          → same-repo readiness, maintainer `/preview`, or trusted explicit dispatch requests Preview
             for the validated PR CI run and attempt
           → ready PR + current head/base/test-merge + attempt + artifact claims verified
           → environment `preview` or `preview-fork` (maintainer approval for forks)
@@ -214,8 +215,10 @@ still needs current revision evidence.
   allowlist, dispatch Preview on main with the same two inputs and the successful PR CI `run_id`.
   The merge queue still validates integration with current main.
   Ordinary same-repository PR CI completions request deployment when ready, while a live command
-  still opts in fork PRs or auto-merge requests their protected approval path;
-  a stop overrides either path. Opted-in drafts remain paused until `ready_for_review`.
+  still opts in fork PRs; auto-merge alone leaves fork Preview Result pending with
+  the command instruction, without creating a deployment run. An explicit trusted dispatch
+  without opt-in still requires protected environment approval. A stop revokes readiness and
+  command intent. Opted-in drafts remain paused until `ready_for_review`.
   Metadata refresh also covers reopening. The
   hourly reconciliation remains status-only. Cloudflare automatic preview builds are disabled while production Git
   deployments for `main` remain enabled.
