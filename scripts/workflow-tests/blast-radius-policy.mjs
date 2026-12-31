@@ -196,6 +196,7 @@ test('requires authenticated dev-only metadata and independent full supply-chain
   const changes = files.map(({ filename }) => change(filename, 'content'));
   const repo = { id: 42, full_name: 'example/repo' };
   const dependencyPr = {
+    number: 5,
     user: { id: 49699333, type: 'Bot', login: 'dependabot[bot]' },
     base: { ref: 'main', repo, sha: old },
     head: { ref: 'dependabot/npm_and_yarn/lint-and-format-update', repo, sha: head },
@@ -226,6 +227,8 @@ test('requires authenticated dev-only metadata and independent full supply-chain
     },
   });
   const supply = {
+    dependabotMetadata: true,
+    integrityVerified: true,
     releaseAge: true,
     audit: true,
     socket: true,
@@ -239,6 +242,21 @@ test('requires authenticated dev-only metadata and independent full supply-chain
     changes,
     verifySupplyChain: async (scope) => ({ ...scope, ...supply }),
   };
+  for (const field of [
+    'dependabotMetadata',
+    'integrityVerified',
+    'productionClosureUnchanged',
+    'socket',
+    'prNumber',
+  ]) {
+    assert.equal(
+      await verifyDevDependabot({
+        ...input,
+        verifySupplyChain: async (scope) => ({ ...scope, ...supply, [field]: false }),
+      }),
+      null
+    );
+  }
   assert.equal(assessRisk(changes, await verifyDevDependabot(input)).tier, 0);
   assert.equal(
     await verifyDevDependabot({
@@ -305,4 +323,80 @@ test('uses changed call paths rather than unchanged capability words', () => {
     changed('const value = 1;', 'const value = 2;', 'scripts/workflow-tests/gate.mjs'),
     2
   );
+});
+test('lifecycle changes reaching persistent undo hold', () => {
+  const before =
+    'function shortcuts(){ const run=()=>history.undoLastAction(); onMounted(()=>register(run)) }';
+  assert.equal(
+    assessRisk([change(app.path, before.replace('register(run)', 'later(run)'), { before })]).tier,
+    2
+  );
+});
+test('local collections and literal test projections differ from persistent writes', () => {
+  const tier = (after, path = app.path) => assessRisk([change(path, after, { before: '' })]).tier;
+  assert.equal(tier('const keys=new Map(); keys.delete(id)'), 1);
+  assert.equal(tier('const keys=new Set(); keys.delete(id)'), 1);
+  assert.equal(tier('const keys=new Map(); function f(keys){keys.delete(id)}'), 2);
+  assert.equal(tier('const keys=new Map(); keys.delete(id); db.delete(id)'), 2);
+  assert.equal(
+    tier('const createProgressStore=()=>({done:false}); createProgressStore()', unitPath()),
+    1
+  );
+  assert.equal(
+    tier(
+      'const createProgressStore=()=>({done:saveProgress()}); createProgressStore()',
+      unitPath()
+    ),
+    2
+  );
+});
+function unitPath() {
+  return 'app/__tests__/projection.test.ts';
+}
+test('Vue compares presentation without discarding executable attributes or new scripts', () => {
+  const path = 'app/components/Label.vue';
+  const before = '<template><img :alt="label" class="px-2"/></template>';
+  const tier = (after) => assessRisk([change(path, after, { before })]).tier;
+  assert.equal(tier('<template><img alt="" class="px-4"/></template>'), 1);
+  assert.equal(tier('<template><img alt="" @click="saveProgress()"/></template>'), 2);
+  const added = (after) =>
+    assessRisk([change(path, after, { status: 'A', oldMode: '000000', before: '' })]).tier;
+  assert.equal(
+    added('<script setup>const label="OK"</script><template><p>{{ label }}</p></template>'),
+    1
+  );
+  assert.equal(added('<script setup>saveProgress()</script><template><p>OK</p></template>'), 2);
+});
+test('presentation exceptions cannot hide executable bindings, shadowed constructors or mixed writes', () => {
+  const before = '<template><p class="px-1">Notice</p></template>';
+  const path = 'app/components/Message.vue';
+  for (const after of [
+    '<template><p v-html="html">Notice</p></template>',
+    '<template><p :class="saveProgress()">Notice</p></template>',
+    before + '<script setup>db.delete(id)</script>',
+  ]) {
+    assert.equal(assessRisk([change(path, after, { before })]).tier, 2);
+  }
+  for (const after of [
+    'function run(Map){ const keys=new Map();keys.delete(id) }',
+    'const keys=new Map();keys.delete=store.delete;keys.delete(id)',
+    'const keys=new Set();keys.delete(id);history.undoLastAction()',
+  ]) {
+    assert.equal(assessRisk([change(app.path, after, { before: '' })]).tier, 2);
+  }
+});
+test('notice removal, layout edits and Leaflet redraws preserve the write boundary', () => {
+  const path = 'app/features/maps/LeafletMap.vue';
+  const tier = (before, after) => assessRisk([change(path, after, { before })]).tier;
+  const notice =
+    '<p v-if="showTarget" class="text-sm">{{ t(\'notice\') }}<a href="https://example.org">Source</a></p>';
+  const layout = '<template><div class="px-4">Body</div></template>';
+  assert.equal(tier(layout.replace('Body', notice), layout), 1);
+  assert.equal(tier(layout, layout.replace('px-4', 'px-6')), 0);
+  const code =
+    '<script setup lang="ts">function fitLocationPopup(popup: L.Popup){popup.update()} function zoom(){fitLocationPopup(pin)}</script>';
+  const next = code.replace('fitLocationPopup(pin)', 'later(()=>fitLocationPopup(pin))');
+  assert.equal(tier(code, next), 1);
+  assert.equal(tier(code, next.replace('popup.update()', 'popup.update();saveProgress()')), 2);
+  assert.equal(tier(code, next.replace('popup.update()', 'popup.update(payload)')), 2);
 });

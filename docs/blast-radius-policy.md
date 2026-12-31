@@ -43,8 +43,7 @@ The repository currently has no configured session issuer that proves this ident
 T3 GitHub review operation submits a GitHub account review and head SHA. The review object supplies
 an account and reviewed commit, with no author-session or reviewer-session claim. [GitHub review API](https://docs.github.com/en/rest/pulls/reviews#list-reviews-for-a-pull-request)
 
-Until the
-trusted orchestrator can deliver the bound identities to the existing protected admission
+Until the trusted orchestrator can deliver the bound identities to the existing protected admission
 controller, a deployment without that issuer takes the native owner route. GitHub bot/provider comments and free-text agent
 attestations supply no substitute.
 
@@ -62,6 +61,28 @@ provider attestation are unconfigured. The check verifier plugs into the existin
 publisher, which can reuse its artifact channel. The draft does not require a new public status or
 an additional permission for the PR author.
 [GitHub ruleset review behavior](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-a-pull-request-before-merging)
+
+### Controller boundary
+
+The protected controller must start from a clean, pinned main checkout with its locked dependencies.
+Before classification it compares the loaded admission modules and configuration byte for byte
+against the GitHub base commit. This detects a stale checkout. Code already running in a PR checkout
+could lie about this check, so the trusted launch boundary remains essential.
+
+Use `issueSessionReceipts` only inside that controller, with a lookup into immutable orchestrator
+job history. Both completed jobs must bind the repository, PR, exact head, context and fingerprint.
+The review job must record a clean result under a different principal and session. Never build
+job records from comments, a prompt, or a candidate artifact. Use `issueNativeReceipt` at the
+protected native review event with the then-current scope. The final read repeats the PR and
+review queries and holds on a changed review history. Re-run on dismissal and at queue time.
+No sequence of API reads makes publication atomic with GitHub review changes.
+
+Before enqueue, verify readiness on the PR head. At integration the controller must supply the
+trusted merge-group event and checks for its SHA. The single-entry adapter requires current main
+as the event base and first parent, the PR queue ref, and the same resulting tree as a clean
+local merge of that base and head. A missing group, different base, stacked entry or changed
+integration tree fails closed. Verify the queue ref format and event transport in shadow mode
+before rollout. The offline fixtures use disposable Git histories and ephemeral signing keys.
 
 ## Merge-risk triage
 
@@ -103,7 +124,7 @@ and queue checks never consume the triage rating.
 The draft adapter requires the authenticated same-repository Dependabot account, a proven
 patch/minor change limited to existing development dependencies, and the existing strict lockfile
 comparison. It additionally requires trusted evidence bound to the same base and head for release
-age, dependency audit, Socket, lifecycle scripts and an unchanged production dependency closure.
+age, dependency audit, Socket, authenticated update metadata, integrity, lifecycle scripts and an unchanged production dependency closure. The proof must also bind the repository ID and PR number.
 The combined issuer is unavailable today. Until it exists, the draft cannot grant a dependency
 exemption. Security checks continue to fail closed on ambiguous integrity, peer or package metadata.
 
@@ -148,14 +169,14 @@ All 100 Git diffs were available. Historical native, agent and supply-chain evid
 reconstructed. The SHA-256 of the ordered JSON tuples `[number, headRefOid, mergeCommit.oid]` is
 `ba0be8e4729ce74651b63944fbd8149ccb58861792fc4e75f68343e540a91e70`.
 
-| Intrinsic tier           | Before | After |
-| ------------------------ | -----: | ----: |
-| Tier 0                   |      2 |     2 |
-| Tier 1 review candidates |      0 |     9 |
-| Tier 2                   |     98 |    89 |
+| Intrinsic tier           | e14d253 | Current |
+| ------------------------ | ------: | ------: |
+| Tier 0                   |       2 |       2 |
+| Tier 1 review candidates |       9 |      14 |
+| Tier 2                   |      89 |      84 |
 
 The two Tier 0 cases were #2011 (game-data documentation) and #1991 (Crowdin locale-only).
-All nine Tier 1 candidates still require review. Their changes were inspected for data writes,
+All fourteen Tier 1 candidates still require review. Their changes were inspected for data writes,
 auth, deployment and supply-chain changes.
 
 | PR    | Changed behavior reviewed for the replay                                                                                    |
@@ -167,30 +188,23 @@ auth, deployment and supply-chain changes.
 | #1999 | Leaves the settings drawer open for a prevented or composing Escape event.                                                  |
 | #1998 | Restores browser focus after fallback clipboard handling; the clipboard operation is unchanged.                             |
 | #1992 | Scopes transient queued search text by route and changes its computed read.                                                 |
-| #1989 | Prevents deferred shortcut registration after unmount.                                                                      |
+| #2001 | Removes the duplicate image label and updates menu assertions.                                                              |
+| #1994 | Removes an expired conditional notice and its clock comparison.                                                             |
+| #1990 | Tracks held keys in local collections. Persistent deletion still holds.                                                     |
+| #1971 | Adjusts pin placement and popup redraw timing. The existing Leaflet redraw bodies are unchanged.                            |
+| #1938 | Changes dashboard layout, translated header copy and static presentation.                                                   |
+| #1911 | Filters read-only task projections and constructs a literal progress mock.                                                  |
 | #1986 | Stops stale results or queued keypresses from triggering a navigation jump.                                                 |
 
-The leading Tier 2 reasons are grouped by the first maximum-risk finding in each PR. Mixed scopes
-count under the same reason. Several reasons can appear in one PR.
+The first maximum-risk finding in each Tier 2 PR accounts for 24 unsupported scopes,
+19 changed Vue surfaces, 18 protected paths, 9 writes or paths reaching writes, 8 unsupported
+blobs, 2 ambient capabilities and one each for deletion, unproven protected operations, raw
+HTML writes and unsupported metadata.
 
-| Tier 2 reason group                                                                            | PRs |
-| ---------------------------------------------------------------------------------------------- | --: |
-| Unknown or unsupported executable scope                                                        |  24 |
-| Protected path                                                                                 |  18 |
-| Changed executable Vue template, style or custom block                                         |  16 |
-| Write or privileged call                                                                       |  11 |
-| Missing, oversized or unsupported content                                                      |   8 |
-| Unparseable executable content                                                                 |   6 |
-| Ambient privileged capability                                                                  |   2 |
-| Deletion, unproven operation on protected data, raw HTML write, or unsupported change metadata |   4 |
-
-The first AST pass incorrectly proposed Tier 1 for #1924, a migration that can drop persisted
-story objective marks when replacement data appears. The persisted migration path now holds at
-Tier 2 and has a regression fixture. The map and dashboard presentation PRs #1962 and #1938 still
-hold because they contain changes outside the validated surface. #2026, #2031 and #1982 still hold
-for release or dependency ownership. Examples for future calibration include #1971 (map
-presentation with an unsupported Vue surface) and #1911 (dashboard projection with an effect
-binding that the checker could not isolate). A Tier 1 decision still requires the independent
+Independent review caught a false negative in #1989. The lifecycle guard changes when shortcut
+callbacks can invoke `undoLastAction` and persist progress. It now holds, as do #1924's stored
+objective migration, #1962's unsupported Vue changes, and #2026, #2031 and #1982 for release or
+dependency ownership. A Tier 1 decision still requires the independent
 reviewer to trace cross-module behavior, data effects and rollback. The AST classifier tracks named
 effects, their lexical owner, referenced module-local bindings, protected receivers and unresolved
 computed dispatch. It is not a whole-program proof, and unsupported templates and unparseable

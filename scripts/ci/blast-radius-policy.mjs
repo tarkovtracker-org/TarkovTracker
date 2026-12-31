@@ -248,10 +248,17 @@ function currentOwnerReview(owner, pr) {
     owner.reviewerId !== pr.authorId,
   ].every(Boolean);
 }
+function queueCheck(checks) {
+  return checks.phase === 'pre-enqueue' ? checks.queueReady : checks.queue;
+}
 function greenChecks(checks) {
-  return [checks.ci, checks.preview, checks.security, checks.queue, checks.findingsResolved].every(
-    (value) => value === true
-  );
+  return [
+    checks.ci,
+    checks.preview,
+    checks.security,
+    queueCheck(checks),
+    checks.findingsResolved,
+  ].every((value) => value === true);
 }
 function immutableScope(pr, checks, context, fingerprint) {
   return [
@@ -264,7 +271,7 @@ function immutableScope(pr, checks, context, fingerprint) {
     digest.test(fingerprint),
   ].every(Boolean);
 }
-/** Inputs come from the trusted controller. There is no receipt issuer in this draft. */
+/** Inputs come from the trusted controller. A live issuer is not configured. */
 export function candidateDecision({ risk, pr, context, fingerprint, evidence = {}, checks = {} }) {
   const reviewed = hasIndependentProof(
     risk,

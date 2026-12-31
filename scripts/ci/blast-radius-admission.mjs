@@ -1,4 +1,5 @@
 // Trusted controller adapter for the inactive proposal. The live publisher never imports this.
+import { basePolicyMatches, validationTarget } from './blast-radius-controller.mjs';
 import { verify } from 'node:crypto';
 import { assessRisk, candidateDecision } from './blast-radius-policy.mjs';
 import { readRiskScope } from './blast-radius-audit.mjs';
@@ -148,11 +149,19 @@ async function dependencyProof(github, pr, changes, verifiers) {
   });
 }
 function verifiedChecks(proof, scope, reviews) {
-  if (!isCurrentProof(proof, scope)) return {};
+  if (!isCurrentProof(proof, scope) || !targetProof(proof, scope)) return {};
   return {
     ...proof,
     findingsResolved: proof.findingsResolved === true && !openObjections(reviews),
   };
+}
+function targetProof(proof, scope) {
+  return [
+    proof.base === scope.base,
+    proof.phase === scope.phase,
+    proof.target === scope.target,
+    scope.phase === 'pre-enqueue' ? proof.queueReady === true : proof.queue === true,
+  ].every(Boolean);
 }
 function isCurrentProof(proof, scope) {
   return Boolean(proof && exactScope(proof, scope) && proof.head === scope.head);
@@ -181,15 +190,39 @@ export async function shadowAdmission({
     return noAdmission('trusted admission evidence unavailable');
   }
 }
+function expectedPull(pr, params) {
+  return livePull(pr) && pr.number === params.pull_number;
+}
 async function readAdmission(github, params, keys, receipts, verifiers) {
   const { data: pr } = await github.rest.pulls.get(params);
-  if (!livePull(pr)) return noAdmission('PR must be open and ready on the trusted base');
+  if (!expectedPull(pr, params))
+    return noAdmission('PR must be open and ready on the trusted base');
+  if (!basePolicyMatches(pr.base.sha)) return noAdmission('Policy differs from trusted base');
+  const target = await verifiedTarget(pr, verifiers);
   const snapshot = readRiskScope(pr.base.sha, pr.head.sha);
-  const scope = { ...snapshot, number: pr.number, head: pr.head.sha, authorId: pr.user.id };
+  const scope = {
+    ...snapshot,
+    ...target,
+    number: pr.number,
+    head: pr.head.sha,
+    authorId: pr.user.id,
+  };
   const evaluation = await reviewState(github, params, pr, scope, keys, receipts, verifiers);
+  return finalDecision(github, params, pr, evaluation, target);
+}
+async function verifiedTarget(pr, verifiers) {
+  if (!verifiers.mergeGroup) return validationTarget(pr);
+  const group = await verifiers.mergeGroup(pr);
+  if (!group) throw new Error('Missing queue event');
+  return validationTarget(pr, group);
+}
+async function finalDecision(github, params, pr, evaluation, target) {
   const { data: latest } = await github.rest.pulls.get(params);
   if (!sameRevision(pr, latest)) return noAdmission('PR revision changed during admission');
-  return evaluation;
+  const finalReviews = await githubReviews(github, params);
+  if (evaluation.snapshot !== JSON.stringify(finalReviews))
+    return noAdmission('Review state changed during admission');
+  return { ...evaluation.decision, ...target };
 }
 async function reviewState(github, params, pr, scope, keys, receipts, verifiers) {
   const [reviews, dependencies, proof] = await Promise.all([
@@ -203,10 +236,13 @@ async function reviewState(github, params, pr, scope, keys, receipts, verifiers)
     ...sessionEvidence(receipts, keys.sessions, scope),
     native: ownerEvidence(receipts, keys.native, reviews, scope),
   };
-  return candidateDecision({
-    ...decisionInput(pr, scope, evidence, checks),
-    risk: assessRisk(scope.files, dependencies),
-  });
+  return {
+    snapshot: JSON.stringify(reviews),
+    decision: candidateDecision({
+      ...decisionInput(pr, scope, evidence, checks),
+      risk: assessRisk(scope.files, dependencies),
+    }),
+  };
 }
 /** The label and reason are informational. Publishing is separate from eligibility and disabled here. */
 export function tierObservation(decision, labels = []) {

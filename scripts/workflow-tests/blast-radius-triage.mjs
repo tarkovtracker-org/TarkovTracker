@@ -39,6 +39,9 @@ test('compares a verified rating for the exact head, even with an open actionabl
       ),
   };
   assert.equal(triage({}, [high]).codeRabbit.label, 'High');
+  assert.deepEqual(triage({}, [fixture, { ...high, id: fixture.id + 1 }]).codeRabbit, {
+    status: 'unavailable',
+  });
 });
 test('omits markup from the advisory rationale without splicing comment fragments', () => {
   const body = fixture.body.replace('The selected', '<!<!-- hidden -->--The selected');

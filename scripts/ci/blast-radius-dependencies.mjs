@@ -42,7 +42,13 @@ async function boundProof(pr, changes, verifySupplyChain) {
   const repository = pr.base.repo.full_name;
   // This adapter must attest release-age/audit, pinned Socket reports, lifecycle and unchanged
   // production closure together. Presently there is no configured issuer for the combined proof.
-  const scope = { repository, base: pr.base.sha, head: pr.head.sha };
+  const scope = {
+    repository,
+    repositoryId: pr.base.repo.id,
+    prNumber: pr.number,
+    base: pr.base.sha,
+    head: pr.head.sha,
+  };
   const supply = await verifySupplyChain(scope);
   if (!coversSupplyChain(supply, scope)) return null;
   const proof = {
@@ -60,6 +66,11 @@ async function boundProof(pr, changes, verifySupplyChain) {
 function coversSupplyChain(proof, scope) {
   if (!proof) return false;
   return [
+    Number.isSafeInteger(scope.prNumber),
+    proof.prNumber === scope.prNumber,
+    proof.repositoryId === scope.repositoryId,
+    proof.dependabotMetadata === true,
+    proof.integrityVerified === true,
     proof.repository === scope.repository,
     proof.base === scope.base,
     proof.head === scope.head,

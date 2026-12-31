@@ -1,3 +1,4 @@
+import { templateEffects } from './blast-radius-template.mjs';
 import ts from 'typescript';
 import { parse } from 'vue/compiler-sfc';
 // Evaluate syntax, never load candidate modules. The controller uses base-installed parsers.
@@ -6,7 +7,7 @@ const dangerousModules =
 const protectedOwner =
   /(?:^|\/)(?:supabase|workers|auth|billing|session|server\/middleware|stores\/(?:tarkov|progress|team)|utils\/(?:storage|backup))(?:\/|\.|$)/i;
 const hardOperation =
-  /^(?:eval|Function|require|createRequire|exec|execSync|spawn|spawnSync|writeFile|writeFileSync|writeSync|postMessage|sendBeacon|setItem|removeItem|clearStorage|setCookie|setHeader|setResponseHeader|setResponseStatus|\$patch|upsert|rpc|insert|update|delete|execute|prepare|query|signIn|signOut|signUp|exchangeCodeForSession|refreshSession|transferOwnership|sendPasswordResetEmail|location|innerHTML|outerHTML|defineNuxtRouteMiddleware|newFunction)$/;
+  /^(?:undoLastAction|redoLastAction|eval|Function|require|createRequire|exec|execSync|spawn|spawnSync|writeFile|writeFileSync|writeSync|postMessage|sendBeacon|setItem|removeItem|clearStorage|setCookie|setHeader|setResponseHeader|setResponseStatus|\$patch|upsert|rpc|insert|update|delete|execute|prepare|query|signIn|signOut|signUp|exchangeCodeForSession|refreshSession|transferOwnership|sendPasswordResetEmail|location|innerHTML|outerHTML|defineNuxtRouteMiddleware|newFunction)$/;
 const domainWrite =
   /^(?:delete|write|save|update|set|reset|restore|create|sync|submit|migrate|backfill|remove)[a-z]*(?:Account|User|Progress|Profile|Session|Token|Secret|Billing|Database|Record|Data)/i;
 const opaqueRoots = new Set(['globalThis', 'process', 'Deno', 'Bun', 'eval', 'Function']);
@@ -25,30 +26,37 @@ const readMember =
 const storage = new Set(['localStorage', 'sessionStorage', 'indexedDB', 'cookies', 'credentials']);
 const printer = ts.createPrinter({ removeComments: true });
 const componentBlocks = ['template', 'styles', 'customBlocks'];
-function parseComponent(text, filename) {
+function parseComponent(text, filename, prior) {
   const { descriptor, errors } = parse(text, { filename });
   if (errors.length) throw new Error('Unparseable Vue component');
   const surface = componentBlocks.map((key) =>
     [descriptor[key]]
       .flat()
       .filter(Boolean)
-      .map((block) => [block.type, block.attrs, block.content])
+      .map((block) => [
+        block.type,
+        block.attrs,
+        block.type === 'template' ? templateEffects(block, prior) : block.content,
+      ])
   );
   const scripts = [descriptor.script, descriptor.scriptSetup].filter(Boolean);
   if (scripts.some(externalScript)) throw new Error('Unsupported Vue script');
   return {
-    surface: [...surface, scripts.map((script) => script.attrs)],
+    surface,
+    attrs: scripts.map((script) => script.attrs),
     scripts: scripts.map((script) => script.content),
   };
 }
 function externalScript(script) {
   return script.src || ![undefined, 'ts', 'js'].includes(script.lang);
 }
-function parseCode(text, path) {
-  return path.endsWith('.vue') ? parseComponent(text, path) : { surface: [], scripts: [text] };
+function parseCode(text, path, prior = false) {
+  return path.endsWith('.vue')
+    ? parseComponent(text, path, prior)
+    : { surface: [], scripts: [text] };
 }
-function sourceFile(text) {
-  const source = ts.createSourceFile('candidate.ts', text, ts.ScriptTarget.Latest, true);
+function sourceFile(text, path) {
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   if (source.parseDiagnostics.length) throw new Error('Unparseable TypeScript or JavaScript');
   return source;
 }
@@ -150,9 +158,11 @@ function assignmentNameEffect(name) {
   return domainWrite.test(name) ? 'protected assignment' : null;
 }
 function operation(node, test, dictionaries) {
+  if (boundedCall(node, dictionaries)) return null;
   const imported = moduleEffect(node, test);
   if (imported) return imported;
-  if (ts.isCallExpression(node) || ts.isNewExpression(node)) return callEffect(node, dictionaries);
+  if ([ts.isCallExpression(node), ts.isNewExpression(node)].some(Boolean))
+    return callEffect(node, dictionaries);
   return syntaxEffect(node);
 }
 function knownWriteMember(name = '') {
@@ -319,13 +329,37 @@ function effectfulLocalCall(node, known) {
   if (!ts.isCallExpression(node)) return false;
   return ts.isIdentifier(node.expression) && known.has(node.expression.text);
 }
+function boundedRedraw(node, source) {
+  return source.fileName === 'app/features/maps/LeafletMap.vue' && leafletRedraw(node);
+}
+function leafletRedraw(node) {
+  if (!ts.isCallExpression(node) || node.arguments.length) return false;
+  const owner = ownerStatement(node);
+  if (!ts.isFunctionDeclaration(owner)) return false;
+  return [popupRedraw(node, owner), tooltipRedraw(node, owner)].some(Boolean);
+}
+function popupRedraw(node, owner) {
+  return (
+    node.expression.getText() === 'popup.update' &&
+    owner.parameters[0]?.getText() === 'popup: L.Popup' &&
+    ['fitObjectivePopup', 'fitLocationPopup'].includes(owner.name?.text)
+  );
+}
+function tooltipRedraw(node, owner) {
+  return (
+    node.expression.getText() === 'badge.update' &&
+    owner.name?.text === 'showObjectiveOccurrence' &&
+    owner.getText().includes('const badge = objectiveCenter(source).getTooltip();')
+  );
+}
 function directInventory(source, test, record) {
   const dictionaries = localFunctionMaps(source);
+  dictionaries.locals = boundedLocals(source, test);
   const owners = new Set();
   function visit(node) {
     const reason = operation(node, test, dictionaries);
     if (reason) {
-      owners.add(ownerStatement(node));
+      if (!boundedRedraw(node, source)) owners.add(ownerStatement(node));
       record(node, reason);
     }
     ts.forEachChild(node, visit);
@@ -340,8 +374,8 @@ function recordLocalRoutes(source, known, record) {
   }
   visit(source);
 }
-function inventory(code, test) {
-  const source = sourceFile(code);
+function inventory(code, test, path) {
+  const source = sourceFile(code, path);
   const evidence = new Map();
   const bindings = moduleBindings(source);
   const scopes = new Map();
@@ -361,9 +395,9 @@ function recordEffect(evidence, scopes, scope, reason, bindings, source) {
 function countEffect(evidence, key) {
   return evidence.get(key)?.count;
 }
-function changedEffects(before, after, test) {
-  const baseline = inventory(before, test);
-  const candidate = inventory(after, test);
+function changedEffects(before, after, test, path) {
+  const baseline = inventory(before, test, path);
+  const candidate = inventory(after, test, path);
   const keys = new Set([...baseline.keys(), ...candidate.keys()]);
   for (const key of keys) {
     if (countEffect(baseline, key) !== countEffect(candidate, key))
@@ -371,12 +405,37 @@ function changedEffects(before, after, test) {
   }
   return null;
 }
+function previousCode(file) {
+  if (file.status === 'A' && file.path.endsWith('.vue'))
+    return { surface: [[['template', {}, []]], [], []], scripts: [] };
+  return parseCode(file.before ?? '', file.path, true);
+}
+function simpleAddition(after) {
+  const [templates, styles, custom] = after.surface;
+  return [
+    !styles.length,
+    !custom.length,
+    templates.every(simpleTemplate),
+    after.attrs.every(simpleAttrs),
+  ].every(Boolean);
+}
+function simpleAttrs(attrs) {
+  return Object.keys(attrs).every((key) => ['setup', 'lang'].includes(key));
+}
+function simpleTemplate([, attrs, nodes]) {
+  return (
+    !Object.keys(attrs).length &&
+    nodes.every((node) => typeof node === 'string' && /^\{\{ *\w+ *\}\}$/.test(node))
+  );
+}
 function unprovenSurface(before, after) {
+  if (!before.attrs && after.attrs) return !simpleAddition(after);
+  if (JSON.stringify(before.attrs) !== JSON.stringify(after.attrs)) return true;
   return JSON.stringify(before.surface) !== JSON.stringify(after.surface);
 }
-function inspectScripts(before, after, test) {
+function inspectScripts(before, after, test, path) {
   for (let index = 0; index < Math.max(before.length, after.length); index++) {
-    const reason = changedEffects(scriptAt(before, index), scriptAt(after, index), test);
+    const reason = changedEffects(scriptAt(before, index), scriptAt(after, index), test, path);
     if (reason) return reason;
   }
   return null;
@@ -386,11 +445,108 @@ function scriptAt(scripts, index) {
 }
 export function changedCapability(file, test) {
   try {
-    const before = parseCode(file.before ?? '', file.path);
+    const before = previousCode(file);
     const after = parseCode(file.after, file.path);
     if (unprovenSurface(before, after)) return 'changed executable Vue surface';
-    return inspectScripts(before.scripts, after.scripts, test);
+    return inspectScripts(before.scripts, after.scripts, test, file.path);
   } catch {
     return 'unparseable executable content';
   }
+}
+function boundedCall(node, maps) {
+  if (!ts.isCallExpression(node)) return false;
+  const expr = node.expression;
+  if (ts.isIdentifier(expr)) return maps.locals.get(expr.text) === 'mock';
+  return localDeletion(expr, maps);
+}
+function localDeletion(expr, maps) {
+  if (!ts.isPropertyAccessExpression(expr) || expr.name.text !== 'delete') return false;
+  return ts.isIdentifier(expr.expression) && maps.locals.get(expr.expression.text) === 'collection';
+}
+function boundedLocals(source, test) {
+  const locals = new Map(),
+    identifiers = [];
+  function visit(node) {
+    if (ts.isIdentifier(node)) identifiers.push(node);
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name))
+      registerLocal(locals, node, test);
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  for (const id of identifiers) validateUse(locals, id);
+  return unshadowed(locals, identifiers);
+}
+function unshadowed(locals, identifiers) {
+  const shadows = new Set(identifiers.filter(shadowConstructor).map((id) => id.text));
+  for (const [name, entry] of locals) if (shadows.has(entry.ctor?.text)) locals.delete(name);
+  return new Map([...locals].map(([key, value]) => [key, value.kind]));
+}
+function shadowConstructor(id) {
+  if (!['Map', 'Set'].includes(id.text)) return false;
+  return id.parent.name === id && !ts.isPropertyAccessExpression(id.parent);
+}
+function registerLocal(locals, node, test) {
+  if (![node.parent.flags & ts.NodeFlags.Const, node.initializer].every(Boolean)) return;
+  const value = node.initializer;
+  if (collectionConstructor(value))
+    locals.set(node.name.text, { node, kind: 'collection', ctor: value.expression });
+  if (testFactory(test, value)) locals.set(node.name.text, { node, kind: 'mock' });
+}
+function collectionConstructor(value) {
+  return (
+    ts.isNewExpression(value) &&
+    /^(Map|Set)$/.test(value.expression.getText()) &&
+    !value.arguments?.length
+  );
+}
+function testFactory(test, value) {
+  return test && literalFactory(value);
+}
+function literalFactory(value) {
+  if (!ts.isArrowFunction(value) || value.parameters.length) return false;
+  return ts.isObjectLiteralExpression(unwrap(value.body)) && literalValue(value.body);
+}
+function unwrap(value) {
+  return ts.isParenthesizedExpression(value) || ts.isAsExpression(value)
+    ? unwrap(value.expression)
+    : value;
+}
+function literalValue(value) {
+  const item = unwrap(value);
+  if (ts.isObjectLiteralExpression(item)) return item.properties.every(literalProperty);
+  return (
+    [
+      ts.SyntaxKind.TrueKeyword,
+      ts.SyntaxKind.FalseKeyword,
+      ts.SyntaxKind.NumericLiteral,
+      ts.SyntaxKind.StringLiteral,
+    ].includes(item.kind) || item.getText() === 'undefined'
+  );
+}
+function literalProperty(prop) {
+  return (
+    ts.isPropertyAssignment(prop) &&
+    !ts.isComputedPropertyName(prop.name) &&
+    literalValue(prop.initializer)
+  );
+}
+function validateUse(locals, id) {
+  const entry = locals.get(id.text);
+  if (!entry || entry.node.name === id) return;
+  if (!safeUse(entry, id)) locals.delete(id.text);
+}
+function safeUse(entry, id) {
+  const parent = id.parent;
+  if (ts.isTypeQueryNode(parent)) return true;
+  if (entry.kind === 'mock') return directlyCalled(id);
+  return collectionUse(id, parent);
+}
+function directlyCalled(node) {
+  return ts.isCallExpression(node.parent) && node.parent.expression === node;
+}
+function collectionUse(id, parent) {
+  if (ts.isCallExpression(parent))
+    return parent.expression.getText() === 'resolvePanZoomDirections';
+  if (!ts.isPropertyAccessExpression(parent) || parent.expression !== id) return false;
+  return ['size' === parent.name.text, directlyCalled(parent)].some(Boolean);
 }

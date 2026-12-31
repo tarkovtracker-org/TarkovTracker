@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, sign } from 'node:crypto';
+import { copyFileSync, readdirSync } from 'node:fs';
+import { issueSessionReceipts, issueNativeReceipt } from '../ci/blast-radius-controller.mjs';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -33,7 +35,14 @@ async function setup(run) {
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 'fixture@example.test');
   git('config', 'user.name', 'Fixture');
-  git('commit', '--allow-empty', '-qm', 'base');
+  mkdirSync('scripts/ci', { recursive: true });
+  const dir = new URL('../ci/', import.meta.url);
+  for (const name of readdirSync(dir).filter((name) =>
+    /^(blast-radius|review-admission)/.test(name)
+  ))
+    copyFileSync(new URL(name, dir), 'scripts/ci/' + name);
+  git('add', 'scripts');
+  git('commit', '-qm', 'base');
   const base = git('rev-parse', 'HEAD');
   mkdirSync('app/utils', { recursive: true });
   writeFileSync('app/utils/title.ts', 'export const title = (name: string) => name.trim();\n');
@@ -62,7 +71,11 @@ async function setup(run) {
     rest: { pulls: { get: async () => ({ data: pr }), listReviews: () => {} } },
     paginate: async () => reviews,
   };
-  const checks = async ({ head, context, fingerprint }) => ({
+  const checks = async ({ head, context, fingerprint, base, phase, target }) => ({
+    base,
+    phase,
+    target,
+    queueReady: true,
     ...records,
     head,
     context,
@@ -70,7 +83,7 @@ async function setup(run) {
     ci: true,
     security: true,
     preview: true,
-    queue: true,
+    queue: phase === 'merge-group',
     findingsResolved: true,
     cleanRevert: true,
   });
@@ -131,13 +144,9 @@ test('trusted admission entry point holds waiting Tier 1 and rejects fabricated 
   }));
 test('native approval survives only a truly equivalent diff and a still-active GitHub review', () =>
   fixture(async ({ input, records, pr, reviews }) => {
-    const native = receipt({
-      ...records,
-      kind: 'native-review',
-      reviewId: 1,
-      reviewerId: owner.id,
-    });
     reviews.push({ id: 1, user: owner, state: 'APPROVED', commit_id: records.head });
+    input.github.rest.pulls.getReview = async () => ({ data: reviews[0] });
+    const native = await issueNativeReceipt(records, input.github, 1, signatureKeys.privateKey);
     const check = () =>
       shadowAdmission({
         ...input,
@@ -161,4 +170,79 @@ test('native approval survives only a truly equivalent diff and a still-active G
     git('commit', '-qam', 'diff changed');
     pr.head.sha = git('rev-parse', 'HEAD');
     assert.equal((await check()).eligible, false);
+  }));
+test('dismissal during checks invalidates native admission', () =>
+  fixture(async ({ input, records, reviews }) => {
+    reviews.push({ id: 1, user: owner, state: 'APPROVED', commit_id: records.head });
+    const native = receipt({
+      ...records,
+      kind: 'native-review',
+      reviewId: 1,
+      reviewerId: owner.id,
+    });
+    let reads = 0;
+    input.github.paginate = async () =>
+      ++reads === 1 ? reviews : [{ ...reviews[0], state: 'DISMISSED' }];
+    const result = await shadowAdmission({
+      ...input,
+      keys: { native: signatureKeys.publicKey },
+      receipts: { native },
+    });
+    assert.equal(result.eligible, false);
+  }));
+test('controller binds job records, base policy and the actual queue integration', () =>
+  fixture(async ({ input, pr, records }) => {
+    const job = { ...records, state: 'completed' };
+    const author = { ...job, role: 'author', actorId: authorId, session: 'a', principal: 'author' };
+    const review = {
+      ...job,
+      role: 'review',
+      verdict: 'clean',
+      session: 'b',
+      principal: 'reviewer',
+    };
+    const issue = (override = {}) =>
+      issueSessionReceipts(
+        records,
+        async () => ({ author, review: { ...review, ...override } }),
+        signatureKeys.privateKey
+      );
+    await assert.rejects(issue({ session: 'a' }));
+    await assert.rejects(issue({ principal: { id: 'author' } }));
+    await assert.rejects(issue({ head: 'f'.repeat(40) }));
+    const receipts = await issue();
+    const run = () => shadowAdmission({ ...input, receipts });
+    assert.equal((await run()).eligible, true);
+    const checks = input.verifiers.checks;
+    const group = {
+      head_ref: 'refs/heads/gh-readonly-queue/main/pr-' + number + '-' + records.head,
+      base_ref: 'refs/heads/main',
+      base_sha: pr.base.sha,
+      head_sha: git('commit-tree', 'HEAD^{tree}', '-p', pr.base.sha, '-m', 'integration'),
+    };
+    input.verifiers.mergeGroup = async () => null;
+    assert.equal((await run()).eligible, false);
+    input.verifiers.mergeGroup = async () => group;
+    assert.equal((await run()).eligible, true);
+    input.verifiers.checks = async (scope) => ({ ...(await checks(scope)), phase: 'pre-enqueue' });
+    assert.equal((await run()).eligible, false);
+    input.verifiers.checks = checks;
+    group.base_sha = records.head;
+    assert.equal((await run()).eligible, false);
+    group.base_sha = pr.base.sha;
+    group.head_sha = git(
+      'commit-tree',
+      pr.base.sha + '^{tree}',
+      '-p',
+      pr.base.sha,
+      '-m',
+      'wrong tree'
+    );
+    assert.equal((await run()).eligible, false);
+    delete input.verifiers.mergeGroup;
+    git('checkout', '-q', pr.base.sha);
+    writeFileSync('scripts/ci/blast-radius-policy.json', '{}');
+    git('commit', '-qam', 'changed policy');
+    pr.base.sha = git('rev-parse', 'HEAD');
+    assert.match((await run()).reason, /Policy differs/);
   }));

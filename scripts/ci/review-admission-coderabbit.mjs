@@ -266,7 +266,20 @@ function ratingRationale(section) {
 }
 export function codeRabbitMergeRisk(comments, head) {
   const summary = latestRatingSummary(comments);
-  if (!summary || !authenticated(summary)) return null;
+  if (!validSummary(summary)) return null;
   const rating = parseRating(ratingSection(summary, head), head);
-  return rating && { ...rating, head, commentId: summary.id };
+  if (!rating || conflictingRatings(comments, head, rating.label)) return null;
+  return { ...rating, head, commentId: summary.id };
+}
+function validSummary(summary) {
+  return summary && authenticated(summary);
+}
+function conflictingRatings(comments, head, label) {
+  return comments
+    .filter(authenticated)
+    .filter(ratingSummary)
+    .some((comment) => {
+      const section = ratingSection(comment, head);
+      return section && parseRating(section, head)?.label !== label;
+    });
 }
