@@ -93,8 +93,11 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
 - Translations are reviewed like docs. The local CodeRabbit review for executable changes is
   `coderabbit review --base origin/<base> --agent --committed` (after `git fetch`); skip it when
   unavailable or rate-limited.
-- `main` merges only through the native merge queue, which builds each entry on current main; do
-  not update a behind branch merely to enqueue it. Review Admission verifies the immutable PR head
+- `main` merges only through the native merge queue, which builds each entry on current main.
+  Never merge `main` into, rebase or update a PR branch solely because it is behind; the only
+  reasons to update one are listed in
+  [Updating a PR branch](docs/merge-queue-rollout.md#updating-a-pr-branch). Test integration with
+  current main in a disposable copy. Review Admission verifies the immutable PR head
   and resolved findings. Only [sensitive areas](docs/merge-queue-rollout.md#review-admission)
   (database, auth, billing, user progress, gate/production, dependencies) also need exact-head
   review and approval; other PRs pass on CI. When the merge class below allows merging, run `gh pr merge <PR> --auto --match-head-commit <reviewed-head>` right

@@ -179,10 +179,43 @@ node scripts/ci/enqueue-pr-cli.mjs tarkovtracker-org/TarkovTracker <PR> <reviewe
 ```
 
 GitHub queues the head after required contexts and threads pass, then checks the queue commit
-before squash merge. Keep a behind branch unchanged unless there is a separate reason to update
-it. A changed head requires fresh admission. Report the reviewed SHA, findings, validation and
+before squash merge. A changed head requires fresh admission. Report the reviewed SHA, findings, validation and
 queue state or blocker. Report `QUEUED` for an observed queue entry and `AUTO-MERGE ON` for a
 pending auto-merge request. Actions owns the remaining checks.
+
+## Updating a PR branch
+
+Being behind `main` is never a reason to change a PR head. Do not merge `main` into the branch,
+rebase it, or use `gh pr update-branch` or **Update branch** for that alone. While strict freshness
+is off, the queue tests each entry on current main.
+
+Update the branch only when one of these applies, and name it in the commit message or a PR
+comment:
+
+- GitHub reports a conflict with `main`.
+- A required check on the current head fails for a cause already fixed on `main`, such as a new
+  dependency advisory. A rerun keeps the run's original test merge, so it cannot pick up the fix.
+- `Preview Result` cannot pass on the current head because `main` moved. Fork and
+  command-authorized previews [validate against live main](systems/previews.md).
+- The change needs something newer on `main`, such as an API, migration or dependency version.
+
+Rerun a check that failed for a transient reason. A preview request, a wish to test against current
+main, or a tidier history does not justify an update. A rollback that re-enables strict freshness
+requires current branches for as long as it is active.
+
+After an update, the new head needs its checks and admission again, including a new review and
+approval for sensitive changes.
+
+To check integration without changing the branch, use a disposable worktree and push nothing from
+it:
+
+```sh
+git fetch origin main
+git merge-tree --write-tree --name-only origin/main <head-SHA>  # exit 1 means conflicts
+git worktree add --detach ../pr-integration <head-SHA>
+git -C ../pr-integration merge --no-ff --no-commit origin/main  # install and test there
+git worktree remove --force ../pr-integration
+```
 
 ### Reusing identical PR validation in the queue
 
