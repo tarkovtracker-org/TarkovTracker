@@ -1,0 +1,256 @@
+import { replay } from '../ci/blast-radius-audit.mjs';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  assessRisk,
+  candidateDecision,
+  diffFingerprint,
+  riskContext,
+} from '../ci/blast-radius-policy.mjs';
+import { verifyDevDependabot } from '../ci/blast-radius-dependencies.mjs';
+const old = 'a'.repeat(40);
+const head = 'b'.repeat(40);
+const change = (path, after, overrides = {}) => ({
+  path,
+  after,
+  before: after,
+  status: 'M',
+  oldMode: '100644',
+  newMode: '100644',
+  oldOid: old,
+  newOid: head,
+  ...overrides,
+});
+const docs = change('docs/faq.md', '# Frequently asked questions\n');
+const app = change(
+  'app/utils/formatTitle.ts',
+  'export const title = (value: string) => value.trim();'
+);
+test('classifies benign content, app logic and mixed scopes by highest tier', () => {
+  const copy = change('app/locales/en.json', '{"common":{"save":"Save"}}');
+  const style = change('app/assets/css/theme.css', '.title { margin: 4px; }');
+  const component = change(
+    'app/components/GameBadge.vue',
+    '<template><span class="badge">PvP</span></template>'
+  );
+  const unit = change('app/__tests__/text.test.ts', 'test("example", () => expect(1).toBe(1));');
+  assert.equal(assessRisk([docs, copy, style, component, unit]).tier, 0);
+  assert.equal(assessRisk([app, unit]).tier, 1);
+  assert.equal(assessRisk([app, change('supabase/migrations/example.sql', 'select 1;')]).tier, 2);
+});
+test('holds ambiguous content, metadata, workflow tests and authority-sensitive paths', () => {
+  for (const file of [
+    change('docs/example.md', '# Example\n\n```sh\ncommand\n```\n', { before: '# Example\n' }),
+    change(
+      'app/components/GameBadge.vue',
+      '<template><button @click="saveProgress">Save</button></template>'
+    ),
+    change('app/locales/en.json', '{"common":{"save":"<b>Save</b>"}}', {
+      before: '{"common":{"save":"Save"}}',
+    }),
+    change('app/locales/en.json', '{"save":"Save","save":"Save this"}'),
+    change('app/utils/something.ts', 'export const commit = () => updateUserProgress();'),
+    change('scripts/workflow-tests/example.mjs', 'test("example", () => {});'),
+    change('docs/blast-radius.md', 'placeholder', {
+      status: 'R100',
+      previousPath: 'docs/example.md',
+    }),
+    { ...docs, status: 'D', newMode: '000000' },
+    { ...docs, newMode: '120000' },
+    { ...docs, newMode: '100755' },
+    { ...docs, newMode: '160000' },
+    { ...docs, newOid: '' },
+    change('unknown.txt', 'ordinary text'),
+  ])
+    assert.equal(assessRisk([file]).tier, 2, file.path);
+  assert.equal(assessRisk([docs, docs]).tier, 2);
+  assert.equal(assessRisk([]).tier, 2);
+});
+test('fingerprint is order independent and binds changed bytes, modes, paths and context', () => {
+  const context = riskContext(old);
+  const key = diffFingerprint([docs, app], context);
+  assert.equal(key, diffFingerprint([app, docs], context));
+  for (const next of [
+    { ...docs, newOid: 'c'.repeat(40) },
+    { ...docs, newMode: '100755' },
+    { ...docs, previousPath: 'docs/old.md', status: 'R100' },
+    { ...docs, status: 'D', newMode: '000000' },
+  ])
+    assert.notEqual(key, diffFingerprint([next, app], context));
+  assert.notEqual(key, diffFingerprint([docs, app], riskContext(head)));
+});
+const context = riskContext(old);
+const fingerprint = diffFingerprint([app], context);
+const pr = {
+  head,
+  number: 10,
+  repositoryId: 42,
+  authorId: 500,
+  authorSession: 'session-author',
+  authorPrincipal: 'author',
+  sameRepository: true,
+};
+const checks = {
+  head,
+  ci: true,
+  preview: true,
+  security: true,
+  queue: true,
+  findingsResolved: true,
+  cleanRevert: true,
+};
+const agentReview = {
+  trustedIssuer: true,
+  prNumber: pr.number,
+  repositoryId: pr.repositoryId,
+  verdict: 'clean',
+  head,
+  context,
+  fingerprint,
+  authorSession: pr.authorSession,
+  reviewerSession: 'session-reviewer',
+  reviewerPrincipal: 'reviewer',
+};
+const nativeReview = {
+  state: 'APPROVED',
+  prNumber: pr.number,
+  repositoryId: pr.repositoryId,
+  current: true,
+  author: 'DysektAI',
+  reviewerId: 33468668,
+  head,
+  context,
+  fingerprint,
+};
+const candidate = (changes = {}) =>
+  candidateDecision({
+    risk: { tier: 1 },
+    pr,
+    checks,
+    context,
+    fingerprint,
+    evidence: { agentReview },
+    ...changes,
+  });
+const outcome = ({ tier, eligible }) => ({ tier, eligible });
+test('requires authenticated distinct reviewer session and principal, clean revert and final head', () => {
+  assert.deepEqual(outcome(candidate()), { tier: 1, eligible: true });
+  for (const evidence of [
+    { comments: ['/approve ' + head], labels: ['tier:0'] },
+    { agentReview: { ...agentReview, trustedIssuer: false } },
+    { agentReview: { ...agentReview, reviewerSession: pr.authorSession } },
+    { agentReview: { ...agentReview, reviewerPrincipal: pr.authorPrincipal } },
+    { agentReview: { ...agentReview, head: old } },
+    { agentReview: { ...agentReview, context: riskContext(head) } },
+  ])
+    assert.deepEqual(outcome(candidate({ evidence })), { tier: 2, eligible: false });
+  assert.equal(candidate({ checks: { ...checks, cleanRevert: false } }).eligible, false);
+  assert.equal(candidate({ pr: { ...pr, sameRepository: false } }).tier, 2);
+  assert.equal(candidate({ checks: { ...checks, head: old } }).eligible, false);
+  for (const check of ['ci', 'preview', 'security', 'queue', 'findingsResolved'])
+    assert.equal(candidate({ checks: { ...checks, [check]: false } }).eligible, false, check);
+});
+test('requires a current native owner review on the exact head and trusted context for Tier 2', () => {
+  const owner = (evidence, changes = {}) => candidate({ risk: { tier: 2 }, evidence, ...changes });
+  assert.deepEqual(outcome(owner({ nativeReview })), { tier: 2, eligible: true });
+  for (const modified of [
+    { ...nativeReview, state: 'DISMISSED' },
+    { ...nativeReview, current: false },
+    { ...nativeReview, head: old },
+    { ...nativeReview, reviewerId: 8 },
+    { ...nativeReview, context: riskContext(head) },
+    { ...nativeReview, fingerprint: '0'.repeat(64) },
+  ])
+    assert.equal(owner({ nativeReview: modified }).eligible, false);
+  assert.equal(owner({ nativeReview }, { pr: { ...pr, authorId: 33468668 } }).eligible, false);
+});
+test('requires authenticated dev-only metadata and independent full supply-chain evidence', async () => {
+  const files = ['package.json', 'pnpm-lock.yaml'].map((filename) => ({
+    filename,
+    status: 'modified',
+  }));
+  const changes = files.map(({ filename }) => change(filename, 'content'));
+  const repo = { id: 42, full_name: 'example/repo' };
+  const dependencyPr = {
+    user: { id: 49699333, type: 'Bot', login: 'dependabot[bot]' },
+    base: { ref: 'main', repo, sha: old },
+    head: { ref: 'dependabot/npm_and_yarn/lint-and-format-update', repo, sha: head },
+  };
+  const lock = (version) =>
+    `lockfileVersion: '9.0'\n\nimporters:\n  .:\n    devDependencies:\n      prettier:\n        specifier: ${version}\n        version: ${version}\n\npackages:\n  prettier@${version}:\n    resolution: {integrity: sha512-AAAA}\n\nsnapshots:\n  prettier@${version}: {}\n`;
+  const api = (section = 'devDependencies', after = lock('1.0.1')) => ({
+    rest: {
+      repos: {
+        getContent: async ({ path, ref }) => {
+          const version = ref === old ? '1.0.0' : '1.0.1';
+          const content =
+            path === 'package.json'
+              ? JSON.stringify({ [section]: { prettier: version } })
+              : ref === old
+                ? lock(version)
+                : after;
+          return {
+            data: {
+              type: 'file',
+              encoding: 'base64',
+              size: content.length,
+              content: Buffer.from(content).toString('base64'),
+            },
+          };
+        },
+      },
+    },
+  });
+  const supply = {
+    releaseAge: true,
+    audit: true,
+    socket: true,
+    lifecycle: true,
+    productionClosureUnchanged: true,
+  };
+  const input = {
+    github: api(),
+    pr: dependencyPr,
+    files,
+    changes,
+    verifySupplyChain: async (scope) => ({ ...scope, ...supply }),
+  };
+  assert.equal(assessRisk(changes, await verifyDevDependabot(input)).tier, 0);
+  assert.equal(
+    await verifyDevDependabot({
+      ...input,
+      pr: { ...dependencyPr, user: { ...dependencyPr.user, id: 8 } },
+    }),
+    null
+  );
+  assert.equal(await verifyDevDependabot({ ...input, github: api('dependencies') }), null);
+  assert.equal(
+    await verifyDevDependabot({
+      ...input,
+      github: api(
+        'devDependencies',
+        lock('1.0.1').replace('resolution:', 'requiresBuild: true\n    resolution:')
+      ),
+    }),
+    null
+  );
+  assert.equal(
+    await verifyDevDependabot({
+      ...input,
+      verifySupplyChain: async (scope) => ({ ...scope, ...supply, lifecycle: false }),
+    }),
+    null
+  );
+  assert.equal(
+    await verifyDevDependabot({
+      ...input,
+      verifySupplyChain: async (scope) => ({ ...scope, ...supply, head: old }),
+    }),
+    null
+  );
+});
+test('historical replay counts unavailable data as Tier 2', () => {
+  const result = replay([{ number: 1, mergeCommit: { oid: '' } }]);
+  assert.deepEqual(result.counts, [0, 0, 1]);
+  assert.match(result.results[0].reason, /unavailable/);
+});

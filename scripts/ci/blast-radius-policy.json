@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "owner": { "id": 33468668, "login": "DysektAI" },
+  "rules": [
+    { "path": "^(?:\\.github|scripts|supabase|workers|shared|patches)/", "kind": "owner" },
+    {
+      "path": "^(?:AGENTS|CLAUDE|SECURITY|code_review)\\.md$|^docs/(?:code-review|workflow-automation|merge-queue-rollout|runbook|blast-radius-policy)\\.md$|^docs/systems/(?:ci-and-release|previews|progress-sync|progress-storage)\\.md$",
+      "kind": "owner"
+    },
+    { "path": "(?:^|/)(?:package\\.json|pnpm-lock\\.yaml)$", "kind": "dependencies" },
+    { "path": "^(?:README\\.md$|docs/[^.].*\\.md$)", "kind": "markdown" },
+    { "path": "^app/locales/[a-z]{2}(?:-[A-Z]{2})?\\.json$", "kind": "translations" },
+    { "path": "^app/(?:.+/)?__tests__/.+\\.test\\.[jt]s$", "kind": "tests" },
+    { "path": "^app/(?:components|features|pages)/.+\\.vue$", "kind": "component" },
+    { "path": "^app/assets/css/.+\\.css$", "kind": "styles" },
+    {
+      "path": "^app/(?:composables|components|features|utils)/.+\\.[jt]s$|^app/server/api/.+\\.get\\.ts$",
+      "kind": "app"
+    }
+  ]
+}
