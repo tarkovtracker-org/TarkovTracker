@@ -119,6 +119,27 @@ describe('account modifier plans', () => {
     expect(repo.save).toHaveBeenCalledWith('owner', [drawback]);
     expect(plan.saving.value).toBe(false);
   });
+  it('saves an edit queued behind an import once its owner returns, never as another account', async () => {
+    const { owner, plan, repo } = openAccount();
+    await plan.load();
+    const importing = Promise.withResolvers<string[]>();
+    repo.fillEmpty.mockReturnValueOnce(importing.promise);
+    const filling = plan.fillEmpty([perk]);
+    plan.save([drawback]);
+    owner.value = 'other';
+    importing.resolve([perk]);
+    await filling;
+    await plan.load();
+    await flushPromises();
+    expect(repo.save).not.toHaveBeenCalled();
+    expect(plan.modifierIds.value).toEqual([]);
+    owner.value = 'owner';
+    repo.read.mockResolvedValueOnce([perk]);
+    await plan.load();
+    await flushPromises();
+    expect(repo.save.mock.calls).toEqual([['owner', [drawback]]]);
+    expect(plan.modifierIds.value).toEqual([drawback]);
+  });
   it('does not restore an imported plan over an edit made during its readback', async () => {
     const { plan, repo } = openAccount();
     await plan.load();

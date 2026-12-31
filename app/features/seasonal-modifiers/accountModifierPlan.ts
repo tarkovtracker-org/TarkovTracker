@@ -22,9 +22,20 @@ export function createAccountModifierPlan(
   const saving = ref(false);
   const saveFailed = ref(false);
   let scope: AccountScope | null = null;
+  // Edits still queued when their account changed, saved once that owner is active again.
+  const drafts = new Map<string, string[]>();
+  function keepDraft(previous: AccountScope | null) {
+    if (previous?.pending) drafts.set(previous.owner, previous.pending);
+  }
+  function resumeDraft(owner: string) {
+    const draft = drafts.get(owner);
+    drafts.delete(owner);
+    if (draft) save(draft);
+  }
   watch(
     ownerId,
     (owner) => {
+      keepDraft(scope);
       scope = owner === null ? null : { owner, loading: false, filling: null, pending: null };
       modifierIds.value = [];
       status.value = 'loading';
@@ -52,12 +63,16 @@ export function createAccountModifierPlan(
     status.value = 'loading';
     await loadAccount(current);
   }
+  function showPlan(owner: string, ids: string[] | null) {
+    modifierIds.value = ids ?? [];
+    status.value = 'ready';
+    resumeDraft(owner);
+  }
   async function loadAccount(current: AccountScope) {
     try {
       const ids = await readOrImport(current);
       if (scope !== current) return;
-      modifierIds.value = ids ?? [];
-      status.value = 'ready';
+      showPlan(current.owner, ids);
     } catch (error) {
       if (scope !== current) return;
       status.value = 'error';
