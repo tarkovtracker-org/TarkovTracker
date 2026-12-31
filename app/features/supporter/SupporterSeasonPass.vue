@@ -34,6 +34,7 @@
       <UBadge
         v-else-if="salesClosed"
         color="neutral"
+        variant="subtle"
         :label="t('page.supporter.season_pass_sales_closed')"
       />
     </div>
