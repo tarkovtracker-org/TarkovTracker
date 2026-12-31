@@ -184,6 +184,15 @@ it. A changed head requires fresh admission. Report the reviewed SHA, findings, 
 queue state or blocker. Report `QUEUED` for an observed queue entry and `AUTO-MERGE ON` for a
 pending auto-merge request. Actions owns the remaining checks.
 
+### Reusing the queue test reports on main
+
+When the exact merged SHA has a successful full queue run, main can merge the six coverage
+reports from its latest attempt instead of rerunning the test matrix. Main still runs the merged
+coverage threshold check, its production build and the default-branch security scan. Each
+selected report must have its own ID and digest. Missing, expired or ambiguous reports select
+fresh tests. If the selected queue evidence changes during validation, the aggregate fails closed
+and the main workflow can run again.
+
 ### Reusing identical PR validation in the queue
 
 A queue entry usually integrates the same tree its PR already tested: PR CI checks out GitHub's
