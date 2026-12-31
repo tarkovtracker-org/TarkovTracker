@@ -308,12 +308,15 @@ describe('useProgressStore display names', () => {
         'teammate-b': playerStore('pve', { displayName: 'Stored-B' }),
         '1a2b3c4d-long-id': playerStore('pve'),
         '2b3c4d5e-long-id': playerStore('pve', { displayName: 'Jane Doe' }),
+        '3c4d5e6f-long-id': playerStore('pvp'),
       },
     });
     expect(store.getDisplayName('teammate-a')).toBe('Profile-A');
     expect(store.getDisplayName('teammate-b')).toBe('Stored-B');
     expect(store.getDisplayName('1a2b3c4d-long-id')).toBe('PVE-PMC-1a2b3c');
     expect(store.getDisplayName('2b3c4d5e-long-id')).toBe('PVE-PMC-2b3c4d');
+    // The name follows the mode of the progress shown for that teammate, not the viewer's mode.
+    expect(store.getDisplayName('3c4d5e6f-long-id')).toBe('PVP-PMC-3c4d5e');
     expect(store.getDisplayName('unknown-member')).toBe('PVE-PMC-unknow');
   });
 });

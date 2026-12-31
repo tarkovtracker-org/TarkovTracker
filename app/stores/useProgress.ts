@@ -358,13 +358,15 @@ export const useProgressStore = defineStore('progress', () => {
   };
   const storedDisplayName = (storeKey: string) =>
     sanitizeDisplayName(getGameModeData(teamStores.value[storeKey]).displayName);
+  const teammateMode = (teamId: string) =>
+    teamStores.value[teamId]?.$state.currentGameMode ?? tarkovStore.getCurrentGameMode();
   // Teammate profiles are the server-side source of truth; synced progress is the fallback.
   const teammateDisplayName = (teamId: string): string => {
     const profileName = teamStore.memberProfiles?.[teamId]?.displayName;
     return (
       profileName ||
       storedDisplayName(teamId) ||
-      getDefaultDisplayName(tarkovStore.getCurrentGameMode(), teamId)
+      getDefaultDisplayName(teammateMode(teamId), teamId)
     );
   };
   const getDisplayName = (teamId: string): string => {
