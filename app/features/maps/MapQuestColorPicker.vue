@@ -29,7 +29,7 @@
 <script setup lang="ts">
   import type { Task } from '@/types/tarkov';
   /**
-   * A quest's chip color swatch in the Choose quests list (#920). It saves on `change`, once the
+   * A quest's chip color swatch in the map's Quests list (#920). It saves on `change`, once the
    * user commits a color, so dragging through the picker does not redraw the map on every step.
    */
   /** Renders nothing without a color, i.e. outside the quest color mode. */

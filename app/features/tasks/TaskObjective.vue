@@ -151,7 +151,7 @@
     objective: TaskObjective;
   }>();
   const metadataStore = useMetadataStore();
-  const { canEditMapTask, isTeamMap, needsTask } = useTaskAccountScope();
+  const { canEditMapTask, isTeamMap, needsTask, shownMemberIds } = useTaskAccountScope();
   const isWeaponBuild = computed(() => props.objective.type === 'buildWeapon');
   const objectives = computed(() => metadataStore.objectives);
   const tarkovStore = useTarkovStore();
@@ -302,14 +302,12 @@
     if (isTeamMap.value) {
       const task = metadataStore.getTaskById(taskId);
       if (!task) return [];
-      return Object.keys(progressStore.visibleTeamStores).filter(
+      return shownMemberIds().filter(
         (teamId) => needsTask(task, teamId) && completions?.[teamId] !== true
       );
     }
     const unlocked = progressStore.unlockedTasks[taskId] ?? {};
-    return Object.keys(unlocked).filter(
-      (teamId) => unlocked[teamId] && completions?.[teamId] === false
-    );
+    return shownMemberIds().filter((teamId) => unlocked[teamId] && completions?.[teamId] === false);
   });
   const showTeamNeeds = computed(
     () => userHasTeam.value && activeUserView.value === 'all' && userNeeds.value.length > 0

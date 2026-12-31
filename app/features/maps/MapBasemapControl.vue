@@ -1,45 +1,52 @@
 <template>
-  <section class="space-y-1.5 px-2" data-testid="map-basemap-control">
-    <h3 :id="labelId" class="text-surface-300 text-[11px] font-semibold tracking-wide uppercase">
-      {{ t('maps.basemap.title') }}
-    </h3>
+  <section class="shrink-0" data-testid="map-basemap-control">
     <div
       role="group"
-      :aria-labelledby="labelId"
-      class="bg-surface-900/60 grid grid-cols-2 gap-1 rounded-md p-1"
+      :aria-label="t('maps.basemap.title')"
+      class="bg-surface-900 grid w-max grid-cols-2 gap-0.5 rounded-md p-0.5"
     >
-      <button
+      <!-- aria-disabled, not disabled: the focused button keeps focus and its tooltip while artwork loads. -->
+      <AppTooltip
         v-for="option in options"
         :key="option.value"
-        type="button"
-        :data-testid="`map-basemap-${option.value}`"
-        :aria-pressed="selected === option.value"
-        :disabled="option.disabled"
-        class="focus-visible:ring-primary-400 flex items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-medium transition-colors focus:outline-hidden focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50"
-        :class="
-          selected === option.value
-            ? 'bg-surface-600 text-surface-50'
-            : 'text-surface-400 enabled:hover:text-surface-200 enabled:hover:bg-state-hover'
-        "
-        @click="emit('select', option.value === 'satellite')"
+        :text="option.label"
+        :content="{ side: 'bottom' }"
+        disable-hoverable-content
       >
-        <UIcon :name="option.icon" class="size-4 shrink-0" aria-hidden="true" />
-        {{ option.label }}
-      </button>
+        <button
+          type="button"
+          :data-testid="`map-basemap-${option.value}`"
+          :aria-label="option.label"
+          :aria-pressed="selected === option.value"
+          :aria-disabled="option.disabled"
+          class="focus-visible:ring-primary-400 flex size-8 items-center justify-center rounded transition-colors focus:outline-hidden focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:size-11"
+          :class="
+            selected === option.value
+              ? 'bg-primary-500/25 text-surface-50 ring-primary-500/50 ring-1 ring-inset'
+              : 'text-surface-300 aria-[disabled=false]:hover:text-surface-100 aria-[disabled=false]:hover:bg-state-hover'
+          "
+          @click="select(option)"
+        >
+          <UIcon :name="option.icon" class="size-5" aria-hidden="true" />
+        </button>
+      </AppTooltip>
     </div>
     <!-- The live region stays mounted so screen readers announce text changes in it. -->
     <p
       role="status"
       data-testid="map-basemap-notice"
-      class="text-surface-400 text-[11px] leading-snug"
-      :class="{ 'sr-only': !notice }"
+      :class="
+        notice
+          ? 'text-surface-300 w-0 min-w-[max(100%,6rem)] px-1.5 py-1 text-xs leading-snug'
+          : 'sr-only'
+      "
     >
       {{ notice }}
     </p>
   </section>
 </template>
 <script setup lang="ts">
-  /** Map style: the drawn map or satellite imagery, a choice every map remembers. */
+  /** Map style as two icon buttons, grouped with the floors but shown on maps without any too: satellite imagery or the illustrated map, remembered for all maps. */
   const props = defineProps<{
     /** The user's remembered choice. */
     prefersSatellite: boolean;
@@ -52,22 +59,24 @@
   }>();
   const emit = defineEmits<{ select: [satellite: boolean] }>();
   const { t } = useI18n({ useScope: 'global' });
-  const labelId = `map-basemap-${useId()}`;
   const selected = computed(() => (props.prefersSatellite ? 'satellite' : 'drawn'));
   const options = computed(() => [
-    {
-      value: 'drawn',
-      label: t('maps.basemap.drawn'),
-      icon: 'i-mdi-map-outline',
-      disabled: props.busy,
-    },
     {
       value: 'satellite',
       label: t('maps.basemap.satellite'),
       icon: 'i-mdi-satellite-variant',
       disabled: props.busy || !props.available,
     },
+    {
+      value: 'drawn',
+      label: t('maps.basemap.drawn'),
+      icon: 'i-mdi-map-outline',
+      disabled: props.busy,
+    },
   ]);
+  function select(option: { value: string; disabled: boolean }) {
+    if (!option.disabled) emit('select', option.value === 'satellite');
+  }
   const notice = computed(() => {
     if (props.failed) return t('maps.satellite_unavailable');
     if (!props.available) return t('maps.basemap.floor_unavailable');

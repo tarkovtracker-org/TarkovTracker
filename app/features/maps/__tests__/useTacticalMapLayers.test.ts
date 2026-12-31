@@ -62,7 +62,13 @@ let host: HTMLElement;
 let instance: L.Map;
 const setup = (map = fullMap) => {
   const layer = L.layerGroup().addTo(instance);
-  const visible = { hazards: ref(false), switches: ref(false), locks: ref(false) };
+  const visible = {
+    minefields: ref(false),
+    snipers: ref(false),
+    otherHazards: ref(false),
+    switches: ref(false),
+    locks: ref(false),
+  };
   const marks = shallowRef<MapMark[]>([]);
   const floorFilter = shallowRef<() => boolean>(() => true);
   const hint = ref<string | null>(null);
@@ -107,7 +113,7 @@ describe('useTacticalMapLayers', () => {
   });
   it('removes off-floor tactical layers without changing the enabled layers', async () => {
     const { layer, visible, floorFilter } = setup();
-    visible.hazards.value = visible.switches.value = visible.locks.value = true;
+    visible.minefields.value = visible.switches.value = visible.locks.value = true;
     await nextTick();
     const initial = layer.getLayers().length;
     expect(initial).toBeGreaterThan(0);
@@ -129,11 +135,19 @@ describe('useTacticalMapLayers', () => {
     expect(layer.getLayers()).toHaveLength(0);
   });
   it('reports only the layers the map has usable data for', () => {
-    expect(setup().available.value).toEqual({ hazards: true, switches: true, locks: true });
+    expect(setup().available.value).toEqual({
+      minefields: true,
+      snipers: false,
+      otherHazards: false,
+      switches: true,
+      locks: true,
+    });
     scope.stop();
     const sparse = { ...fullMap, hazards: [fullMap.hazards![1]!], switches: undefined, locks: [] };
     expect(setup(sparse).available.value).toEqual({
-      hazards: false,
+      minefields: false,
+      snipers: false,
+      otherHazards: false,
       switches: false,
       locks: false,
     });
@@ -148,7 +162,7 @@ describe('useTacticalMapLayers', () => {
       ...fullMap,
       hazards: [zone(0), zone(5), zone(30), zone(0, 'minefield')],
     });
-    visible.hazards.value = true;
+    visible.minefields.value = visible.snipers.value = true;
     await nextTick();
     expect(layer.getLayers()).toHaveLength(3);
     const areas = layer.getLayers() as L.Polygon[];
@@ -157,9 +171,30 @@ describe('useTacticalMapLayers', () => {
     ]);
     expect(host.querySelectorAll('path.map-hazard--sniper[role="button"]')).toHaveLength(2);
   });
+  it('shows and hides each kind of hazard on its own', async () => {
+    const zone = (x: number, hazardType: string) => ({
+      hazardType,
+      position: at(x, 0),
+      outline: [at(x, 0), at(x + 10, 0), at(x + 10, 10), at(x, 10)],
+    });
+    const { layer, visible, available } = setup({
+      ...fullMap,
+      hazards: [zone(0, 'minefield'), zone(20, 'sniper'), zone(40, 'radiation')],
+    });
+    const colors = () => (layer.getLayers() as L.Polygon[]).map((area) => area.options.color);
+    expect(available.value).toMatchObject({ minefields: true, snipers: true, otherHazards: true });
+    visible.snipers.value = true;
+    await nextTick();
+    expect(colors()).toEqual([MAP_TACTICAL_COLORS.sniper]);
+    visible.snipers.value = false;
+    visible.otherHazards.value = true;
+    await nextTick();
+    // An unrecognized hazard is drawn as "other", never as a minefield or sniper zone.
+    expect(colors()).toEqual([MAP_TACTICAL_COLORS.other]);
+  });
   it('draws hazard areas below objectives, faded off the selected floor', async () => {
     const { layer, visible, floorFilter, hint } = setup();
-    visible.hazards.value = true;
+    visible.minefields.value = true;
     await nextTick();
     const area = () => layer.getLayers()[0] as L.Polygon;
     expect(layer.getLayers()).toHaveLength(1);
@@ -178,7 +213,7 @@ describe('useTacticalMapLayers', () => {
   });
   it('makes a hazard area a named button that Enter opens', async () => {
     const { visible } = setup();
-    visible.hazards.value = true;
+    visible.minefields.value = true;
     await nextTick();
     const area = host.querySelector('path.map-hazard')!;
     expect(area.getAttribute('role')).toBe('button');
@@ -189,7 +224,7 @@ describe('useTacticalMapLayers', () => {
   });
   it('opens a hazard area with Space without scrolling the page', async () => {
     const { visible } = setup();
-    visible.hazards.value = true;
+    visible.minefields.value = true;
     await nextTick();
     const area = host.querySelector('path.map-hazard')!;
     const press = (key: string) => {

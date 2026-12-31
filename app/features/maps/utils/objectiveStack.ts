@@ -75,17 +75,37 @@ export function uniqueStackEntries<T extends ObjectiveStackEntry>(entries: T[]):
     return true;
   });
 }
+/** Heading for objectives that share a place, saying how many are storyline steps. */
+export function describeStack(
+  count: number,
+  storyCount: number
+): [key: string, args: Record<string, number>] {
+  if (storyCount === 0) return ['maps.tooltip.stacked_objectives', { count }];
+  if (storyCount === count) return ['maps.story.cluster', { count }];
+  return ['maps.story.cluster_mixed', { count, story: storyCount }];
+}
+const STACK_BUTTON_CLASS =
+  'map-objective-stack-button bg-surface-900 focus-visible:ring-primary-400 flex size-full cursor-pointer items-center justify-center rounded-full border-2 text-xs font-bold shadow-md focus-visible:ring-2';
+/**
+ * A numbered marker. A cluster of storyline steps only also carries a star, so color is not its
+ * only sign, and `storySteps` names the steps on hover and to screen readers.
+ */
 export function createObjectiveStackButton(
   count: number,
   label: string,
-  onSelect: () => void
+  onSelect: () => void,
+  storySteps: string[] = []
 ): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className =
-    'map-objective-stack-button border-line bg-surface-900 text-surface-100 focus-visible:ring-primary-400 flex size-full cursor-pointer items-center justify-center rounded-full border-2 text-xs font-bold shadow-md focus-visible:ring-2';
-  button.textContent = String(count);
-  button.setAttribute('aria-label', label);
+  const isStoryCluster = storySteps.length === count;
+  const skin = isStoryCluster
+    ? 'border-warning-400 text-warning-200'
+    : 'border-line text-surface-100';
+  button.className = `${STACK_BUTTON_CLASS} ${skin}`;
+  button.textContent = isStoryCluster ? `✦${count}` : String(count);
+  button.title = [label, ...storySteps].join('\n');
+  button.setAttribute('aria-label', [label, ...storySteps].join('. '));
   button.addEventListener('click', onSelect);
   return button;
 }

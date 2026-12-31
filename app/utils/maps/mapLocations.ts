@@ -59,6 +59,13 @@ export const hasObjectiveCoordinates = (objective: TaskObjective): boolean =>
   someEntry(objective.possibleLocations, isDrawablePlace);
 const entryMapIds = (entries: readonly { map?: { id: string } }[] | undefined): string[] =>
   (entries ?? []).flatMap((entry) => entry.map?.id || []);
+/** Maps on which an objective's own zones or possible locations can be drawn. */
+export const getDrawnMapIds = (
+  objective: Pick<TaskObjective, 'zones' | 'possibleLocations'>
+): string[] => [
+  ...entryMapIds(objective.zones?.filter(isDrawableZone)),
+  ...entryMapIds(objective.possibleLocations?.filter(isDrawablePlace)),
+];
 /** Prefer zones and possible locations, then fall back to listed maps with a GPS point. */
 export function getObjectiveMapIds(
   objective: TaskObjective,
@@ -67,9 +74,7 @@ export function getObjectiveMapIds(
 ): string[] {
   const { id, taskId } = objective;
   if (!taskId) return [];
-  const zones = objective.zones?.filter(isDrawableZone);
-  const places = objective.possibleLocations?.filter(isDrawablePlace);
-  const located = [...entryMapIds(zones), ...entryMapIds(places)];
+  const located = getDrawnMapIds(objective);
   if (located.length > 0) return located;
   if (!hasObjectiveGpsPoint(objectiveGps, { id, taskId })) return [];
   const listed = objectiveMaps?.[taskId] ?? [];

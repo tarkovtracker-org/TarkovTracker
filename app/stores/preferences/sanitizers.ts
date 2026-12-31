@@ -21,7 +21,7 @@ import { normalizeSecondaryView, normalizeSortMode } from '@/utils/taskTypeFilte
 import type { PreferencesState } from '@/stores/usePreferences';
 import type { NeededItemsFilterType } from '@/utils/neededItems/neededitems-constants';
 export type PersistedPreferencesState = Partial<
-  Omit<PreferencesState, 'saving' | 'mapRecommendation'>
+  Omit<PreferencesState, 'saving' | 'mapRecommendation' | 'taskTeammatesPresent'>
 >;
 export type PersistedPreferencesStateWithLegacy = PersistedPreferencesState & {
   taskCardDensity?: unknown;
@@ -275,6 +275,7 @@ export const sanitizePersistedPreferencesState = (
     persistedState
   ) as PersistedPreferencesStateWithLegacy;
   Reflect.deleteProperty(sanitizedState, 'mapRecommendation');
+  Reflect.deleteProperty(sanitizedState, 'taskTeammatesPresent');
   removeRetiredPreferences(sanitizedState);
   migrateLegacyHideCollected(sanitizedState);
   migrateLegacySuggestedKeys(sanitizedState);

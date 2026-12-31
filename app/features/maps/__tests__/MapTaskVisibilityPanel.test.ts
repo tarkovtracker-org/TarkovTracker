@@ -6,7 +6,8 @@ vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({
     n: (value: number) => value.toFixed(2),
-    t: (key: string) => key,
+    t: (key: string, params?: unknown) =>
+      params === undefined ? key : `${key} ${JSON.stringify(params)}`,
   }),
 }));
 const mockPreferencesStore = {
@@ -26,7 +27,14 @@ const tasks = [
 ] as Task[];
 const mountPanel = (hidden: string[], props: Record<string, unknown> = {}) =>
   mount(MapTaskVisibilityPanel, {
-    props: { tasks, hiddenTaskIds: new Set(hidden), reputationOptions: [], ...props },
+    props: {
+      tasks,
+      hiddenTaskIds: new Set(hidden),
+      reputationLevels: [],
+      reputationReady: true,
+      hasMapQuests: true,
+      ...props,
+    },
     global: {
       stubs: {
         UIcon: true,
@@ -46,20 +54,30 @@ describe('MapTaskVisibilityPanel', () => {
     vi.clearAllMocks();
     mockPreferencesStore.getMapTaskColors = {};
   });
-  it('summarizes all quests and hides Show all when nothing is hidden', () => {
-    const wrapper = mountPanel([]);
-    expect(wrapper.find('[data-testid="map-raid-plan-summary"]').text()).toContain(
-      'page.tasks.map.raid_plan.summary_all'
-    );
+  const RAID_PLAN = 'page.tasks.map.raid_plan';
+  const summary = (wrapper: ReturnType<typeof mountPanel>) =>
+    wrapper.get('[data-testid="map-raid-plan-summary"]').text();
+  it.each([
+    { name: 'many quests', props: {}, text: `${RAID_PLAN}.quests_on_map 2` },
+    { name: 'one quest', props: { tasks: [tasks[0]] }, text: `${RAID_PLAN}.quests_on_map 1` },
+    {
+      name: 'filters that match nothing',
+      props: { tasks: [] },
+      text: `${RAID_PLAN}.no_quests_match`,
+    },
+    {
+      name: 'a map without quests',
+      props: { tasks: [], hasMapQuests: false },
+      text: `${RAID_PLAN}.no_quests`,
+    },
+  ])('summarizes $name without a Show all button', ({ props, text }) => {
+    const wrapper = mountPanel([], props);
+    expect(summary(wrapper)).toBe(text);
     expect(wrapper.find('[data-testid="map-raid-plan-show-all"]').exists()).toBe(false);
-    const toggles = wrapper.findAll('[data-testid="map-raid-plan-row-toggle"]');
-    expect(toggles.map((toggle) => toggle.attributes('aria-checked'))).toEqual(['true', 'true']);
   });
   it('shows the hidden summary and clears only the listed map tasks from Show all', async () => {
     const wrapper = mountPanel(['task-a']);
-    expect(wrapper.find('[data-testid="map-raid-plan-summary"]').text()).toContain(
-      'page.tasks.map.raid_plan.summary_hidden'
-    );
+    expect(summary(wrapper)).toBe(`${RAID_PLAN}.summary_hidden {"hidden":1,"total":2}`);
     await wrapper.find('[data-testid="map-raid-plan-show-all"]').trigger('click');
     expect(mockPreferencesStore.clearMapTaskVisibility).toHaveBeenCalledWith(['task-a', 'task-b']);
   });
@@ -75,44 +93,56 @@ describe('MapTaskVisibilityPanel', () => {
       'task-b',
     ]);
   });
-  it('flags when every quest on the map is hidden', () => {
+  it('keeps the count and Show all in one row when every quest is hidden', () => {
     const wrapper = mountPanel(['task-a', 'task-b']);
-    expect(wrapper.find('[data-testid="map-raid-plan-all-hidden"]').exists()).toBe(true);
+    expect(summary(wrapper)).toBe(`${RAID_PLAN}.summary_hidden {"hidden":2,"total":2}`);
+    const row = wrapper.get('[data-testid="map-raid-plan-summary"]').element.parentElement!;
+    expect(row.querySelector('[data-testid="map-raid-plan-show-all"]')).not.toBeNull();
+    expect(wrapper.findAll('[role="status"]')).toHaveLength(1);
   });
-  it('changes the reputation minimum and allows clearing it with no matching quests', async () => {
-    const wrapper = mountPanel([], { reputationOptions: [0.1, 0.2, 0.25, 0.75, 1.5] });
+  it('offers all quests, any reputation, then only larger minimums', async () => {
+    const wrapper = mountPanel([], { reputationLevels: [0.1, 0.2, 0.25] });
     const filter = wrapper.get('select');
-    expect(
-      filter
-        .findAll('option')
-        .slice(2)
-        .map((option) => Number(option.element.value))
-    ).toEqual([0.1, 0.2, 0.25, 0.75, 1.5]);
+    expect(filter.findAll('option').map((option) => option.text())).toEqual([
+      `${RAID_PLAN}.all_quests`,
+      `${RAID_PLAN}.grants_reputation`,
+      `${RAID_PLAN}.minimum_reputation {"amount":"0.20"}`,
+      `${RAID_PLAN}.minimum_reputation {"amount":"0.25"}`,
+    ]);
     await filter.setValue('0.25');
-    expect(wrapper.emitted('update:minimumReputation')).toEqual([[0.25]]);
-    await wrapper.setProps({ tasks: [], minimumReputation: 0.25 });
-    expect(wrapper.get('[data-testid="map-raid-plan-summary"]').text()).toBe(
-      'page.tasks.map.raid_plan.no_reputation_matches'
-    );
+    await wrapper.setProps({ minimumReputation: 0.25 });
     filter.element.selectedIndex = 0;
     await filter.trigger('change');
     expect(wrapper.emitted('update:minimumReputation')).toEqual([[0.25], [null]]);
+  });
+  it('disables the filter without reputation rewards, and only says so once rewards load', async () => {
+    const wrapper = mountPanel([], { reputationReady: false });
+    const filter = wrapper.get('select');
+    expect(filter.attributes('disabled')).toBeDefined();
+    expect(filter.text()).toBe(`${RAID_PLAN}.all_quests`);
+    await wrapper.setProps({ reputationReady: true });
+    expect(filter.text()).toBe(`${RAID_PLAN}.no_reputation_rewards`);
+    await wrapper.setProps({ reputationLevels: [0.02] });
+    expect(filter.attributes('disabled')).toBeUndefined();
+    expect(filter.findAll('option')).toHaveLength(2);
   });
   describe('quest colors (#920)', () => {
     const taskColors = new Map([
       ['task-a', '#e69f00'],
       ['task-b', '#0072b2'],
     ]);
-    it('shows no legend or color pickers outside the quest color mode', () => {
+    it('shows no highlight buttons or color pickers outside the quest color mode', () => {
       const wrapper = mountPanel([]);
-      expect(wrapper.find('[data-testid="map-quest-legend"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="map-quest-highlight"]').exists()).toBe(false);
       expect(wrapper.find('[data-testid="map-raid-plan-row-color"]').exists()).toBe(false);
     });
-    it('lists shown quests in their colors and drops hidden ones from the legend', () => {
+    it('shows each quest color, and offers highlighting only for quests on the map', () => {
       const wrapper = mountPanel(['task-b'], { taskColors });
-      const items = wrapper.findAll('[data-testid="map-quest-legend-item"]');
-      expect(items.map((item) => item.text())).toEqual(['Task A']);
-      expect(items[0]!.find('span').attributes('style')).toContain('background-color: #e69f00');
+      const rows = wrapper.findAll('[data-testid="map-raid-plan-row"]');
+      const canHighlight = rows.map((row) =>
+        row.find('[data-testid="map-quest-highlight"]').exists()
+      );
+      expect(canHighlight).toEqual([true, false]);
       // The hidden quest keeps its picker, so its color is ready when it is shown again.
       const pickers = wrapper.findAll('[data-testid="map-raid-plan-row-color"]');
       expect(pickers.map((picker) => (picker.element as HTMLInputElement).value)).toEqual([
@@ -120,20 +150,21 @@ describe('MapTaskVisibilityPanel', () => {
         '#0072b2',
       ]);
     });
-    it('reports legend hover, focus and clicks for the map highlight', async () => {
+    it('reports row hover, focus and clicks for the map highlight', async () => {
       const wrapper = mountPanel([], {
         taskColors,
         highlightedTaskId: 'task-b',
         lockedTaskId: 'task-b',
       });
-      const items = wrapper.findAll('[data-testid="map-quest-legend-item"]');
-      expect(items.map((item) => item.attributes('aria-pressed'))).toEqual(['false', 'true']);
-      expect(items[1]!.classes()).toContain('bg-state-pressed');
-      await items[0]!.trigger('mouseenter');
-      await items[0]!.trigger('mouseleave');
-      await items[1]!.trigger('focus');
-      await items[1]!.trigger('blur');
-      await items[0]!.trigger('click');
+      const rows = wrapper.findAll('[data-testid="map-raid-plan-row"]');
+      const buttons = wrapper.findAll('[data-testid="map-quest-highlight"]');
+      expect(buttons.map((button) => button.attributes('aria-pressed'))).toEqual(['false', 'true']);
+      expect(rows[1]!.classes()).toContain('bg-state-pressed');
+      await rows[0]!.trigger('mouseenter');
+      await rows[0]!.trigger('mouseleave');
+      await buttons[1]!.trigger('focus');
+      await buttons[1]!.trigger('blur');
+      await buttons[0]!.trigger('click');
       expect(wrapper.emitted('highlight')).toEqual([['task-a'], [null], ['task-b'], [null]]);
       expect(wrapper.emitted('toggle-highlight-lock')).toEqual([['task-a']]);
     });
