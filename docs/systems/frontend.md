@@ -32,8 +32,11 @@ linked folder needs permission.
 The log section pairs **Sync now** with Live Auto-Sync and shows the detected raid map.
 Routine checks leave the Live badge and toolbar indicator steady. The button shows progress
 during a manual sync. When another tab is watching the logs, the button waits for a status
-update and allows retry after eight seconds without a response. Screenshot position groups the screenshot watcher, Follow, and map
-auto-switch settings (`AppBarMapAutoSwitchSection.vue`). Expand the screenshot folder name
+update and allows retry after eight seconds without a response. Screenshot position groups the screenshot watcher, centering, and map
+auto-switch settings (`AppBarMapAutoSwitchSection.vue`, also in the map's own Screenshot position
+panel). Auto-switch opens Tasks → Maps in the tab the player is looking at; a hidden
+tab waits until it is visible, and nothing navigates while the setting is off. [Tasks](tasks.md)
+covers which raid events open the map. Expand the screenshot folder name
 to change or forget it. The right zone groups utility
 controls (Discord, Activity for signed-in players, Help, and guest Preferences) to the left of a
 divider, followed by Supporter and Account or Sign In. On narrow mobile viewports (below 440 px),

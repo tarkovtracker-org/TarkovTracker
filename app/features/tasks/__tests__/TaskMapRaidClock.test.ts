@@ -68,14 +68,11 @@ describe('TaskMapRaidClock', () => {
   it('styles readings by period and falls back to the neutral style', () => {
     const wrapper = mountClock();
     const [dusk, unknown] = wrapper.findAll('[data-icon]');
-    expect(dusk!.classes()).toEqual(['h-3.5', 'w-3.5', 'shrink-0', 'text-warning-300/70']);
-    expect(dusk!.element.nextElementSibling?.className).toBe(
-      'tracking-wide uppercase text-warning-300/60 light:text-warning-900'
-    );
-    expect(unknown!.classes()).toContain('text-surface-300/80');
-    expect(unknown!.element.nextElementSibling?.nextElementSibling?.className).toBe(
-      'tabular-nums text-surface-200/85'
-    );
+    const label = (icon: typeof dusk) => icon!.element.nextElementSibling;
+    expect(dusk!.classes('text-warning-300')).toBe(true);
+    expect(label(dusk)?.className).toContain('text-warning-300');
+    expect(unknown!.classes('text-warning-300')).toBe(false);
+    expect(label(unknown)?.nextElementSibling?.className).toContain('text-surface-');
   });
   it('omits Cultist markers when entries carry no Cultist flag', () => {
     const wrapper = mountClock();

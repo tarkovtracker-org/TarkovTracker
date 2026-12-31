@@ -57,7 +57,8 @@ try {
     JSON.parse(process.env.CI_NEEDS || '{}'),
     event,
     verifiesSkip ? verifiedPrPlan() : undefined,
-    /^[1-9]\d*:[1-9]\d*$/.test(process.env.MAIN_EVIDENCE)
+    /^[1-9]\d*:[1-9]\d*$/.test(process.env.MAIN_EVIDENCE),
+    /^[1-9]\d*(?:,[1-9]\d*){5}$/.test(process.env.MAIN_QUEUE_REPORTS)
   );
   if (errors.length) throw new Error(errors.join('\n'));
   console.log('All selected CI jobs passed.');

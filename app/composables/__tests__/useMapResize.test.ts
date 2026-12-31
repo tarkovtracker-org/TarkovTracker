@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { effectScope, nextTick } from 'vue';
+import { effectScope, nextTick, ref } from 'vue';
 import { useMapResize } from '@/composables/useMapResize';
 const setWindowHeight = (height: number) => {
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
@@ -115,5 +115,73 @@ describe('useMapResize', () => {
     mapHeight.value = 10;
     expect(mapHeight.value).toBe(320);
     scope.stop();
+  });
+  describe('with a panel that can be hidden', () => {
+    const drag = (type: string, clientY: number) =>
+      window.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientY }));
+    const setupHideable = () => {
+      const expanded = ref(true);
+      const resize = setup({ expanded, minHeight: 240 });
+      const handle = document.createElement('div');
+      handle.setPointerCapture = () => {};
+      resize.resizeHandleRef.value = handle;
+      const grab = (clientY: number) =>
+        resize.startResize(new PointerEvent('pointerdown', { button: 0, pointerId: 1, clientY }));
+      return { expanded, grab, ...resize };
+    };
+    it('hides when dragged well below the minimum and keeps the height from before', () => {
+      const { scope, expanded, grab, mapHeight, isCollapsed } = setupHideable();
+      mapHeight.value = 600;
+      grab(600);
+      drag('pointermove', 200);
+      expect(expanded.value).toBe(true);
+      expect(mapHeight.value).toBe(240);
+      drag('pointermove', 40);
+      expect(isCollapsed.value).toBe(true);
+      drag('pointerup', 40);
+      expect(isCollapsed.value).toBe(true);
+      expect(mapHeight.value).toBe(600);
+      scope.stop();
+    });
+    it('reopens with a click, a drag down or the keyboard', () => {
+      const { scope, expanded, grab, mapHeight, onResizeKeydown } = setupHideable();
+      expanded.value = false;
+      grab(0);
+      drag('pointerup', 0);
+      expect(expanded.value).toBe(true);
+      expect(mapHeight.value).toBe(750);
+      onResizeKeydown(press('Home'));
+      expect(expanded.value).toBe(false);
+      grab(0);
+      drag('pointermove', 400);
+      drag('pointerup', 400);
+      expect(expanded.value).toBe(true);
+      expect(mapHeight.value).toBe(400);
+      mapHeight.value = 240;
+      onResizeKeydown(press('ArrowUp'));
+      expect(expanded.value).toBe(false);
+      onResizeKeydown(press('ArrowDown'));
+      expect(expanded.value).toBe(true);
+      expect(mapHeight.value).toBe(240);
+      scope.stop();
+    });
+    it('keeps the last height when shrinking an already hidden panel', () => {
+      const { scope, expanded, mapHeight, onResizeKeydown } = setupHideable();
+      mapHeight.value = 600;
+      onResizeKeydown(press('Home'));
+      onResizeKeydown(press('ArrowUp'));
+      onResizeKeydown(press('ArrowDown'));
+      expect(expanded.value).toBe(true);
+      expect(mapHeight.value).toBe(600);
+      scope.stop();
+    });
+    it('stays hidden when the browser cancels the press', () => {
+      const { scope, expanded, grab } = setupHideable();
+      expanded.value = false;
+      grab(0);
+      drag('pointercancel', 0);
+      expect(expanded.value).toBe(false);
+      scope.stop();
+    });
   });
 });

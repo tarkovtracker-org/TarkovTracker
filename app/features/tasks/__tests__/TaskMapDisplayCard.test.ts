@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, type EffectScope, effectScope } from 'vue';
+import { defineComponent, type EffectScope, effectScope, ref, watch } from 'vue';
 import { useMapResize } from '@/composables/useMapResize';
 import TaskMapDisplayCard from '@/features/tasks/TaskMapDisplayCard.vue';
 import TaskMapFullscreenModal from '@/features/tasks/TaskMapFullscreenModal.vue';
@@ -29,6 +29,7 @@ vi.mock('@/features/maps/LeafletMap.vue', () => ({
     template: `<div data-testid="leaflet-map" :data-cleanup="String(canCleanupScreenshots)" :data-fullscreen="String(isFullscreen)" :data-height="height">
       <button data-testid="leaflet-fullscreen" @click="$emit('toggle-fullscreen')" />
       <button data-testid="leaflet-hover" @click="$emit('objective-hover', 'task-1')" />
+      <slot name="quests" />
     </div>`,
   }),
 }));
@@ -42,7 +43,9 @@ const view = (overrides: Partial<TaskMapView> = {}): TaskMapView => ({
   planTasks: [],
   hiddenTaskIds: new Set(),
   taskColors: new Map(),
-  reputationOptions: [],
+  reputationLevels: [],
+  reputationReady: true,
+  hasMapQuests: true,
   highlightedTaskId: null,
   lockedTaskId: null,
   ...overrides,
@@ -73,13 +76,18 @@ let resizeScope: EffectScope | undefined;
 afterEach(() => resizeScope?.stop());
 const mountCard = (overrides: Partial<TaskMapView> = {}, expanded = true) => {
   resizeScope = effectScope();
-  return mount(TaskMapDisplayCard, {
+  const isExpanded = ref(expanded);
+  const wrapper = mount(TaskMapDisplayCard, {
     props: {
       view: view(overrides),
       expanded,
       canCleanupScreenshots: true,
       resize: resizeScope.run(() =>
-        useMapResize({ storageKey: 'task_map_card_test_height', defaultHeight: 480 })
+        useMapResize({
+          storageKey: 'task_map_card_test_height',
+          defaultHeight: 480,
+          expanded: isExpanded,
+        })
       )!,
       objectiveVisibility: new Map(),
       summaryTasks: [],
@@ -87,50 +95,59 @@ const mountCard = (overrides: Partial<TaskMapView> = {}, expanded = true) => {
     },
     global: { stubs },
   });
+  watch(isExpanded, (value) => wrapper.setProps({ expanded: value }), { flush: 'sync' });
+  return wrapper;
 };
 describe('TaskMapDisplayCard', () => {
-  it('pairs both disclosure controls with the panel and emits toggle', async () => {
+  it('shows the clock above the map and names the map only for assistive technology', async () => {
     const wrapper = mountCard();
     await flushPromises();
-    const title = wrapper.get('[data-testid="map-panel-toggle"]');
-    const collapse = wrapper.get('[data-testid="map-collapse-toggle"]');
-    expect(title.text()).toContain('Customs');
-    expect(collapse.attributes('aria-label')).toBe('page.tasks.map.hide_map');
-    expect(collapse.attributes('data-icon')).toBe('i-mdi-chevron-up');
-    await title.trigger('click');
-    await collapse.trigger('click');
-    expect(wrapper.emitted('toggle')).toHaveLength(2);
+    expect(wrapper.attributes('aria-label')).toBe('Customs');
+    expect(wrapper.text()).not.toContain('Customs');
+    const parts = wrapper
+      .findAll(
+        '[data-testid="map-raid-clock"], [data-testid="leaflet-map"], [data-testid="map-resize-handle"], [data-testid="required-items"]'
+      )
+      .map((part) => part.attributes('data-testid'));
+    expect(parts).toEqual(['map-raid-clock', 'leaflet-map', 'map-resize-handle', 'required-items']);
     expect(wrapper.get('[data-testid="map-raid-clock"]').text()).toContain('12:00:00');
     expect(wrapper.get('[data-testid="leaflet-map"]').attributes('data-height')).toBe('480');
     expect(wrapper.get('[data-testid="required-items"]').attributes('data-map')).toBe('map-1');
   });
-  it('puts the resize bar below the required items and keeps it resizing the map', async () => {
+  it('resizes, hides and reopens the map from the bar', async () => {
     const wrapper = mountCard();
     await flushPromises();
     const bar = wrapper.get('[role="separator"]');
-    const order = wrapper
-      .findAll('[data-testid="leaflet-map"], [data-testid="required-items"], [role="separator"]')
-      .map((part) => part.attributes('data-testid') ?? part.attributes('role'));
-    expect(order).toEqual(['leaflet-map', 'required-items', 'separator']);
+    const content = wrapper.get('#tasks-map-panel-content');
     await bar.trigger('keydown', { key: 'ArrowDown' });
     const height = wrapper.get('[data-testid="leaflet-map"]').attributes('data-height');
     expect(Number(height)).toBeGreaterThan(480);
+    await bar.trigger('keydown', { key: 'Home' });
+    expect(content.attributes('style')).toContain('display: none');
+    expect(bar.attributes('aria-valuenow')).toBe('0');
+    expect(bar.attributes('aria-valuetext')).toBe('page.tasks.map.map_hidden');
+    expect(bar.text()).toContain('page.tasks.map.map_hidden_hint');
+    await bar.trigger('keydown', { key: 'ArrowDown' });
+    expect(content.attributes('style') ?? '').not.toContain('display: none');
+    expect(wrapper.get('[data-testid="leaflet-map"]').attributes('data-height')).toBe(height);
   });
-  it('shows the collapsed hint and show-map control while collapsed', async () => {
+  it('keeps the clock and the bar while the map is hidden', async () => {
     const wrapper = mountCard({}, false);
     await flushPromises();
-    const collapse = wrapper.get('[data-testid="map-collapse-toggle"]');
-    expect(collapse.attributes('aria-label')).toBe('page.tasks.map.show_map');
-    expect(collapse.attributes('data-icon')).toBe('i-mdi-chevron-down');
-    expect(wrapper.text()).toContain('page.tasks.map.map_hidden_hint');
+    expect(wrapper.get('[data-testid="map-raid-clock"]').text()).toContain('12:00:00');
+    expect(wrapper.get('[role="separator"]').text()).toContain('page.tasks.map.map_hidden_hint');
     expect(wrapper.get('#tasks-map-panel-content').attributes('style')).toContain('display: none');
   });
-  it('falls back to the no-map alert without the map or item summary', async () => {
-    const wrapper = mountCard({ map: null });
+  it('falls back to the no-map alert without the map, bar or item summary', async () => {
+    const wrapper = mountCard({ map: null }, false);
     await flushPromises();
-    expect(wrapper.get('[data-testid="map-panel-toggle"]').text()).toContain('tasks.view.map');
+    // Hidden on another map, the panel still shows this notice; there is no bar to reopen it.
+    const panelStyle = wrapper.get('#tasks-map-panel-content').attributes('style') ?? '';
+    expect(panelStyle).not.toContain('display: none');
+    expect(wrapper.attributes('aria-label')).toBe('tasks.view.map');
     expect(wrapper.find('[data-testid="no-map-alert"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="leaflet-map"]').exists()).toBe(false);
+    expect(wrapper.find('[role="separator"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="required-items"]').exists()).toBe(false);
   });
   it('relays map events and exposes the rendered map', async () => {

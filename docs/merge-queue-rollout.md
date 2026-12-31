@@ -10,8 +10,7 @@ non-fast-forwards. Strict freshness ruleset `23539975` is disabled, so the polic
 
 The [disabled queue template](../.github/main-merge-queue-ruleset.json) and
 [strict freshness template](../.github/main-ci-ruleset.json) are references. Committing them
-does not update GitHub. [Preview retention](systems/previews.md#queue-preview-retention) has its
-own dry-run and activation controls.
+does not update GitHub.
 
 ### Rollback
 
@@ -25,7 +24,7 @@ gh api -X PUT repos/tarkovtracker-org/TarkovTracker/rulesets/23539975 -f enforce
 This rollback keeps the queue active. The strict freshness ruleset alone lacks App-pinned
 `Review Admission` and thread resolution. Queue retirement requires a separately approved
 replacement that preserves those gates, `CI Result`, and `Preview Result` before disabling
-the queue ruleset. Roll back preview retention independently through the preview procedure.
+the queue ruleset.
 
 ## Review Admission
 
@@ -183,6 +182,15 @@ before squash merge. Keep a behind branch unchanged unless there is a separate r
 it. A changed head requires fresh admission. Report the reviewed SHA, findings, validation and
 queue state or blocker. Report `QUEUED` for an observed queue entry and `AUTO-MERGE ON` for a
 pending auto-merge request. Actions owns the remaining checks.
+
+### Reusing the queue test reports on main
+
+When the exact merged SHA has a successful full queue run, main can merge the six coverage
+reports from its latest attempt instead of rerunning the test matrix. Main still runs the merged
+coverage threshold check, its production build and the default-branch security scan. Each
+selected report must have its own ID and digest. Missing, expired or ambiguous reports select
+fresh tests. If the selected queue evidence changes during validation, the aggregate fails closed
+and the main workflow can run again.
 
 ### Reusing identical PR validation in the queue
 

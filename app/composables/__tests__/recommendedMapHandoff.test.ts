@@ -152,13 +152,11 @@ const readMap = async () => {
     neededBy: tasks.value[0]?.neededBy,
     users: marks.mapObjectiveMarks.value[0]?.users,
     selfNeedsObjective: marks.mapObjectiveMarks.value[0]?.selfNeedsObjective,
-    count: filters.calculateMapTaskTotals(
-      [woods],
-      metadata.tasks,
-      true,
-      options.userView,
-      'available'
-    ).woods,
+    count: filters.calculateMapTaskCounts([woods], metadata.tasks, {
+      hideGlobalTasks: true,
+      userView: options.userView,
+      secondaryView: 'available',
+    }).woods?.total,
     available: filters.calculateStatusCounts(options.userView).available,
     trader: filters.calculateTraderCounts(options.userView).trader,
   };
