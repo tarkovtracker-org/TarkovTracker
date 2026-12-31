@@ -32,7 +32,7 @@ overrides:
   # SNYK-JS-FFLATE-23401432: 0.8.4 fixes unzip hangs and bounds DEFLATE expansion (app EFT log import).
   'fflate@<0.8.4': '0.8.4'
   follow-redirects: '1.16.2'
-  glob: '14.0.6'
+  glob: '15.0.5'
   handlebars: '^4.7.10'
   hasown: 'npm:@socketregistry/hasown@^1'
   indent-string: 'npm:@socketregistry/indent-string@^1'
@@ -42,7 +42,7 @@ overrides:
   # SNYK-JS-APIDEVTOOLSJSONSCHEMAREFPARSER-17937352 (Pointer.set prototype pollution): first fixed release.
   '@apidevtools/json-schema-ref-parser@<15.3.6': '15.3.6'
   'highlight.js@<11.13.0': '11.13.0'
-  'js-yaml@<4.3.2': '4.3.2'
+  'js-yaml@<4.3.3': '4.3.3'
   launch-editor: '^2.14.2'
   lodash-es: '^4.18.1'
   lru-cache: '11.3.5'
@@ -73,7 +73,7 @@ overrides:
   uri-js: 'npm:fast-uri@^3.1.9'
   vite: '8.4.0'
   vue-i18n: 'catalog:'
-  ws: '8.23.0'
+  ws: '8.23.2'
   yaml: '^2.8.3'
   zod: '4.6.7'
 allowBuilds:
@@ -97,4 +97,4 @@ patchedDependencies:
   '@mapbox/node-pre-gyp@2.0.3': patches/@mapbox__node-pre-gyp@2.0.3.patch
   '@types/leaflet@1.9.23': patches/@types__leaflet@1.9.23.patch
   eslint-plugin-import-x@4.17.1: patches/eslint-plugin-import-x@4.17.1.patch
-  glob@14.0.6: patches/glob@14.0.6.patch
+  glob@15.0.5: patches/glob@15.0.5.patch
