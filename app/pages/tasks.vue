@@ -50,7 +50,6 @@
                 :resize="mapResize"
                 :objective-visibility="mapObjectiveVisibility"
                 :summary-tasks="filteredTasks"
-                @toggle="toggleMapPanelVisibility"
                 @open-fullscreen="openMapFullscreen"
                 @highlight="setLegendMapTask"
                 @toggle-highlight-lock="toggleLockedMapTask"
@@ -168,12 +167,12 @@
   import { useInfiniteScroll } from '@/composables/useInfiniteScroll';
   import { useMapObjectiveMarks } from '@/composables/useMapObjectiveMarks';
   import { useMapObjectivePopup } from '@/composables/useMapObjectivePopup';
-  import { useMapResize } from '@/composables/useMapResize';
   import { useMapTime } from '@/composables/useMapTime';
   import { usePageHelpState } from '@/composables/usePageHelpState';
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
   import { useStorylineChapters } from '@/composables/useStorylineChapters';
   import { useTarkovTime } from '@/composables/useTarkovTime';
+  import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
   import { useTaskDeepLink } from '@/composables/useTaskDeepLink';
   import { useTaskFiltering } from '@/composables/useTaskFiltering';
   import { useTaskNotification } from '@/composables/useTaskNotification';
@@ -183,11 +182,13 @@
   import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
   import { storyLayerKey, useStoryMapLayer } from '@/features/maps/storyLayer';
   import { useAdminTaskAuditAccess } from '@/features/tasks/composables/useAdminTaskAuditAccess';
+  import { useMapReputationFilter } from '@/features/tasks/composables/useMapReputationFilter';
   import {
     mapTaskExpansionKey,
     useMapTaskExpansion,
   } from '@/features/tasks/composables/useMapTaskExpansion';
   import { useTaskFilters } from '@/features/tasks/composables/useTaskFilters';
+  import { useTaskMapResize } from '@/features/tasks/composables/useTaskMapResize';
   import {
     resolveEffectiveSecondaryView,
     useTaskSearchQuery,
@@ -232,7 +233,6 @@
   import { logger } from '@/utils/logger';
   import {
     getHiddenMapTaskIds,
-    getMapReputationOptions,
     meetsMapReputationMinimum,
     type MapTaskVisibilityActions,
   } from '@/utils/maps/mapTaskVisibility';
@@ -285,6 +285,7 @@
     updateVisibleTasks,
     calculateFilteredTasksForOptions,
   } = useTaskFiltering();
+  const { shownMemberKey } = useTaskAccountScope();
   const {
     cleanup: cleanupTaskSearch,
     hasQuery: hasSearchQuery,
@@ -375,34 +376,17 @@
       label: getMapTimeLabel(period),
     }))
   );
-  const mapResize = useMapResize();
-  const { stopResize } = mapResize;
   const isMapPanelExpanded = useStorage<boolean>(STORAGE_KEYS.tasksMapPanelExpanded, true);
-  const toggleMapPanelVisibility = () => {
-    if (isMapFullscreen.value) {
-      closeMapFullscreen();
-      return;
-    }
-    if (isMapPanelExpanded.value) {
-      stopResize();
-    }
-    isMapPanelExpanded.value = !isMapPanelExpanded.value;
-  };
+  const mapResize = useTaskMapResize(isMapPanelExpanded);
+  const { stopResize } = mapResize;
   // Set from the deep-link pin below; the map shows exactly the tasks the list shows.
   const mapFocusTaskId = ref<string | null>(null);
-  const minimumMapReputation = ref<number | null>(null);
-  const mapReputationOptions = computed(() => getMapReputationOptions(tasks.value));
-  watchEffect(() => {
-    const minimum = minimumMapReputation.value;
-    if (
-      minimum &&
-      taskDetailsReady.value &&
-      metadataStore.tasksRewardsHydrated &&
-      !mapReputationOptions.value.includes(minimum)
-    ) {
-      minimumMapReputation.value = null;
+  const { levels: mapReputationLevels, minimum: minimumMapReputation } = useMapReputationFilter(
+    () => {
+      const onMap = new Set(eligibleMapTaskIds.value);
+      return eligibleMapTasks.value.filter((task) => onMap.has(task.id));
     }
-  });
+  );
   const matchesMapReputation = (task: Task) =>
     task.id === mapFocusTaskId.value || meetsMapReputationMinimum(task, minimumMapReputation.value);
   const userHiddenMapTaskIds = computed(() =>
@@ -412,18 +396,29 @@
       focusTaskId: mapFocusTaskId.value,
     })
   );
-  const isIncludedMapTask = (task: Task) =>
-    !userHiddenMapTaskIds.value.has(task.id) && matchesMapReputation(task);
-  const sourceMapTasks = computed(() =>
-    (isSearchActive.value ? filteredTasks.value : visibleTasks.value).filter(isIncludedMapTask)
+  const isEligibleMapTask = (task: Task) => !userHiddenMapTaskIds.value.has(task.id);
+  const isIncludedMapTask = (task: Task) => isEligibleMapTask(task) && matchesMapReputation(task);
+  // Every quest the map would list before the reputation filter, which takes its choices from them.
+  const eligibleMapTasks = computed(() =>
+    (isSearchActive.value ? filteredTasks.value : visibleTasks.value).filter(isEligibleMapTask)
   );
-  const { mapObjectiveMarks, mapObjectiveVisibility, mapTaskIds, hiddenTaskIds, mapTaskColors } =
-    useMapObjectiveMarks({
-      mapId: selectedMapId,
-      shouldShowCompletedObjectives,
-      shouldShowLockedObjectives,
-      tasks: sourceMapTasks,
-    });
+  const sourceMapTasks = computed(() => eligibleMapTasks.value.filter(matchesMapReputation));
+  const sourceMapTaskIds = computed(() => new Set(sourceMapTasks.value.map((task) => task.id)));
+  const {
+    mapObjectiveMarks,
+    mapObjectiveVisibility,
+    mapTaskIds,
+    eligibleTaskIds: eligibleMapTaskIds,
+    hasMapQuests,
+    hiddenTaskIds,
+    mapTaskColors,
+  } = useMapObjectiveMarks({
+    mapId: selectedMapId,
+    shouldShowCompletedObjectives,
+    shouldShowLockedObjectives,
+    tasks: eligibleMapTasks,
+    isTaskIncluded: (taskId) => sourceMapTaskIds.value.has(taskId),
+  });
   const {
     highlightedTaskId: highlightedMapTaskId,
     lockedTaskId: lockedMapTaskId,
@@ -667,7 +662,9 @@
     planTasks: mapPlanTasks.value,
     hiddenTaskIds: hiddenTaskIds.value,
     taskColors: mapTaskColors.value,
-    reputationOptions: mapReputationOptions.value,
+    reputationLevels: mapReputationLevels.value,
+    reputationReady: metadataStore.tasksRewardsHydrated,
+    hasMapQuests: hasMapQuests.value,
     highlightedTaskId: highlightedMapTaskId.value,
     lockedTaskId: lockedMapTaskId.value,
   }));
@@ -931,6 +928,7 @@
       tasksFailed,
       objectiveCompletions,
       teamMapAccounts,
+      shownMemberKey,
       userGameEdition,
       editions,
       locale,
@@ -1031,6 +1029,7 @@
       getTaskPrimaryView.value,
       effectiveTaskSecondaryView.value,
       getTaskUserView.value,
+      shownMemberKey.value,
       getTaskMapView.value,
       getTaskTraderView.value,
       selectedTraderIds.value.join(','),

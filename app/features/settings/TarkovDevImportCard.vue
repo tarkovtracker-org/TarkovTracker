@@ -139,9 +139,9 @@
   import { useProgressImportBlocked } from '@/composables/useGameModeSwitch';
   import { useTurnstileWidget } from '@/composables/useTurnstile';
   import {
-    formatDate,
     useDataManagementLocks,
     useEditionLabel,
+    useImportDateFormatter,
     useTrackerPrestigeLevels,
   } from '@/features/settings/dataManagementShared';
   import TarkovDevImportOutcome from '@/features/settings/TarkovDevImportOutcome.vue';
@@ -175,6 +175,7 @@
     value: TarkovDevRefetchMode;
   };
   const { locale, t } = useI18n({ useScope: 'global' });
+  const formatDate = useImportDateFormatter();
   const runtimeConfig = useRuntimeConfig();
   const { $supabase } = useNuxtApp();
   const props = defineProps<{

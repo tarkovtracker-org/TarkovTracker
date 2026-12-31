@@ -1,4 +1,4 @@
-# [1.95.0](https://github.com/tarkovtracker-org/TarkovTracker/compare/v1.94.0...v1.95.0) (2026-12-30)
+# [1.95.0](https://github.com/tarkovtracker-org/TarkovTracker/compare/v1.94.0...v1.95.0) (2026-12-31)
 
 
 ### Bug Fixes
@@ -14,6 +14,7 @@
 * **storyline,profile:** fix route-focus races, blocked next steps, sync account styling, and duplicate timeline objectives ([#2019](https://github.com/tarkovtracker-org/TarkovTracker/issues/2019)) ([ada05e0](https://github.com/tarkovtracker-org/TarkovTracker/commit/ada05e0a7b32fbc7e8545b9a66eaca3823d0f33d))
 * **maps:** group overlapping quest objective markers ([#1895](https://github.com/tarkovtracker-org/TarkovTracker/issues/1895)) ([dc84aca](https://github.com/tarkovtracker-org/TarkovTracker/commit/dc84aca60a54fe639f412c99947a74df93afe08e))
 * **ui:** harden deep-link highlight cleanup, infinite-scroll failure handling, and focus trap visibility ([#2003](https://github.com/tarkovtracker-org/TarkovTracker/issues/2003)) ([39247a7](https://github.com/tarkovtracker-org/TarkovTracker/commit/39247a730219f622105c53a5f315e3a0da6607e0))
+* **progress:** harden grouped count adjustments, profile parsing, local datetime inputs, and trader rep rounding ([#2012](https://github.com/tarkovtracker-org/TarkovTracker/issues/2012)) ([301e7ab](https://github.com/tarkovtracker-org/TarkovTracker/commit/301e7ab4a7456e6b6f0a78483e4ec9738be5535a))
 * **shell:** keep app bar controls on screen at desktop widths ([#1930](https://github.com/tarkovtracker-org/TarkovTracker/issues/1930)) ([972fb8d](https://github.com/tarkovtracker-org/TarkovTracker/commit/972fb8d6729dfe67bd6b217c9a8fddc8fba6fad8))
 * **progress:** keep earlier-season progress out of the next season ([#1933](https://github.com/tarkovtracker-org/TarkovTracker/issues/1933)) ([f7320de](https://github.com/tarkovtracker-org/TarkovTracker/commit/f7320deab291c771aa461fa3dae20be87c02f5ad))
 * **progress:** keep edits made during the initial cloud load ([#1951](https://github.com/tarkovtracker-org/TarkovTracker/issues/1951)) ([3792856](https://github.com/tarkovtracker-org/TarkovTracker/commit/379285629af302ca721b94b21ad0c3ceb6aae03c))

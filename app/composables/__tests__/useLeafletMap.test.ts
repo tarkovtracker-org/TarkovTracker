@@ -18,8 +18,10 @@ const mockMapInstance = {
   createPane: vi.fn(() => ({ style: {} })),
   options: { zoomDelta: 1, zoomSnap: 1 },
   dragging: { enable: vi.fn(), disable: vi.fn() },
-  doubleClickZoom: { enable: vi.fn(), disable: vi.fn() },
   getZoom: vi.fn(() => 2),
+  getMinZoom: vi.fn(() => 0),
+  getMaxZoom: vi.fn(() => 6),
+  mouseEventToContainerPoint: vi.fn(() => ({ x: 10, y: 20 })),
   getContainer: vi.fn(),
   setZoomAround: vi.fn(),
   mouseEventToLatLng: vi.fn(),
@@ -158,7 +160,8 @@ const mountUseLeafletMap = async (
   initialFloor?: string,
   initialView?: { center: [number, number]; zoom: number } | null,
   prefersSatellite?: Ref<boolean>,
-  inputPreferences?: Ref<MapInputPreferences>
+  inputPreferences?: Ref<MapInputPreferences>,
+  fitPadding?: Parameters<UseLeafletMapFn>[0]['fitPadding']
 ): Promise<{
   result: ReturnType<UseLeafletMapFn>;
   wrapper: ReturnType<typeof mount>;
@@ -178,6 +181,7 @@ const mountUseLeafletMap = async (
           enableIdleDetection: false,
           prefersSatellite,
           inputPreferences,
+          ...(fitPadding && { fitPadding }),
         });
         return () => null;
       },
@@ -244,7 +248,7 @@ describe('useLeafletMap', () => {
       );
       expect(mapSpy).toHaveBeenCalledWith(containerRefForTest.value, {
         ...expectedOptions,
-        doubleClickZoom: true,
+        doubleClickZoom: false,
       });
       expect(result.isLoading.value).toBe(false);
       expect(result.selectedFloor.value).toBe('ground');
@@ -270,6 +274,12 @@ describe('useLeafletMap', () => {
       } as TarkovMap;
       const { result, wrapper } = await mountUseLeafletMap(map, undefined, null, undefined, prefs);
       expect(mapSpy.mock.lastCall?.[1]?.doubleClickZoom).toBe(false);
+      const doubleClick = () =>
+        [1, 2].forEach((detail) =>
+          containerRefForTest.value!.dispatchEvent(new MouseEvent('click', { detail }))
+        );
+      doubleClick();
+      expect(mockMapInstance.setZoomAround).not.toHaveBeenCalled();
       const scroll = (options: WheelEventInit = {}) => {
         const event = new WheelEvent('wheel', { cancelable: true, deltaY: -100, ...options });
         // Happy DOM does not forward MouseEvent modifiers from WheelEventInit.
@@ -291,10 +301,13 @@ describe('useLeafletMap', () => {
       expect(result.selectedFloor.value).toBe('roof');
       expect(scroll()).toBe(true);
       expect(mockMapInstance.setZoomAround).toHaveBeenCalledTimes(1);
-      expect(mockMapInstance.doubleClickZoom.enable).toHaveBeenCalledOnce();
+      doubleClick();
+      expect(mockMapInstance.setZoomAround).toHaveBeenCalledTimes(2);
+      expect(mockMapInstance.setZoomAround).toHaveBeenLastCalledWith({ x: 10, y: 20 }, 3);
       prefs.value = { ...prefs.value, doubleClickZoom: false };
       await nextTick();
-      expect(mockMapInstance.doubleClickZoom.disable).toHaveBeenCalledOnce();
+      doubleClick();
+      expect(mockMapInstance.setZoomAround).toHaveBeenCalledTimes(2);
       wrapper.unmount();
       expect(scroll()).toBe(false);
     });
@@ -1386,7 +1399,10 @@ describe('useLeafletMap', () => {
         ],
       },
     } as TarkovMap;
-    const mountWithResizeObserver = async (center: { lat: number; lng: number }) => {
+    const mountWithResizeObserver = async (
+      center: { lat: number; lng: number },
+      fitPadding?: Parameters<UseLeafletMapFn>[0]['fitPadding']
+    ) => {
       let onResize: (() => void) | null = null;
       vi.stubGlobal(
         'ResizeObserver',
@@ -1408,7 +1424,14 @@ describe('useLeafletMap', () => {
         },
       });
       Object.assign(mockMapInstance, { getCenter: vi.fn(readCenter), once: vi.fn() });
-      const mounted = await mountUseLeafletMap(resizeMap);
+      const mounted = await mountUseLeafletMap(
+        resizeMap,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        fitPadding
+      );
       expect(onResize).not.toBeNull();
       return { ...mounted, view, resize: () => onResize!() };
     };
@@ -1435,6 +1458,65 @@ describe('useLeafletMap', () => {
       expect(mockMapInstance.invalidateSize).toHaveBeenCalledWith({ animate: false });
       expect(mockMapInstance.fitBounds).not.toHaveBeenCalled();
       wrapper.unmount();
+    });
+    describe('beside open panels', () => {
+      const padding = {
+        paddingTopLeft: [300, 0] as [number, number],
+        paddingBottomRight: [0, 0] as [number, number],
+      };
+      // The 100-unit wide map spans `mapWidth` pixels at the lowest zoom of an 800 px container.
+      const measureMap = (mapWidth: number) =>
+        Object.assign(mockMapInstance, {
+          options: { zoomDelta: 0.35, zoomSnap: 0.25 },
+          getSize: vi.fn(() => ({ x: 800, y: 600 })),
+          project: vi.fn(([, lng]: [number, number]) => ({ x: (lng / 100) * mapWidth, y: 0 })),
+        });
+      afterEach(() => {
+        const instance = mockMapInstance as Partial<Record<'getSize' | 'project', unknown>>;
+        delete instance.getSize;
+        mockMapInstance.options = { zoomDelta: 1, zoomSnap: 1 };
+        delete instance.project;
+      });
+      it('fits the map into the free space, and again when that space changes', async () => {
+        measureMap(400);
+        const { result, wrapper } = await mountWithResizeObserver(
+          { lat: 50, lng: 50 },
+          () => padding
+        );
+        expect(mockMapInstance.fitBounds).toHaveBeenLastCalledWith(expect.anything(), padding);
+        mockMapInstance.fitBounds.mockClear();
+        result.refitUntouchedView();
+        expect(mockMapInstance.fitBounds).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+          ...padding,
+          animate: false,
+        });
+        wrapper.unmount();
+      });
+      it.each([
+        { width: 500, minZoom: 0, expected: padding },
+        { width: 501, minZoom: -0.25, expected: padding },
+        { width: 1000, minZoom: -1, expected: padding },
+        // More than one level further out would be too small: use the full width instead.
+        { width: 1001, minZoom: 0, expected: {} },
+      ])('fits a $width px wide map from zoom $minZoom', async ({ width, minZoom, expected }) => {
+        measureMap(width);
+        const { wrapper } = await mountWithResizeObserver({ lat: 50, lng: 50 }, () => padding);
+        expect(mockMapInstance.fitBounds).toHaveBeenLastCalledWith(expect.anything(), expected);
+        expect(mockMapInstance.options).toMatchObject({ minZoom });
+        wrapper.unmount();
+      });
+      it('leaves a view the user moved alone', async () => {
+        measureMap(400);
+        const { result, view, wrapper } = await mountWithResizeObserver(
+          { lat: 50, lng: 50 },
+          () => padding
+        );
+        mockMapInstance.fitBounds.mockClear();
+        view.lat = 10;
+        result.refitUntouchedView();
+        expect(mockMapInstance.fitBounds).not.toHaveBeenCalled();
+        wrapper.unmount();
+      });
     });
     it('refits on window resize without Leaflet moving the center before the observer', async () => {
       const actualCoordinates =

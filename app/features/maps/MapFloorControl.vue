@@ -4,7 +4,7 @@
     :content="{ side: 'right' }"
   >
     <div
-      class="bg-surface-850/95 border-line-subtle pointer-events-auto flex max-h-full min-h-0 shrink-0 flex-col gap-1 rounded-lg border p-1.5 shadow-lg @max-[30rem]:w-full"
+      class="flex min-h-0 flex-col items-start gap-1 @max-[30rem]:w-full"
       :class="{
         '@max-[30rem]:flex-row @max-[30rem]:items-center': !activeGroup && !currentFloorOnly,
       }"
@@ -21,7 +21,10 @@
         {{ t('maps.layers.this_floor_only') }}
         <UIcon name="i-mdi-close" class="size-4 shrink-0" aria-hidden="true" />
       </button>
-      <span v-else class="text-surface-300 px-1 text-[11px] font-semibold tracking-wide uppercase">
+      <span
+        v-else
+        class="text-surface-300 px-1 text-xs font-semibold tracking-wide uppercase @max-[30rem]:sr-only"
+      >
         {{ t('maps.floors') }}
       </span>
       <div
@@ -44,7 +47,7 @@
       <div
         ref="floorList"
         data-testid="map-floor-list"
-        class="flex min-h-0 flex-col-reverse gap-0.5 overflow-y-auto @max-[30rem]:min-w-0 @max-[30rem]:flex-row"
+        class="flex min-h-0 flex-col-reverse gap-0.5 overflow-y-auto @max-[30rem]:max-w-full @max-[30rem]:min-w-0 @max-[30rem]:flex-row"
         :class="activeGroup ? '@max-[30rem]:overflow-x-auto' : '@max-[30rem]:flex-wrap'"
       >
         <button
@@ -52,7 +55,7 @@
           :key="floor"
           type="button"
           :aria-pressed="floor === selectedFloor"
-          class="focus-visible:ring-primary-400 focus-visible:ring-offset-surface-850 relative flex min-h-8 w-full shrink-0 items-center rounded-md px-2.5 text-left text-xs font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 @max-[30rem]:w-auto"
+          class="focus-visible:ring-primary-400 focus-visible:ring-offset-surface-850 relative flex min-h-8 shrink-0 items-center rounded-md px-2.5 text-left text-xs font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
           :class="
             floor === selectedFloor
               ? 'bg-primary-500/15 text-surface-50'
@@ -73,8 +76,9 @@
 <script setup lang="ts">
   import type { MapFloorGroup } from '@/types/tarkov';
   /**
-   * Floor picker: one button per floor, highest at the top. Maps with deck groups (Icebreaker)
-   * switch the group above the list, so the list stays short.
+   * Floor picker: one button per floor, highest at the top, all as wide as the longest name. Maps with deck groups (Icebreaker)
+   * switch the group above the list, so the list stays short. Tall lists scroll, which leaves the rail
+   * below room to open.
    */
   const props = defineProps<{
     floors: string[];
