@@ -153,13 +153,11 @@ setting remains enabled, with the production submission changes deferred to the 
 
 ## Overlap
 
-- #2030's no-main-sync rule is incorporated above. Close the older draft as superseded after this
-  proposal is adopted, or retain it as a standalone documentation fallback if the proposal stalls.
-- #2032 proposes its own lockfile exception and remains separate. The draft adapter uses the
-  existing strict proof. Assess the exception independently before considering any cherry-pick.
-- #2015 concerns preview evidence, an upstream input to tier admission. Keep its trusted CI
-  attempt and preview provenance concerns in its own PR. Reconcile any accepted preview changes
-  with the cutover before activation. None of the three PRs was changed or merged for this draft.
+- #2030 established the [branch update rule](merge-queue-rollout.md#updating-a-pr-branch) on
+  main. This proposal inherits that rule.
+- #2032 proposes a separate lockfile exception. The draft adapter retains the existing strict proof.
+- #2015 bound Dependabot previews to the verified CI attempt. Preserve that binding and the
+  applicable signed-in browser checks from #2036 during any future cutover.
 
 ## Historical replay
 

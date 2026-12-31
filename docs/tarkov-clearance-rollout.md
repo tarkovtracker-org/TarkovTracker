@@ -115,7 +115,7 @@ whole-ruleset replacement is authorized.
    is not authentication. This infrastructure and its negative tests remain a blocker.
 6. `scripts/precompute/check-overlay.ts` supports an explicit HTTPS operations origin and
    dedicated credentials; redirects fail closed. Configure only after the above path is
-   reviewed. Local readiness in `pr-checks.yml` uses local endpoints with enforcement off.
+   reviewed.
    The llms link checker no longer probes internal game-data links; public pages/feed
    checks remain. Nitro streamer metadata calls are relative internal dispatch, not a
    public bypass or a reason to exempt their User-Agent.

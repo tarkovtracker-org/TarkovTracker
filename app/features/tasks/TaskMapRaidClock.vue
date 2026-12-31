@@ -2,22 +2,22 @@
   <span v-bind="$attrs" class="relative">
     <template v-for="(entry, index) in styledEntries" :key="`${entry.value}-${index}`">
       <span v-if="index > 0" :class="separatorClass" />
-      <span class="flex items-center gap-1 text-[11px]">
-        <UIcon :name="entry.icon" :class="['h-3.5 w-3.5 shrink-0', entry.style.icon]" />
-        <span class="tracking-wide uppercase" :class="entry.style.label">
+      <span class="flex items-center gap-1.5">
+        <UIcon :name="entry.icon" :class="['size-4.5 shrink-0', entry.style.icon]" />
+        <span class="text-xs font-medium" :class="entry.style.label">
           {{ entry.label }}
         </span>
-        <span class="tabular-nums" :class="entry.style.value">
+        <span class="text-lg leading-6 font-semibold tabular-nums" :class="entry.style.value">
           {{ entry.value }}
         </span>
         <!-- Always takes its space so the clock never shifts when the window opens or closes. -->
         <span
           v-if="entry.cultist !== undefined"
-          class="inline-flex h-3 w-3 shrink-0"
+          class="inline-flex size-4 shrink-0"
           :class="{ invisible: !entry.cultist }"
           data-testid="cultist-marker"
         >
-          <UIcon name="i-mdi-knife-military" class="text-info-300 h-3 w-3" aria-hidden="true" />
+          <UIcon name="i-mdi-knife-military" class="text-info-300 size-4" aria-hidden="true" />
           <span class="sr-only">{{ t('page.tasks.map.cultist_hours') }}</span>
         </span>
       </span>
@@ -102,30 +102,30 @@
     value: string;
   }
   const DEFAULT_CLOCK_ENTRY_STYLE: ClockEntryStyle = {
-    icon: 'text-surface-300/80',
-    label: 'text-surface-300/70',
-    value: 'text-surface-200/85',
+    icon: 'text-surface-300',
+    label: 'text-surface-300',
+    value: 'text-surface-200',
   };
   const MAP_CLOCK_ENTRY_STYLES: Record<MapClockPeriod, ClockEntryStyle> = {
     dawn: {
-      icon: 'text-primary-300/80',
-      label: 'text-primary-300/70',
-      value: 'text-primary-200/85',
+      icon: 'text-primary-300',
+      label: 'text-primary-300',
+      value: 'text-primary-200',
     },
     day: {
-      icon: 'text-warning-300/80',
-      label: 'text-warning-300/70',
-      value: 'text-warning-200/85',
+      icon: 'text-warning-300',
+      label: 'text-warning-300',
+      value: 'text-warning-200',
     },
     dusk: {
-      icon: 'text-warning-300/70',
-      label: 'text-warning-300/60 light:text-warning-900',
-      value: 'text-warning-200/80',
+      icon: 'text-warning-300',
+      label: 'text-warning-300 light:text-warning-900',
+      value: 'text-warning-200',
     },
     night: {
-      icon: 'text-info-300/80',
-      label: 'text-info-300/70',
-      value: 'text-info-200/85',
+      icon: 'text-info-300',
+      label: 'text-info-300',
+      value: 'text-info-200',
     },
     default: DEFAULT_CLOCK_ENTRY_STYLE,
   };

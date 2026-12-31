@@ -30,7 +30,12 @@ export interface TaskMapView {
   planTasks: Task[];
   hiddenTaskIds: ReadonlySet<string>;
   taskColors: ReadonlyMap<string, string>;
-  reputationOptions: readonly number[];
+  /** Trader reputation minimums the listed quests can meet, smallest first. */
+  reputationLevels: readonly number[];
+  /** Quest rewards are loaded, so an empty list of minimums means no quest grants reputation. */
+  reputationReady: boolean;
+  /** The game has quests on this map, whether or not the current filters list any. */
+  hasMapQuests: boolean;
   highlightedTaskId: string | null;
   lockedTaskId: string | null;
 }

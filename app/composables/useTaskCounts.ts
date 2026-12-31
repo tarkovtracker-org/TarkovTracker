@@ -92,14 +92,14 @@ const resolveUserTaskStatus = (
   return resolveUnstartedTaskStatus(isUnlocked, isInvalid);
 };
 export function useTaskCounts() {
-  const { isTeamMap, matchesMember, sharedByAll } = useTaskAccountScope();
+  const { isTeamMap, matchesMember, sharedByAll, shownTeamStores } = useTaskAccountScope();
   const progressStore = useProgressStore();
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
   const tarkovStore = useTarkovStore();
   const isTaskInvalid = (taskId: string, userView: string, teamIds?: string[]): boolean => {
     if (isAllUsersView(userView)) {
-      const ids = teamIds ?? Object.keys(progressStore.visibleTeamStores || {});
+      const ids = teamIds ?? Object.keys(shownTeamStores());
       return ids.every((teamId) => progressStore.invalidTasks?.[taskId]?.[teamId] === true);
     }
     return progressStore.invalidTasks?.[taskId]?.[userView] === true;
@@ -123,7 +123,7 @@ export function useTaskCounts() {
     };
   };
   const getVisibleTeamIds = (isAllUsers: boolean): string[] =>
-    isAllUsers ? Object.keys(progressStore.visibleTeamStores || {}) : [];
+    isAllUsers ? Object.keys(shownTeamStores()) : [];
   const getTeamTaskStatus = (taskId: string, teamId: string): TeamTaskStatus => {
     const status = progressStore.getTaskStatus(teamId, taskId);
     return {

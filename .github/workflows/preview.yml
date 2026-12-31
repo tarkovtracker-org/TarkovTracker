@@ -35,8 +35,8 @@ on:
         description: Exact CI attempt selected by the trusted requester.
         required: false
         type: string
-# Native queue deployment, smoke/result jobs and retention share one lifecycle lock. Ordinary
-# previews use a per-CI-run group so fork approval waits cannot block queue deployment or cleanup.
+# Native queue deployment and smoke/result jobs share one lifecycle lock. Ordinary previews
+# use a per-CI-run group so fork approval waits cannot block queue deployment.
 concurrency:
   group: ${{ inputs.queue && 'pages-preview-lifecycle' || format('preview-ci-{0}', inputs.run_id) }}
   queue: ${{ inputs.queue && 'max' || 'single' }}

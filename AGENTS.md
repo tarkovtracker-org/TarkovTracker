@@ -6,6 +6,10 @@ contributors may not load shared global rules, so two baselines stay here: prese
 worktree changes, and get explicit authorization before production deploys and destructive actions.
 Merges follow the merge class below.
 
+Without write access, or when helping someone contribute from a fork, follow the
+[AI contributor playbook](docs/ai-contributor-playbook.md). The merge, self-admission, Codex review
+and production instructions below are for maintainers.
+
 ## Project map
 
 - [Domain map](docs/domain-map.md): owning stores, helpers, features, and server endpoints.
@@ -94,9 +98,11 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
   `coderabbit review --base origin/<base> --agent --committed` (after `git fetch`); skip it when
   unavailable or rate-limited.
 - `main` merges only through the native merge queue, which builds each entry on current main.
-  Update a PR branch from main only to resolve an actual conflict or apply a documented required
-  compatibility or security fix. Review Admission verifies the immutable PR head and resolved
-  findings. Only [sensitive areas](docs/merge-queue-rollout.md#review-admission)
+  Never merge `main` into, rebase or update a PR branch solely because it is behind; the only
+  reasons to update one are listed in
+  [Updating a PR branch](docs/merge-queue-rollout.md#updating-a-pr-branch). Test integration with
+  current main in a disposable copy. Review Admission verifies the immutable PR head
+  and resolved findings. Only [sensitive areas](docs/merge-queue-rollout.md#review-admission)
   (database, auth, billing, user progress, gate/production, dependencies) also need exact-head
   review and approval; other PRs pass on CI. When the merge class below allows merging, run `gh pr merge <PR> --auto --match-head-commit <reviewed-head>` right
   after pushing the reviewed head and end the turn; GitHub enqueues it once the required checks

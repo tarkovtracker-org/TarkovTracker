@@ -10,8 +10,7 @@ non-fast-forwards. Strict freshness ruleset `23539975` is disabled, so the polic
 
 The [disabled queue template](../.github/main-merge-queue-ruleset.json) and
 [strict freshness template](../.github/main-ci-ruleset.json) are references. Committing them
-does not update GitHub. [Preview retention](systems/previews.md#queue-preview-retention) has its
-own dry-run and activation controls.
+does not update GitHub.
 
 ### Rollback
 
@@ -25,7 +24,7 @@ gh api -X PUT repos/tarkovtracker-org/TarkovTracker/rulesets/23539975 -f enforce
 This rollback keeps the queue active. The strict freshness ruleset alone lacks App-pinned
 `Review Admission` and thread resolution. Queue retirement requires a separately approved
 replacement that preserves those gates, `CI Result`, and `Preview Result` before disabling
-the queue ruleset. Roll back preview retention independently through the preview procedure.
+the queue ruleset.
 
 ## Review Admission
 
@@ -179,10 +178,18 @@ node scripts/ci/enqueue-pr-cli.mjs tarkovtracker-org/TarkovTracker <PR> <reviewe
 ```
 
 GitHub queues the head after required contexts and threads pass, then checks the queue commit
-before squash merge. Keep a behind branch unchanged unless there is a separate reason to update
-it. A changed head requires fresh admission. Report the reviewed SHA, findings, validation and
+before squash merge. A changed head requires fresh admission. Report the reviewed SHA, findings, validation and
 queue state or blocker. Report `QUEUED` for an observed queue entry and `AUTO-MERGE ON` for a
 pending auto-merge request. Actions owns the remaining checks.
+
+### Reusing the queue test reports on main
+
+When the exact merged SHA has a successful full queue run, main can merge the six coverage
+reports from its latest attempt instead of rerunning the test matrix. Main still runs the merged
+coverage threshold check, its production build and the default-branch security scan. Each
+selected report must have its own ID and digest. Missing, expired or ambiguous reports select
+fresh tests. If the selected queue evidence changes during validation, the aggregate fails closed
+and the main workflow can run again.
 
 ### Reusing identical PR validation in the queue
 
@@ -232,3 +239,37 @@ from the Actions bot, with a complete immutable diff of permitted non-English lo
 head-owned trusted Crowdin validation receipt. It does not bypass findings, threads, sensitive
 approval, CI, preview or queue integration. [CI and release](systems/ci-and-release.md#crowdin-automatic-merges)
 owns submission, retry and rollback.
+
+## Updating a PR branch
+
+Being behind `main` is never a reason to change a PR head. Do not merge `main` into the branch,
+rebase it, or use `gh pr update-branch` or **Update branch** for that alone. While strict freshness
+is off, the queue tests each entry on current main.
+
+Update the branch only when one of these applies, and name it in the commit message or a PR
+comment:
+
+- GitHub reports a conflict with `main`.
+- A required check on the current head fails for a cause already fixed on `main`, such as a new
+  dependency advisory. A rerun keeps the run's original test merge, so it cannot pick up the fix.
+- `Preview Result` cannot pass on the current head because `main` moved. Fork and
+  command-authorized previews [validate against live main](systems/previews.md).
+- The change needs something newer on `main`, such as an API, migration or dependency version.
+
+Rerun a check that failed for a transient reason. A preview request, a wish to test against current
+main, or a tidier history does not justify an update. A rollback that re-enables strict freshness
+requires current branches for as long as it is active.
+
+After an update, the new head needs its checks and admission again, including a new review and
+approval for sensitive changes.
+
+To check integration without changing the branch, use a disposable worktree and push nothing from
+it:
+
+```sh
+git fetch origin main
+git merge-tree --write-tree --name-only origin/main <head-SHA>  # exit 1 means conflicts
+git worktree add --detach ../pr-integration <head-SHA>
+git -C ../pr-integration merge --no-ff --no-commit origin/main  # install and test there
+git worktree remove --force ../pr-integration
+```

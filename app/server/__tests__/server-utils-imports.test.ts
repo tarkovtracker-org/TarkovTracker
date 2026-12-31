@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 /**
  * Server routes do NOT get Nuxt's auto-imports for `app/utils/**`.
@@ -44,7 +44,11 @@ const exportedNames = (file: string): string[] => {
 };
 const utilsModules = walk(UTILS_DIR).map((file) => ({
   file,
-  specifier: `@/utils/${file.slice(UTILS_DIR.length + 1).replace(/\.ts$/, '')}`,
+  // Import specifiers always use `/`; `walk` returns native separators.
+  specifier: `@/utils/${file
+    .slice(UTILS_DIR.length + 1)
+    .replaceAll(sep, '/')
+    .replace(/\.ts$/, '')}`,
   names: exportedNames(file),
 }));
 const serverFiles = walk(SERVER_DIR);
