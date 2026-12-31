@@ -106,6 +106,7 @@ export async function queueReports({ github, context }, evidence) {
   return ids.join(',');
 }
 async function selectQueueReports(deps, evidence) {
+  if (!evidence || !deps.github.rest.actions.listWorkflowRunArtifacts) return;
   try {
     const reports = await queueReports(deps, evidence);
     if (reports) {
@@ -120,8 +121,7 @@ export async function selectEvidence({ github, context, core }) {
   try {
     const evidence = await mainEvidence({ github, context });
     core.setOutput('evidence', evidence);
-    if (evidence && github.rest.actions.listWorkflowRunArtifacts)
-      await selectQueueReports({ github, context, core }, evidence);
+    await selectQueueReports({ github, context, core }, evidence);
     core.info(
       evidence
         ? 'Full queue validation confirmed for main at run:attempt ' + evidence
@@ -131,15 +131,17 @@ export async function selectEvidence({ github, context, core }) {
     core.warning('Queue evidence unavailable. Running all checks on main.');
   }
 }
+async function confirmQueueReports(deps, evidence, expectedReports) {
+  if (!expectedReports) return;
+  const reports = await queueReports(deps, evidence);
+  if (reports !== expectedReports)
+    throw new Error('Queue coverage reports changed. Re-run main CI.');
+  deps.core.setOutput('reports', reports);
+}
 export async function confirmEvidence({ github, context, core }, expected, expectedReports = '') {
   const evidence = await mainEvidence({ github, context });
   if (!evidence || evidence !== expected)
     throw new Error('Queue evidence changed. Re-run the full main workflow.');
-  if (expectedReports) {
-    const reports = await queueReports({ github, context }, evidence);
-    if (reports !== expectedReports)
-      throw new Error('Queue coverage reports changed. Re-run main CI.');
-    core.setOutput('reports', reports);
-  }
+  await confirmQueueReports({ github, context, core }, evidence, expectedReports);
   core.setOutput('evidence', evidence);
 }
