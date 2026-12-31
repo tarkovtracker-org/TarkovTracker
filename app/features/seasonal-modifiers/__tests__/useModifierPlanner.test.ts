@@ -226,6 +226,28 @@ describe('seasonal modifier selection persistence', () => {
     expect(localStorage.getItem(key)).toBe(JSON.stringify([drawback.id]));
     planner.close();
   });
+  it('keeps a failed guest save retryable across sign-in and sign-out', async () => {
+    const key = seasonTwoModifiersStorageKey(null);
+    const owner = ref<string | null>(null);
+    const planner = openPlanner(owner);
+    toggle(planner, perk);
+    vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('Storage full', 'QuotaExceededError');
+    });
+    toggle(planner, drawback);
+    expect(planner.saveFailed.value).toBe(true);
+    expect(localStorage.getItem(key)).toBe(JSON.stringify([perk.id]));
+    owner.value = 'user-1';
+    await flushPromises();
+    expect(planner.saveFailed.value).toBe(false);
+    owner.value = null;
+    expect([...planner.selected.value]).toEqual([perk.id, drawback.id]);
+    expect(planner.saveFailed.value).toBe(true);
+    planner.retrySave();
+    expect(localStorage.getItem(key)).toBe(JSON.stringify([perk.id, drawback.id]));
+    expect(planner.saveFailed.value).toBe(false);
+    planner.close();
+  });
   it('lets users retry a failed Clear all with the current plan empty', () => {
     const key = seasonTwoModifiersStorageKey(null);
     const planner = openPlanner();
