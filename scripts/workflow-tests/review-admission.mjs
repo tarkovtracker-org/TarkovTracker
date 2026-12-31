@@ -705,6 +705,25 @@ test('ordinary metadata, non-bot author, foreign branch and extra executable pat
 function simpleLock(version = '1.0.0', name = 'ordinary') {
   return `lockfileVersion: '9.0'\n\nsettings:\n  autoInstallPeers: true\n\nimporters:\n  .:\n    dependencies:\n      ${name}:\n        specifier: ${version}\n        version: ${version}\n\npackages:\n  ${name}@${version}:\n    resolution: {integrity: sha512-AAAA}\n    engines: {node: '>=18'}\n\nsnapshots:\n  ${name}@${version}: {}\n`;
 }
+test('native lock proof tolerates only a deprecation notice on an otherwise untouched record', () => {
+  const untouched =
+    "  leaf@2.0.0:\n    resolution: {integrity: sha512-BBBB}\n    engines: {node: '>=18'}\n";
+  const withLeaf = (lock, record = untouched) =>
+    lock.replace('\nsnapshots:\n', `\n${record}\nsnapshots:\n`) + '\n  leaf@2.0.0: {}\n';
+  const before = withLeaf(simpleLock());
+  const notice = `${untouched}    deprecated: Please use leaf-next instead\n`;
+  const after = (record) => withLeaf(simpleLock('1.0.1'), record);
+  assert.equal(safeLockfileChange(before, after(notice)), true);
+  assert.equal(safeLockfileChange(withLeaf(simpleLock(), notice), after(untouched)), true);
+  for (const record of [
+    notice.replace('sha512-BBBB', 'sha512-CCCC'),
+    notice.replace("node: '>=18'", "node: '>=20'"),
+    `${untouched}    deprecated: |-\n      block notice\n`,
+    `${notice}    hasBin: true\n`,
+    `${notice}    deprecated: second notice\n`,
+  ])
+    assert.equal(safeLockfileChange(before, after(record)), false, record);
+});
 test('native lock proof admits known ordinary patches and refuses auth, major, edges and controls', () => {
   const before = simpleLock();
   const after = simpleLock('1.0.1');

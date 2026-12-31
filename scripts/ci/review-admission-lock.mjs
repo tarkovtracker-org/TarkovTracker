@@ -175,8 +175,18 @@ function safeAddedPackage(next, previous) {
   if (SENSITIVE.test(next.name) || next.peers) return false;
   return (previous.get(next.name) ?? []).some((record) => upgradesPackage(record, next));
 }
+// pnpm copies the registry's deprecation notice into a record whenever it rewrites the lock, so an
+// untouched package can gain one. Only that single-line notice may differ; a block scalar, any
+// other field or the integrity still holds.
+const DEPRECATION = /^ {4}deprecated: (?![|>]).*(?:\n|$)/m;
+function sameRecord(_key, before, after) {
+  return withoutDeprecation(before) === withoutDeprecation(after);
+}
+function withoutDeprecation(body) {
+  return body.replace(DEPRECATION, '').replace(/\n$/, '');
+}
 function samePackages(before, after) {
-  if (!unchangedCommon(before, after, (_key, old, next) => old === next)) return false;
+  if (!unchangedCommon(before, after, sameRecord)) return false;
   const { removed, added } = changedRecords(before, after);
   if (removed.some(([key]) => SENSITIVE.test(identity(key).name))) return false;
   const previous = byName(before, knownIdentity);
