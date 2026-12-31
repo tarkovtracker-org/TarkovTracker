@@ -312,13 +312,10 @@ the accepting aggregator version ships in the same change that activates the job
 
 ### Preview concurrency
 
-Native queue previews share `pages-preview-lifecycle` with `queue: max` and
-`cancel-in-progress: false` through upload, smoke and authoritative result publication. Ordinary
-PR, fork and release previews use `preview-ci-<CI run id>` instead, so an unapproved fork cannot
-occupy the queue lock. Ordinary previews keep `single` pending capacity and cancel an earlier
-request for the same CI run. The trusted requester sets the boolean `queue` input from
-authenticated CI metadata; planning rejects either profile mismatch before entering an
-environment approval wait, and upload verifies it again against the live CI event.
+Ordinary PR, fork and release previews take a separate lock from native queue previews, so an
+unapproved fork cannot block the queue. [`preview.yml`](../../.github/workflows/preview.yml) owns
+the lock names, capacity and cancellation settings. Planning rejects a queue profile that does not
+match authenticated CI metadata before any environment approval wait, and upload checks it again.
 
 No workflow deletes old Pages preview deployments.
 
