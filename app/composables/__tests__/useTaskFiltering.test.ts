@@ -87,6 +87,18 @@ const createTasks = (): Task[] => [
     ],
   },
 ];
+type Filtering = Awaited<ReturnType<typeof setup>>['taskFiltering'];
+/** Badge totals by map, without the any-map and per-member detail. */
+const mapTotals = (
+  taskFiltering: Filtering,
+  ...args: Parameters<Filtering['calculateMapTaskCounts']>
+) =>
+  Object.fromEntries(
+    Object.entries(taskFiltering.calculateMapTaskCounts(...args)).map(([id, { total }]) => [
+      id,
+      total,
+    ])
+  );
 const createProgressStore = () => ({
   visibleTeamStores: { self: {} } as Record<string, Record<string, unknown>>,
   tasksCompletions: {
@@ -155,6 +167,9 @@ const createPreferencesStore = () => ({
   getTaskUserView: 'self',
   getTaskSecondaryView: 'available',
   getPinnedTaskIds: [] as string[],
+  getHiddenTaskIds: [] as string[],
+  getTaskPrimaryView: 'all',
+  teamHide: {} as Record<string, boolean>,
 });
 const createTarkovStore = () => ({
   getPrestigeLevel: () => 0,
@@ -464,12 +479,11 @@ describe('useTaskFiltering', () => {
     const traderCounts = taskFiltering.calculateTraderCounts('self', 'all');
     expect(traderCounts['trader-1']).toBe(2);
     expect(traderCounts['trader-2']).toBe(1);
-    const mapCounts = taskFiltering.calculateMapTaskTotals(
+    const mapCounts = mapTotals(
+      taskFiltering,
       [{ id: 'map-1', mergedIds: ['map-1'] }],
       metadataStore.tasks,
-      false,
-      'self',
-      'available'
+      { hideGlobalTasks: false, userView: 'self', secondaryView: 'available' }
     );
     expect(mapCounts['map-1']).toBe(1);
   });
@@ -865,40 +879,34 @@ describe('useTaskFiltering', () => {
       expect(withoutHiding.length - withHiding.length).toBe(1);
     });
   });
-  describe('calculateMapTaskTotals with global tasks', () => {
+  describe('calculateMapTaskCounts with global tasks', () => {
     it('includes global tasks in map counts when hideGlobalTasks is false', async () => {
       const { taskFiltering, metadataStore } = await setup();
       const mergedMaps = [
         { id: 'map-1', mergedIds: ['map-1'] },
         { id: 'map-2', mergedIds: ['map-2'] },
       ];
-      const counts = taskFiltering.calculateMapTaskTotals(
-        mergedMaps,
-        metadataStore.tasks,
-        false,
-        'self',
-        'available'
-      );
+      const counts = mapTotals(taskFiltering, mergedMaps, metadataStore.tasks, {
+        hideGlobalTasks: false,
+        userView: 'self',
+        secondaryView: 'available',
+      });
       expect(counts['map-1']).toBeGreaterThanOrEqual(1);
       expect(counts['map-2']).toBeGreaterThanOrEqual(1);
     });
     it('excludes global tasks from map counts when hideGlobalTasks is true', async () => {
       const { taskFiltering, metadataStore } = await setup();
       const mergedMaps = [{ id: 'map-1', mergedIds: ['map-1'] }];
-      const countsWithGlobal = taskFiltering.calculateMapTaskTotals(
-        mergedMaps,
-        metadataStore.tasks,
-        false,
-        'self',
-        'available'
-      );
-      const countsWithoutGlobal = taskFiltering.calculateMapTaskTotals(
-        mergedMaps,
-        metadataStore.tasks,
-        true,
-        'self',
-        'available'
-      );
+      const countsWithGlobal = mapTotals(taskFiltering, mergedMaps, metadataStore.tasks, {
+        hideGlobalTasks: false,
+        userView: 'self',
+        secondaryView: 'available',
+      });
+      const countsWithoutGlobal = mapTotals(taskFiltering, mergedMaps, metadataStore.tasks, {
+        hideGlobalTasks: true,
+        userView: 'self',
+        secondaryView: 'available',
+      });
       expect(countsWithGlobal['map-1']).toBeGreaterThan(countsWithoutGlobal['map-1'] ?? 0);
     });
     it('adds same global count to all maps', async () => {
@@ -907,13 +915,11 @@ describe('useTaskFiltering', () => {
         { id: 'map-1', mergedIds: ['map-1'] },
         { id: 'map-other', mergedIds: ['map-other'] },
       ];
-      const counts = taskFiltering.calculateMapTaskTotals(
-        mergedMaps,
-        metadataStore.tasks,
-        false,
-        'self',
-        'available'
-      );
+      const counts = mapTotals(taskFiltering, mergedMaps, metadataStore.tasks, {
+        hideGlobalTasks: false,
+        userView: 'self',
+        secondaryView: 'available',
+      });
       expect(counts['map-other']).toBeGreaterThanOrEqual(1);
     });
     it('does not double-count global tasks with non-map objective map tags', async () => {
@@ -924,12 +930,11 @@ describe('useTaskFiltering', () => {
         factionName: 'Any',
         objectives: [{ id: 'obj-exp', type: 'experience', maps: [{ id: 'map-1' }] }],
       };
-      const counts = taskFiltering.calculateMapTaskTotals(
+      const counts = mapTotals(
+        taskFiltering,
         [{ id: 'map-1', mergedIds: ['map-1'] }],
         [taskWithNonMapObjectiveMaps],
-        false,
-        'self',
-        'all'
+        { hideGlobalTasks: false, userView: 'self', secondaryView: 'all' }
       );
       expect(counts['map-1']).toBe(1);
     });
@@ -952,7 +957,12 @@ describe('useTaskFiltering', () => {
         { id: 'other' },
       ];
       const count = (hideCompleted = false) =>
-        taskFiltering.calculateMapTaskTotals(maps, [task], false, 'self', 'all', hideCompleted);
+        mapTotals(taskFiltering, maps, [task], {
+          hideGlobalTasks: false,
+          userView: 'self',
+          secondaryView: 'all',
+          hideCompleted,
+        });
       expect(count()).toEqual({ merged: 1, day: 1, night: 1, other: 0 });
       progressStore.objectiveCompletions.day = { self: true };
       expect(count(true)).toEqual({ merged: 1, day: 0, night: 1, other: 0 });
@@ -963,25 +973,143 @@ describe('useTaskFiltering', () => {
       const { taskFiltering, metadataStore, progressStore } = await setup();
       progressStore.objectiveCompletions['obj-map'] = { self: true };
       const mergedMaps = [{ id: 'map-1', mergedIds: ['map-1'] }];
-      const countsWithoutHiding = taskFiltering.calculateMapTaskTotals(
-        mergedMaps,
-        metadataStore.tasks,
-        false,
-        'self',
-        'available',
-        false
-      );
-      const countsWithHiding = taskFiltering.calculateMapTaskTotals(
-        mergedMaps,
-        metadataStore.tasks,
-        false,
-        'self',
-        'available',
-        true
-      );
+      const countsWithoutHiding = mapTotals(taskFiltering, mergedMaps, metadataStore.tasks, {
+        hideGlobalTasks: false,
+        userView: 'self',
+        secondaryView: 'available',
+        hideCompleted: false,
+      });
+      const countsWithHiding = mapTotals(taskFiltering, mergedMaps, metadataStore.tasks, {
+        hideGlobalTasks: false,
+        userView: 'self',
+        secondaryView: 'available',
+        hideCompleted: true,
+      });
       expect(countsWithoutHiding['map-1']).toBeGreaterThan(countsWithHiding['map-1'] ?? 0);
       expect(countsWithoutHiding['map-1']! - countsWithHiding['map-1']!).toBe(1);
     });
+  });
+});
+describe('map badge and status counts', () => {
+  const mapTask = (id: string, mapIds: string[]): Task => ({
+    id,
+    name: id,
+    factionName: 'Any',
+    objectives: mapIds.map((mapId) => ({
+      id: `${id}-${mapId}`,
+      type: 'mark',
+      maps: [{ id: mapId }],
+    })),
+  });
+  const anyMapTask: Task = {
+    id: 'any-map',
+    name: 'Any map',
+    factionName: 'Any',
+    objectives: [{ id: 'kills', type: 'shoot' }],
+  };
+  const unmappedTask: Task = {
+    id: 'hand-in',
+    name: 'Hand in',
+    factionName: 'Any',
+    objectives: [{ id: 'level', type: 'traderLevel' }],
+  };
+  const tasks = [
+    mapTask('both', ['customs', 'woods']),
+    mapTask('customs-only', ['customs']),
+    mapTask('elsewhere', ['unlisted']),
+    anyMapTask,
+    unmappedTask,
+  ];
+  const maps = [{ id: 'customs' }, { id: 'woods', mergedIds: ['woods', 'woods-night'] }];
+  const setupCounts = async (unlocked: Record<string, string[]>) => {
+    const context = await setup();
+    context.metadataStore.tasks = tasks;
+    context.progressStore.unlockedTasks = Object.fromEntries(
+      tasks.map(({ id }) => [
+        id,
+        Object.fromEntries((unlocked[id] ?? []).map((member) => [member, true])),
+      ])
+    );
+    const members = [...new Set(['self', ...Object.values(unlocked).flat()])];
+    context.progressStore.visibleTeamStores = Object.fromEntries(members.map((id) => [id, {}]));
+    context.progressStore.playerFaction = Object.fromEntries(members.map((id) => [id, 'USEC']));
+    return context;
+  };
+  const everythingFor = (...members: string[]) =>
+    Object.fromEntries(tasks.map(({ id }) => [id, members]));
+  const options = { hideGlobalTasks: false, userView: 'self', secondaryView: 'available' } as const;
+  it('counts a quest on several maps once in the status total and leaves unmapped quests out', async () => {
+    const { taskFiltering } = await setupCounts(everythingFor('self'));
+    const { customs, woods } = taskFiltering.calculateMapTaskCounts(maps, tasks, options);
+    expect(customs).toEqual({ total: 3, anyMap: 1, members: [] });
+    expect(woods).toEqual({ total: 2, anyMap: 1, members: [] });
+    const status = taskFiltering.calculateMapStatusCounts(maps, tasks, options);
+    expect(status.available).toBe(3);
+    expect(taskFiltering.calculateStatusCounts('self').available).toBe(5);
+    expect(status).toMatchObject({ all: 3, locked: 0, completed: 0, failed: 0 });
+  });
+  it('follows the any-map, finished-here and hidden-quest filters in badges and totals', async () => {
+    const { taskFiltering, progressStore, preferencesStore } = await setupCounts(
+      everythingFor('self')
+    );
+    const count = (extra: object) => ({
+      badge: taskFiltering.calculateMapTaskCounts(maps, tasks, { ...options, ...extra }).customs!
+        .total,
+      status: taskFiltering.calculateMapStatusCounts(maps, tasks, { ...options, ...extra })
+        .available,
+    });
+    expect(count({ hideGlobalTasks: true })).toEqual({ badge: 2, status: 2 });
+    progressStore.objectiveCompletions['both-customs'] = { self: true };
+    // Finished on Customs but still open on Woods, so only the Customs badge drops it.
+    expect(count({ hideCompleted: true })).toEqual({ badge: 2, status: 3 });
+    progressStore.objectiveCompletions['both-woods'] = { self: true };
+    expect(count({ hideCompleted: true })).toEqual({ badge: 2, status: 2 });
+    preferencesStore.getHiddenTaskIds = ['customs-only'];
+    expect(count({})).toEqual({ badge: 2, status: 2 });
+  });
+  it('counts a shared quest once in the total and once for each member who needs it', async () => {
+    const { taskFiltering, preferencesStore } = await setupCounts({
+      both: ['self', 'mate'],
+      'customs-only': ['self'],
+      'any-map': ['mate'],
+    });
+    preferencesStore.getTaskUserView = 'all';
+    const team = { ...options, userView: 'all' };
+    const { customs, woods } = taskFiltering.calculateMapTaskCounts(maps, tasks, team);
+    expect(customs).toEqual({
+      total: 3,
+      anyMap: 1,
+      members: [
+        { id: 'self', count: 2 },
+        { id: 'mate', count: 2 },
+      ],
+    });
+    expect(woods!.members).toEqual([
+      { id: 'self', count: 1 },
+      { id: 'mate', count: 2 },
+    ]);
+    expect(taskFiltering.calculateMapStatusCounts(maps, tasks, team).available).toBe(3);
+  });
+  it('leaves you out of the combined list and counts once you hide yourself', async () => {
+    const { taskFiltering, preferencesStore } = await setupCounts({
+      both: ['self', 'mate'],
+      'customs-only': ['self'],
+      'any-map': ['mate'],
+    });
+    preferencesStore.getTaskUserView = 'all';
+    preferencesStore.teamHide = { self: true };
+    const team = { ...options, userView: 'all' };
+    const { customs } = taskFiltering.calculateMapTaskCounts(maps, tasks, team);
+    expect(customs).toEqual({ total: 2, anyMap: 1, members: [] });
+    expect(
+      taskFiltering
+        .filterTasksForAllUsers(tasks, 'available')
+        .map(({ id, neededBy }) => [id, neededBy])
+    ).toEqual([
+      ['both', ['mate']],
+      ['any-map', ['mate']],
+    ]);
+    expect(taskFiltering.calculateStatusCounts('all').available).toBe(2);
   });
 });
 describe('useTaskFiltering filter stages', () => {

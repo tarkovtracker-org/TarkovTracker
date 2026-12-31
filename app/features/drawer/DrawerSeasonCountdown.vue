@@ -11,7 +11,7 @@
   import { ACTIVE_SEASON } from '@/utils/constants';
   import { getActiveSeasonTimeRemaining, type SeasonTimeRemaining } from '@/utils/season';
   /** Time left in the active season, shown in every game mode. */
-  const { t } = useI18n({ useScope: 'global' });
+  const { locale, t } = useI18n({ useScope: 'global' });
   const now = useNow({ interval: 60_000 });
   const seasonCountdownLabel = (remaining: SeasonTimeRemaining): string => {
     if (remaining.expired) {
@@ -45,6 +45,10 @@
     const iso = ACTIVE_SEASON.endsAt;
     const remaining = getActiveSeasonTimeRemaining(now.value.getTime());
     if (!iso || !remaining) return null;
-    return { iso, date: new Date(iso).toLocaleString(), label: seasonCountdownLabel(remaining) };
+    return {
+      iso,
+      date: new Date(iso).toLocaleString(locale.value),
+      label: seasonCountdownLabel(remaining),
+    };
   });
 </script>

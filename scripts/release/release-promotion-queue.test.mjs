@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { queueOperations, queueReleasePromotion } from './release-promotion-queue.mjs';
 import { candidateEvidence } from './release-promotion.mjs';
@@ -16,6 +17,7 @@ vi.mock('../ci/review-admission-binding.mjs', async (original) => ({
 const { requireReviewAdmission, readAdmissionArchive } = await import(
   new URL('../ci/review-admission-binding.mjs', import.meta.url)
 );
+const enqueueHelper = fileURLToPath(new URL('../ci/enqueue-pr-cli.mjs', import.meta.url));
 const head = 'b'.repeat(40),
   source = 'a'.repeat(40);
 beforeEach(() => vi.clearAllMocks());
@@ -425,7 +427,7 @@ it('CLI operations use trusted policy and guarded native enqueue without auto-me
   operations.submit(901, head, 'queue');
   expect(execFileSync.mock.calls[1][0]).toBe(process.execPath);
   const [helper, ...args] = execFileSync.mock.calls[1][1];
-  expect(helper).toMatch(/\/ci\/enqueue-pr-cli\.mjs$/);
+  expect(helper).toBe(enqueueHelper);
   expect(args).toEqual(['owner/repo', '901', head]);
   expect(
     execFileSync.mock.calls
@@ -446,7 +448,7 @@ it('strict-queue uses the same guarded native enqueue while freshness coexists',
   const operations = queueOperations({ owner: 'owner', repo: 'repo' });
   operations.submit(901, head, 'strict-queue');
   expect(execFileSync.mock.calls[0][0]).toBe(process.execPath);
-  expect(execFileSync.mock.calls[0][1][0]).toMatch(/\/ci\/enqueue-pr-cli\.mjs$/);
+  expect(execFileSync.mock.calls[0][1][0]).toBe(enqueueHelper);
   expect(execFileSync.mock.calls[0][1].slice(1)).toEqual(['owner/repo', '901', head]);
 });
 it('consumes the PR-head receipt alongside its queue-head receipt without re-enqueueing the group', async () => {

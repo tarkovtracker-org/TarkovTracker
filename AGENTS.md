@@ -6,6 +6,10 @@ contributors may not load shared global rules, so two baselines stay here: prese
 worktree changes, and get explicit authorization before production deploys and destructive actions.
 Merges follow the merge class below.
 
+Without write access, or when helping someone contribute from a fork, follow the
+[AI contributor playbook](docs/ai-contributor-playbook.md). The merge, self-admission, Codex review
+and production instructions below are for maintainers.
+
 ## Project map
 
 - [Domain map](docs/domain-map.md): owning stores, helpers, features, and server endpoints.

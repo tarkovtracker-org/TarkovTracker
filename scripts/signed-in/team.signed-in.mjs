@@ -1,7 +1,7 @@
-import catalog from './factory.json' with { type: 'json' };
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
+import catalog from './factory.json' with { type: 'json' };
 import { APP_ORIGIN, SUPABASE_ORIGIN, assertLocalSupabase } from './targets.mjs';
 assertLocalSupabase();
 test.skip(process.env.SIGNED_IN_TEAMS !== '1', 'Requires disposable team Edge Functions.');
@@ -259,10 +259,14 @@ async function openFactory(page) {
     };
   }, objectives);
   await page.goto('/tasks/maps?map=55f2d3fd4bdc2d5f408b4567');
-  const filter = page.locator('[aria-label^="Show progress for"]:visible').first();
+  const filter = page.locator('[data-testid="task-team-filter"]:visible').first();
   await filter.click({ timeout: 45000 });
-  await page.getByText('Whole team', { exact: true }).last().click();
-  await expect(filter).toHaveAttribute('aria-label', 'Show progress for Whole team');
+  // A team's maps show everyone until someone is hidden.
+  const members = page.locator('button[data-member]:visible');
+  await expect(members.first()).toBeVisible();
+  expect(await members.count()).toBeGreaterThan(1);
+  for (const member of await members.all())
+    await expect(member).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => state(page)).toEqual([true, true]);
   for (const t of tasks) await expect(page.locator(`[data-task-id="${t}"]`)).toBeVisible();
 }

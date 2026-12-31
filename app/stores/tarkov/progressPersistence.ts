@@ -1,7 +1,10 @@
 import { hasMaterializedProgress } from '@tarkovtracker/progress-contracts/modeProgress';
 import {
   beginAcknowledgement,
+  invalidateAcknowledgedMetadata,
   invalidateAcknowledgedModes,
+  isMetadataAcknowledged,
+  recordAcknowledgedMetadata,
   selectChangedModes,
   type ModeProgressMap,
   type ProgressSyncSnapshot,
@@ -168,6 +171,11 @@ const enqueueProgressSync = <T>(userId: string, send: () => Promise<T>): Promise
   });
   return result;
 };
+/** A dispatched write leaves its modes and the account metadata uncertain until acknowledged. */
+const invalidateBaseline = (userId: string, modes: ModeProgressMap): void => {
+  invalidateAcknowledgedModes(userId, modes);
+  invalidateAcknowledgedMetadata(userId);
+};
 type ProgressMutation<TResult> = {
   expected: ProgressSyncSnapshot;
   modes: ModeProgressMap;
@@ -182,12 +190,12 @@ const sendProgressMutation = async <TResult extends { error: unknown }>(
 ): Promise<TResult | { error: typeof SPLIT_SYNC_INTERRUPTED }> => {
   const isCurrent = () => sync.isCurrent() && mutation.canContinue();
   if (!isCurrent()) return { error: SPLIT_SYNC_INTERRUPTED };
-  invalidateAcknowledgedModes(userId, mutation.modes);
+  invalidateBaseline(userId, mutation.modes);
   let result: TResult;
   try {
     result = await mutation.send();
   } finally {
-    invalidateAcknowledgedModes(userId, mutation.modes);
+    invalidateBaseline(userId, mutation.modes);
   }
   if (!mutation.canContinue()) return { error: SPLIT_SYNC_INTERRUPTED };
   if (result.error) return result;
@@ -209,6 +217,15 @@ export const executeProgressMutation = <TResult extends { error: unknown }>(
     }
   });
 };
+/** Only a response that reports the stored UID proves the whole metadata row. */
+const acknowledgeMetadata = (userId: string, payload: ProgressSyncPayload, data: unknown): void => {
+  if (!isRecord(data) || !Object.hasOwn(data, 'tarkov_uid')) return;
+  recordAcknowledgedMetadata(userId, {
+    currentGameMode: payload.current_game_mode,
+    gameEdition: payload.game_edition,
+    tarkovUid: sanitizeTarkovUid(data.tarkov_uid),
+  });
+};
 const sendModeBatch = async <TError>(
   client: ProgressSyncClient<TError>,
   userId: string,
@@ -218,7 +235,7 @@ const sendModeBatch = async <TError>(
 ): Promise<ProgressSyncResult<TError>> => {
   if (!sync.isCurrent()) return { error: SPLIT_SYNC_INTERRUPTED };
   sync.beginBatch();
-  invalidateAcknowledgedModes(userId, batch);
+  invalidateBaseline(userId, batch);
   let result: { data?: unknown; error: TError };
   try {
     result = await client.rpc('sync_user_game_mode_progress', {
@@ -231,7 +248,7 @@ const sendModeBatch = async <TError>(
   } finally {
     // Realtime or a fresh same-account startup may have seeded a baseline during the request.
     // An uncertain/stale result must not leave that copy looking acknowledged.
-    invalidateAcknowledgedModes(userId, batch);
+    invalidateBaseline(userId, batch);
   }
   // A newer write may supersede this snapshot, but a reset ends its ownership entirely.
   const tarkovUidConflict = sync.isOwned()
@@ -243,7 +260,9 @@ const sendModeBatch = async <TError>(
   if (isRecord(result.data) && Object.hasOwn(result.data, 'tarkov_uid')) {
     sync.acceptUid(sanitizeTarkovUid(result.data.tarkov_uid), result.data.metadata_write_id);
   }
-  return sync.isCurrent() ? { ...result, tarkovUidConflict } : { error: SPLIT_SYNC_INTERRUPTED };
+  if (!sync.isCurrent()) return { error: SPLIT_SYNC_INTERRUPTED };
+  if (!result.error) acknowledgeMetadata(userId, payload, result.data);
+  return { ...result, tarkovUidConflict };
 };
 type BatchSync<TError> = {
   client: ProgressSyncClient<TError>;
@@ -337,6 +356,15 @@ const finishProgressBatches = async <TError>(ctx: BatchSync<TError>) => {
     tarkovUidConflict: ctx.tarkovUidConflict ?? metadata?.tarkovUidConflict,
   };
 };
+/** The server already holds every mode and the account metadata, so a request changes nothing. */
+const isAlreadySaved = <TError>({ userId, payload, sync, modes }: BatchSync<TError>): boolean =>
+  Object.keys(modes).length === 0 &&
+  sync.isCurrent() &&
+  isMetadataAcknowledged(userId, {
+    currentGameMode: payload.current_game_mode,
+    gameEdition: payload.game_edition,
+    tarkovUid: payload.tarkov_uid,
+  });
 const sendProgressBatches = async <TError>(
   client: ProgressSyncClient<TError>,
   userId: string,
@@ -344,6 +372,7 @@ const sendProgressBatches = async <TError>(
   sync: ProgressAcknowledgement
 ): Promise<ProgressSyncResult<TError>> => {
   const ctx = createBatchSync(client, userId, payload, sync);
+  if (isAlreadySaved(ctx)) return { error: null as TError };
   for (const batch of ctx.batches) {
     ctx.result = await readBatchResult(ctx, batch);
     ctx.tarkovUidConflict ??= ctx.result.tarkovUidConflict;
@@ -354,7 +383,8 @@ const sendProgressBatches = async <TError>(
 /**
  * Sends account metadata plus only the modes the server does not already hold; the RPC keeps
  * any omitted mode as stored. Acknowledged modes become the baseline for the next sync, so after
- * a failed or interrupted split only the unacknowledged modes are resent.
+ * a failed or interrupted split only the unacknowledged modes are resent. When the server is known
+ * to hold every mode and the metadata, this succeeds without a request.
  */
 export const sendProgressSync = async <TError>(
   client: ProgressSyncClient<TError>,

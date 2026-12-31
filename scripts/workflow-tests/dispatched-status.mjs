@@ -25,7 +25,7 @@ function assertStatusBoundary(workflow) {
   const proof = jobBlock(workflow, 'confirmation');
   assert.match(
     proof,
-    /^ {4}if: github\.event_name == 'push' && needs\.changes\.outputs\.main_evidence != ''$/m
+    /github\.event_name == 'push' &&\n\s+needs\.changes\.outputs\.main_evidence != '' &&/
   );
   assert.deepEqual(
     permissionsBlock(proof, '    ')
@@ -47,7 +47,7 @@ function assertStatusBoundary(workflow) {
   assert.match(recheck, /^ {8}uses: actions\/github-script@[a-f0-9]{40}(?: +#[^\n]*)?$/m);
   assert.match(
     recheck,
-    /^ {12}await confirmEvidence\(\{ github, context, core \}, process\.env\.EXPECTED_QUEUE_RUN\);$/m
+    /^ {12}await confirmEvidence\(\{ github, context, core \}, process\.env\.EXPECTED_QUEUE_RUN, process\.env\.EXPECTED_QUEUE_REPORTS\);$/m
   );
   const validator = workflowStep(job, 'Require all selected jobs to succeed');
   assert.match(validator, /^ {8}id: validation$/m);

@@ -177,7 +177,6 @@ jobs:
           # Socket Security vets new and changed packages for supply-chain risk.
           expected_checks=(
             "CI Result|15368"
-            "PR Meta|15368"
             "Socket Security: Pull Request Alerts|156372"
           )
           expected_statuses=(

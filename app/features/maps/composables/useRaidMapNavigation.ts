@@ -1,4 +1,4 @@
-import { useStorage } from '@vueuse/core';
+import { useDocumentVisibility, useStorage } from '@vueuse/core';
 import { raidMapTrigger, type RaidMapFollowMode } from '@/features/maps/utils/raidMapFollow';
 import { logger } from '@/utils/logger';
 import { getQueryString, queueQueryWrite } from '@/utils/routeHelpers';
@@ -19,7 +19,8 @@ function openRaidMap(router: Router, route: RouteLocationNormalizedLoaded, map: 
 }
 function allowsRaidNavigation(path: string, mode: RaidMapFollowMode) {
   // Visibility, not focus: the tracker can be visible on a second monitor during play.
-  if (mode === 'screenshot') return !document.hidden;
+  if (document.hidden) return false;
+  if (mode === 'screenshot') return true;
   return path === '/' || resolveTaskRouteView(path) === 'maps';
 }
 export function useRaidMapNavigation(
@@ -58,11 +59,27 @@ export function useRaidMapNavigation(
       resolveTaskRouteView(route.path) === 'maps' ? undefined : await prepareMapEntry?.(id);
     if (!stillCurrent()) {
       clearHandoff?.();
-      return;
+      return false;
     }
     mapPanelExpanded.value = true;
     const failure = await openRaidMap(router, route, id);
     if (!failure) clearHandoff?.();
+    return true;
+  }
+  // The game often covers the browser, which hides the tab. An event that lands then waits for the
+  // tab to be seen again, and is dropped if the raid or its latest event has moved on.
+  let waitingEvent: string | null = null;
+  /** The event this tab claimed but could not act on before it was hidden. */
+  let claimedEvent: string | null = null;
+  function holdIfHidden(event: string) {
+    if (!document.hidden || event !== trigger.value) return;
+    waitingEvent = event;
+    claimedEvent = event;
+  }
+  function claimEvent(event: string) {
+    const isClaimed = claimedEvent === event;
+    claimedEvent = null;
+    return isClaimed || session.consumeMapTrigger(event);
   }
   function enqueueNavigation(path: string, expectedTrigger: string, targetMapId: string) {
     const stillCurrent = () =>
@@ -71,24 +88,32 @@ export function useRaidMapNavigation(
       mapId.value === targetMapId &&
       allowsRaidNavigation(path, session.autoSwitchMode.value);
     void queueQueryWrite(async () => {
-      if (stillCurrent()) await revealRaidMap(router.currentRoute.value, targetMapId, stillCurrent);
+      const opened =
+        stillCurrent() &&
+        (await revealRaidMap(router.currentRoute.value, targetMapId, stillCurrent));
+      if (!opened) holdIfHidden(expectedTrigger);
     }).catch((error) => logger.error('[Raid map] Failed to open the active map:', error));
   }
   function navigateIfAllowed(event: string, id: string) {
     const { path } = router.currentRoute.value;
-    if (
-      allowsRaidNavigation(path, session.autoSwitchMode.value) &&
-      session.consumeMapTrigger(event)
-    ) {
+    if (allowsRaidNavigation(path, session.autoSwitchMode.value) && claimEvent(event)) {
       enqueueNavigation(path, event, id);
     }
   }
   watch(
     [trigger, mapId],
     ([event, id]) => {
+      waitingEvent = document.hidden ? event : null;
       if (!event || !id) return;
       navigateIfAllowed(event, id);
     },
     { flush: 'post' }
   );
+  const visibility = useDocumentVisibility();
+  watch(visibility, (state) => {
+    if (state !== 'visible' || !waitingEvent) return;
+    const event = waitingEvent;
+    waitingEvent = null;
+    if (event === trigger.value && mapId.value) navigateIfAllowed(event, mapId.value);
+  });
 }

@@ -1,14 +1,5 @@
 name: Link Check
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'docs/**/*.md'
-      - '*.md'
-      - 'public/llms.txt'
-      - '.github/lychee.toml'
-      - '.github/lychee.llms.toml'
-      - '.github/workflows/link-check.yml'
   schedule:
     - cron: '0 0 * * 0' # Weekly on Sunday at midnight UTC
   workflow_dispatch:

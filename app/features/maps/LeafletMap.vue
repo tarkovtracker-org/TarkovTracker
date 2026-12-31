@@ -6,132 +6,92 @@
     :class="{ 'flex h-full min-h-0 flex-col': props.fill }"
     @pointerdown.capture="focusMapSurface"
   >
-    <div
+    <MapUnavailable
       v-if="isMapUnavailable"
-      class="bg-surface-900 flex w-full flex-col items-center justify-center rounded"
-      :class="{ 'min-h-0 flex-1': props.fill, 'h-100 sm:h-125 lg:h-150': !props.fill }"
+      :map-name="unavailableMapName"
+      :class="mapHeightClass"
       :style="mapHeightStyle"
-    >
-      <UIcon name="i-mdi-map-marker-off" class="text-surface-500 mb-4 h-16 w-16" />
-      <h3 class="text-surface-300 mb-2 text-lg font-semibold">
-        {{ t('maps.not_available_title') }}
-      </h3>
-      <p class="text-surface-500 max-w-md text-center text-sm">
-        {{ t('maps.not_available_description', { mapName: unavailableMapName }) }}
-      </p>
-    </div>
+    />
     <template v-else>
       <div
         data-map-controls
-        class="pointer-events-none absolute inset-2 z-1000 flex flex-wrap content-start items-start justify-between gap-2 @max-[30rem]:static @max-[30rem]:mb-2"
+        class="pointer-events-none absolute inset-2 z-1000 flex items-start justify-between gap-2 @max-[30rem]:relative @max-[30rem]:inset-auto @max-[30rem]:z-1002 @max-[30rem]:mb-2 @max-[30rem]:flex-wrap @max-[30rem]:gap-1.5"
       >
-        <MapFloorControl
-          v-if="hasMultipleFloors"
-          v-model:current-floor-only="currentFloorOnly"
-          :floors="floors"
-          :groups="floorGroups"
-          :selected-floor="selectedFloor"
-          @select="setFloor"
-        />
         <div
-          class="pointer-events-none order-first ml-auto flex max-h-full min-h-0 max-w-full items-start justify-end gap-2 @max-[30rem]:w-full @max-[30rem]:flex-col @max-[30rem]:items-stretch @min-[30rem]:order-last @min-[30rem]:h-full"
+          ref="leftColumnRef"
+          class="flex h-full min-h-0 max-w-full shrink-0 flex-col items-start gap-2 @max-[30rem]:contents"
         >
           <div
-            class="bg-surface-850/95 border-line-subtle pointer-events-auto flex shrink-0 items-center gap-1 rounded-lg border p-1 shadow-lg @max-[30rem]:self-end"
+            v-if="hasMultipleFloors || basemap"
+            class="bg-surface-850/95 border-line-subtle pointer-events-auto flex max-h-[55%] shrink-0 flex-col gap-1.5 rounded-lg border p-1.5 shadow-lg @max-[30rem]:max-h-none @max-[30rem]:max-w-full"
+            data-testid="map-view-controls"
+          >
+            <MapFloorControl
+              v-if="hasMultipleFloors"
+              v-model:current-floor-only="currentFloorOnly"
+              :floors="floors"
+              :groups="floorGroups"
+              :selected-floor="selectedFloor"
+              @select="setFloor"
+            />
+            <MapBasemapControl v-if="basemap" v-bind="basemap" @select="setSatellitePreferred" />
+          </div>
+          <MapRail
+            v-model:scroll-offsets="railScrollOffsets"
+            :active="railView"
+            :panel-id="railPanelId"
+            :quests="props.questCount"
+            :layers="layerCount"
+            @toggle="toggleRailView"
+            @close="closeRailPanel"
+          >
+            <template #quests><slot name="quests" /></template>
+            <template #layers>
+              <MapLayersPanel
+                :groups="layerGroups"
+                :state="getLayerGroupState(allLayers)"
+                :boss-spawns="props.map.bossSpawns"
+                :selected-story-id="selectedStoryId"
+                @locate-story="locateStory"
+                @toggle="toggleLayer"
+                @toggle-group="toggleLayers($event.items)"
+                @toggle-all="toggleLayers(allLayers)"
+              />
+            </template>
+          </MapRail>
+        </div>
+        <div
+          class="relative flex h-full min-h-0 shrink-0 flex-col items-end gap-2 @max-[30rem]:ml-auto @max-[30rem]:contents"
+        >
+          <div
+            class="bg-surface-850/95 border-line-subtle pointer-events-auto flex shrink-0 items-center gap-1 rounded-lg border p-1 shadow-lg @max-[30rem]:ml-auto"
             data-testid="map-toolbar"
           >
             <MapRaidPositionControl :session="props.raidPosition" />
-            <div class="flex items-center gap-1">
-              <AppTooltip
-                :text="t('maps.help.title')"
-                :disabled="mapHelpOpen"
-                :content="{ side: 'bottom' }"
-              >
-                <UPopover
-                  v-model:open="mapHelpOpen"
-                  arrow
-                  :content="{ align: 'end', side: 'bottom', sideOffset: 8 }"
-                  @update:open="onHelpOpenChange"
-                >
-                  <button
-                    ref="helpTrigger"
-                    type="button"
-                    data-testid="map-help-toggle"
-                    :aria-label="t('maps.help.title')"
-                    class="focus-visible:ring-primary-400 focus-visible:ring-offset-surface-850 relative flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
-                    :class="helpToggleClass"
-                  >
-                    <span
-                      v-if="!mapHelpSeen"
-                      data-testid="map-help-unseen-dot"
-                      class="bg-primary-400 absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full"
-                    />
-                    <UIcon name="i-mdi-help-circle-outline" class="h-4 w-4" />
-                  </button>
-                  <template #content>
-                    <MapHelpContent
-                      :has-multiple-floors="hasMultipleFloors"
-                      :input-preferences="mapInput"
-                      :resizable="!props.fill"
-                    />
-                  </template>
-                </UPopover>
-              </AppTooltip>
-            </div>
-          </div>
-          <div
-            v-if="layerGroups.length > 0"
-            data-testid="map-options"
-            class="bg-surface-850/95 border-line-subtle pointer-events-auto flex min-h-0 max-w-full flex-col overflow-hidden rounded-lg border shadow-lg @max-[30rem]:w-full"
-            :class="{ 'w-80 @min-[30rem]:h-full': isLayersPanelOpen }"
-          >
-            <button
-              type="button"
-              data-testid="map-layers-toggle"
-              :aria-expanded="isLayersPanelOpen"
-              :aria-controls="layersPanelId"
-              class="focus-visible:ring-primary-400 text-surface-100 hover:bg-state-hover flex h-10 w-full shrink-0 items-center gap-2 px-3 text-left text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset"
-              :class="{ 'border-line-subtle border-b': isLayersPanelOpen }"
-              @click="isLayersPanelOpen = !isLayersPanelOpen"
-            >
-              <UIcon name="i-mdi-tune-variant" class="text-primary-300 size-4 shrink-0" />
-              <span class="flex-1 whitespace-nowrap">{{ t('maps.panel.title') }}</span>
-              <span
-                v-if="hiddenLayerCount > 0"
-                data-testid="map-layers-hidden-count"
-                class="bg-surface-700 text-surface-200 rounded-full px-1.5 py-px text-[10px] leading-4 font-medium tabular-nums"
-              >
-                {{ t('maps.layers.hidden_count', { count: hiddenLayerCount }) }}
-              </span>
-              <UIcon :name="layersToggleIcon" class="text-surface-300 size-4 shrink-0" />
-            </button>
-            <MapControlPanel
-              v-if="isLayersPanelOpen"
-              :id="layersPanelId"
-              v-model:tab="panelTab"
-              v-model:current-floor-only="currentFloorOnly"
-              v-model:always-show-names="alwaysShowNames"
-              v-model:tooltip-density="mapTooltipDensity"
-              v-model:zone-opacity="mapZoneOpacity"
-              v-model:zoom-speed="mapZoomSpeed"
-              v-model:pan-speed="mapPanSpeed"
-              v-model:input-preferences="mapInput"
-              :has-multiple-floors="hasMultipleFloors"
-              class="min-h-0 flex-1"
-              :groups="layerGroups"
-              :boss-spawns="props.map.bossSpawns"
-              :color-mode="preferencesStore.getMapObjectiveColorMode"
-              :category-colors="categoryColors"
-              :objective-kind-colors="objectiveKindColors"
-              :objective-kinds="objectiveKinds"
-              :basemap="basemap"
-              @locate-story="locateStory"
-              @toggle="toggleLayer"
-              @toggle-group="toggleLayerGroup"
-              @show-all="showAllLayers"
-              @select-basemap="setSatellitePreferred"
+            <MapOptionsButton
+              :open="isOptionsOpen"
+              :panel-id="optionsPanelId"
+              @click="setOptionsOpen(!isOptionsOpen)"
             />
           </div>
+          <MapOptionsPanel
+            v-if="isOptionsOpen"
+            :id="optionsPanelId"
+            v-model:tab="optionsTab"
+            v-model:current-floor-only="currentFloorOnly"
+            v-model:always-show-names="alwaysShowNames"
+            v-model:tooltip-density="mapTooltipDensity"
+            v-model:zone-opacity="mapZoneOpacity"
+            v-model:zoom-speed="mapZoomSpeed"
+            v-model:pan-speed="mapPanSpeed"
+            v-model:input-preferences="mapInput"
+            :has-multiple-floors="hasMultipleFloors"
+            class="absolute top-12 right-11.5 max-h-[calc(100%-3rem)] w-80 @max-[30rem]:w-auto"
+            :color-mode="preferencesStore.getMapObjectiveColorMode"
+            :objective-kind-colors="objectiveKindColors"
+            :objective-kinds="objectiveKinds"
+            @close="closeOptionsPanel"
+          />
         </div>
       </div>
       <div
@@ -150,16 +110,13 @@
           ref="mapContainer"
           data-testid="map-canvas"
           class="bg-surface-900 w-full scroll-mt-18 scroll-mb-4 rounded ring-1 ring-white/10 ring-inset"
-          :class="{ 'h-full': props.fill, 'h-100 sm:h-125 lg:h-150': !props.fill }"
+          :class="mapHeightClass"
           :style="mapHeightStyle"
           @wheel.passive="onMapHintWheel"
         />
         <div
           class="pointer-events-none absolute bottom-2 left-2 z-650 flex flex-col items-start gap-1"
-          :class="{
-            'max-w-[calc(100%-22rem)]': panelCoversMap,
-            'max-w-[calc(100%-4rem)]': !panelCoversMap,
-          }"
+          :style="readoutStyle"
         >
           <MapCursorCoordinates
             :map="mapInstance"
@@ -169,92 +126,26 @@
             :map-name="props.map.name"
             :floor="coordinatesFloor"
           />
-          <p
-            v-if="extractSource"
-            data-testid="map-extract-source"
-            class="text-surface-300 pointer-events-auto rounded bg-black/70 px-1.5 py-0.5 text-[10px] leading-snug"
-            :title="extractSource.detail"
-          >
-            {{ extractSource.label }} · {{ t('maps.extract_requirements.raid_notice') }}
-          </p>
-          <a
-            v-if="artworkCredit"
-            :href="artworkCredit.url"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-surface-300 pointer-events-auto rounded bg-black/70 px-1.5 py-0.5 text-[10px] leading-snug underline-offset-2 hover:underline"
-          >
-            {{ t('maps.basemap_credit', { name: artworkCredit.name }) }}
-          </a>
+          <MapSourceNotes :extracts="extractSource" :artwork="artworkCredit" />
         </div>
-        <div
-          v-if="showKeyboardCursor"
-          aria-hidden="true"
-          class="pointer-events-none absolute inset-0 z-1000"
+        <MapCrosshair v-if="showKeyboardCursor" />
+        <MapNavControls
+          class="absolute right-2 bottom-2 z-1000"
+          :can-zoom-in="canZoomIn"
+          :can-zoom-out="canZoomOut"
+          :show-fullscreen="props.showFullscreenToggle"
+          :is-fullscreen="props.isFullscreen"
+          @zoom-in="zoomMapIn"
+          @zoom-out="zoomMapOut"
+          @reset="resetMapView"
+          @toggle-fullscreen="emit('toggle-fullscreen')"
         >
-          <div
-            class="border-surface-50/80 bg-surface-950/40 ring-surface-950/80 absolute top-1/2 left-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border ring-1"
-          >
-            <div
-              class="bg-surface-50 absolute top-1/2 left-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            />
-          </div>
-        </div>
-        <div
-          class="bg-surface-850/95 border-line absolute bottom-2 z-1000 flex flex-col overflow-hidden rounded-md border shadow-lg"
-          :class="{ 'right-84': panelCoversMap, 'right-2': !panelCoversMap }"
-        >
-          <AppTooltip :text="t('maps.tooltips.zoom_in')" :kbds="['E']">
-            <button
-              type="button"
-              data-testid="map-zoom-in"
-              :disabled="!canZoomIn"
-              :aria-label="t('maps.tooltips.zoom_in')"
-              class="focus-visible:ring-primary-400 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 disabled:hover:text-surface-200 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-              @click="zoomMapIn"
-            >
-              <UIcon name="i-mdi-plus" class="h-4.5 w-4.5" />
-            </button>
-          </AppTooltip>
-          <AppTooltip :text="t('maps.tooltips.zoom_out')" :kbds="['Q']">
-            <button
-              type="button"
-              data-testid="map-zoom-out"
-              :disabled="!canZoomOut"
-              :aria-label="t('maps.tooltips.zoom_out')"
-              class="focus-visible:ring-primary-400 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 disabled:hover:text-surface-200 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-              @click="zoomMapOut"
-            >
-              <UIcon name="i-mdi-minus" class="h-4.5 w-4.5" />
-            </button>
-          </AppTooltip>
-          <div class="mx-1 h-px bg-white/10" />
-          <AppTooltip :text="t('maps.tooltips.reset_view')" :kbds="['R']">
-            <button
-              type="button"
-              data-testid="map-reset-view"
-              :aria-label="t('maps.tooltips.reset_view')"
-              class="focus-visible:ring-primary-400 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-              @click="resetMapView"
-            >
-              <UIcon name="i-mdi-restore" class="h-4.5 w-4.5" />
-            </button>
-          </AppTooltip>
-          <template v-if="props.showFullscreenToggle">
-            <div class="mx-1 h-px bg-white/10" />
-            <AppTooltip :text="fullscreenToggleLabel">
-              <button
-                type="button"
-                data-testid="map-fullscreen-toggle"
-                :aria-label="fullscreenToggleLabel"
-                class="focus-visible:ring-primary-400 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                @click="emit('toggle-fullscreen')"
-              >
-                <UIcon :name="fullscreenToggleIcon" class="h-4.5 w-4.5" />
-              </button>
-            </AppTooltip>
-          </template>
-        </div>
+          <MapHelpButton
+            :has-multiple-floors="hasMultipleFloors"
+            :input-preferences="mapInput"
+            :resizable="!props.fill"
+          />
+        </MapNavControls>
         <p
           v-if="showScrollHint"
           role="status"
@@ -283,23 +174,28 @@
   } from '@/composables/useMapObjectiveMarks';
   import { useSkillCalculation } from '@/composables/useSkillCalculation';
   import { useExtractRuleData } from '@/features/maps/composables/useExtractRuleData';
-  import {
-    MAP_BUTTON_ACTIVE_CLASS,
-    MAP_BUTTON_INACTIVE_CLASS,
-    useLeafletMapControls,
-  } from '@/features/maps/composables/useLeafletMapControls';
+  import { useLeafletMapControls } from '@/features/maps/composables/useLeafletMapControls';
   import { useMapLandmarks } from '@/features/maps/composables/useMapLandmarks';
+  import { useMapPanels, type MapRailView } from '@/features/maps/composables/useMapPanels';
   import { useRaidPositionMarker } from '@/features/maps/composables/useRaidPositionMarker';
   import { useTacticalMapLayers } from '@/features/maps/composables/useTacticalMapLayers';
   import LeafletObjectiveStack from '@/features/maps/LeafletObjectiveStack.vue';
   import LeafletObjectiveTooltip from '@/features/maps/LeafletObjectiveTooltip.vue';
+  import MapBasemapControl from '@/features/maps/MapBasemapControl.vue';
   import MapBossSpawnDetails from '@/features/maps/MapBossSpawnDetails.vue';
-  import MapControlPanel, { type MapPanelTab } from '@/features/maps/MapControlPanel.vue';
+  import MapCrosshair from '@/features/maps/MapCrosshair.vue';
   import MapCursorCoordinates from '@/features/maps/MapCursorCoordinates.vue';
   import MapFloorControl from '@/features/maps/MapFloorControl.vue';
-  import MapHelpContent from '@/features/maps/MapHelpContent.vue';
+  import MapHelpButton from '@/features/maps/MapHelpButton.vue';
+  import MapLayersPanel from '@/features/maps/MapLayersPanel.vue';
+  import MapNavControls from '@/features/maps/MapNavControls.vue';
+  import MapOptionsButton from '@/features/maps/MapOptionsButton.vue';
+  import MapOptionsPanel, { type MapOptionsTab } from '@/features/maps/MapOptionsPanel.vue';
   import MapRaidPositionControl from '@/features/maps/MapRaidPositionControl.vue';
-  import { storyGlyph, storySpawnAt } from '@/features/maps/storyLayer';
+  import MapRail from '@/features/maps/MapRail.vue';
+  import MapSourceNotes from '@/features/maps/MapSourceNotes.vue';
+  import MapUnavailable from '@/features/maps/MapUnavailable.vue';
+  import { storyGlyph, storyLayerKey, storySpawnAt } from '@/features/maps/storyLayer';
   import StoryMapPopup from '@/features/maps/StoryMapPopup.vue';
   import {
     appendExtractRequirementTags,
@@ -324,11 +220,9 @@
   import { applyMapKeyboardFrame } from '@/features/maps/utils/mapKeyboardPanZoom';
   import {
     buildMapLayerGroups,
-    countHiddenLayers,
-    getLayerGroupToggleTargets,
-    standardLayerGroups,
-    type MapLayerGroup,
-    type MapLayerItem,
+    countVisibleLayers,
+    getLayerGroupState,
+    type MapLayerToggle,
   } from '@/features/maps/utils/mapLayerGroups';
   import {
     objectiveAreas,
@@ -364,6 +258,7 @@
   } from '@/features/maps/utils/objectiveHitTest';
   import {
     createObjectiveStackButton,
+    describeStack,
     focusStackWhenPopupAttached as scheduleStackFocus,
     getSeparatingZoom,
     groupObjectiveChips,
@@ -388,30 +283,6 @@
   import type { TarkovMap } from '@/types/tarkov';
   import type { MapTaskVisibilityActions } from '@/utils/maps/mapTaskVisibility';
   import type L from 'leaflet';
-  const MAP_HELP_SEEN_KEY = 'mapHelpSeen';
-  const MAP_HELP_SEEN_EVENT = 'map-help-seen';
-  const mapHelpSeen = ref(false);
-  const onMapHelpSeenElsewhere = () => {
-    mapHelpSeen.value = true;
-  };
-  onMounted(() => {
-    try {
-      mapHelpSeen.value = window.localStorage.getItem(MAP_HELP_SEEN_KEY) === 'true';
-    } catch (error) {
-      logger.warn('[LeafletMap] Failed to read map help flag:', error);
-    }
-    window.addEventListener(MAP_HELP_SEEN_EVENT, onMapHelpSeenElsewhere);
-  });
-  const markMapHelpSeen = () => {
-    if (mapHelpSeen.value) return;
-    mapHelpSeen.value = true;
-    try {
-      window.localStorage.setItem(MAP_HELP_SEEN_KEY, 'true');
-    } catch (error) {
-      logger.warn('[LeafletMap] Failed to persist map help seen flag:', error);
-    }
-    window.dispatchEvent(new CustomEvent(MAP_HELP_SEEN_EVENT));
-  };
   interface Props {
     map: TarkovMap;
     marks?: MapMark[];
@@ -433,6 +304,8 @@
     canCleanupScreenshots?: boolean;
     /** Quest whose markers stand out while the rest fade (#920); null highlights none. */
     highlightedTaskId?: string | null;
+    /** Quests the map draws out of those listed; null leaves the Quests panel out. */
+    questCount?: { shown: number; total: number } | null;
   }
   const props = withDefaults(defineProps<Props>(), {
     marks: () => [],
@@ -455,6 +328,7 @@
     raidPosition: undefined,
     canCleanupScreenshots: false,
     highlightedTaskId: null,
+    questCount: null,
   });
   const emit = defineEmits<{
     'toggle-fullscreen': [];
@@ -475,11 +349,8 @@
     showKeyboardCursor.value = true;
     keyboardCursorActivity.value += 1;
   };
-  const fullscreenToggleLabel = computed(() =>
-    props.isFullscreen ? t('maps.tooltips.exit_fullscreen') : t('maps.tooltips.open_fullscreen')
-  );
-  const fullscreenToggleIcon = computed(() =>
-    props.isFullscreen ? 'i-mdi-fullscreen-exit' : 'i-mdi-fullscreen'
+  const mapHeightClass = computed(() =>
+    props.fill ? 'h-full min-h-0 flex-1' : 'h-100 sm:h-125 lg:h-150'
   );
   const mapHeightStyle = computed(() => {
     if (props.fill) return undefined;
@@ -542,6 +413,7 @@
     tacticalLayer,
     setFloor,
     refreshView,
+    refitUntouchedView,
     getFitZoom,
     clearMarkers,
   } = useLeafletMap({
@@ -551,6 +423,7 @@
     initialFloor: props.initialFloor,
     prefersSatellite,
     inputPreferences: mapInput,
+    fitPadding: () => fitPadding.value,
   });
   const basemap = computed(() =>
     satelliteSupported.value
@@ -599,7 +472,9 @@
     showTransits,
     showLandmarks,
     showBossSpawns,
-    showHazards,
+    showMinefields,
+    showSnipers,
+    showOtherHazards,
     showSwitches,
     showLocks,
     hasCoopExtracts,
@@ -629,30 +504,6 @@
     showScavExtracts: props.showScavExtracts,
     gameMode: currentGameMode,
   });
-  const mapHelpOpen = ref(false);
-  const helpTrigger = ref<HTMLElement | null>(null);
-  const helpToggleClass = computed(() =>
-    mapHelpOpen.value
-      ? MAP_BUTTON_ACTIVE_CLASS
-      : 'text-surface-300 hover:text-surface-100 hover:bg-state-hover border-transparent'
-  );
-  let helpOpenedByUser = false;
-  /** Return focus to the Help button after the user closes the popover they opened. */
-  const onHelpOpenChange = (isOpen: boolean) => {
-    if (isOpen) {
-      helpOpenedByUser = true;
-      return;
-    }
-    if (!helpOpenedByUser) return;
-    helpOpenedByUser = false;
-    nextTick(() => helpTrigger.value?.focus());
-  };
-  watch(mapHelpOpen, (isOpen) => {
-    if (!isOpen) return;
-    markMapHelpSeen();
-  });
-  const layersPanelId = `map-layers-${useId()}`;
-  const panelTab = useStorage<MapPanelTab>('map_panel_tab', 'layers');
   const hasRenderConfig = computed(
     () => isValidMapSvgConfig(props.map.svg) || isValidMapTileConfig(props.map.tile)
   );
@@ -687,11 +538,17 @@
     leaflet,
     layer: tacticalLayer,
     floorFilter,
-    visible: { hazards: showHazards, switches: showSwitches, locks: showLocks },
+    visible: {
+      minefields: showMinefields,
+      snipers: showSnipers,
+      otherHazards: showOtherHazards,
+      switches: showSwitches,
+      locks: showLocks,
+    },
     visibleMarks: () => props.marks.filter(isObjectiveMarkVisible).filter(hasVisibleLocation),
     neededColor: () => mapColors.value.SELF_OBJECTIVE,
     popupClass: LOCATION_POPUP_CLASS,
-    fitPopup: fitLocationPopup,
+    fitPopup: showLocationPopup,
     markElevation: addPinElevation,
     floorHint: (elevation) => elevationIndicator(elevation)?.getAttribute('aria-label') ?? null,
     t,
@@ -727,7 +584,9 @@
       spawns: showPmcSpawns,
       bosses: showBossSpawns,
       landmarks: showLandmarks,
-      hazards: showHazards,
+      minefields: showMinefields,
+      snipers: showSnipers,
+      otherHazards: showOtherHazards,
       switches: showSwitches,
       locks: showLocks,
       available: {
@@ -745,13 +604,16 @@
       },
     })
   );
-  const hiddenLayerCount = computed(() => countHiddenLayers(layerGroups.value));
-  /** The Legend tab lists the category colors while chips are colored by category. */
-  const categoryColors = computed(() => [
-    { key: 'self', label: t('maps.legend.regular'), color: mapColors.value.SELF_OBJECTIVE },
-    { key: 'pinned', label: t('maps.legend.pinned'), color: mapColors.value.PINNED_OBJECTIVE },
-    { key: 'team', label: t('common.team'), color: mapColors.value.TEAM_OBJECTIVE },
+  const storyLayer = inject(storyLayerKey, null);
+  /** Every layer this map lists, storyline steps included, for the All layers checkbox. */
+  const allLayers = computed<MapLayerToggle[]>(() => [
+    ...layerGroups.value.flatMap((group) => group.items),
+    ...(storyLayer?.total.value ? [{ key: 'story', visible: storyLayer.enabled }] : []),
   ]);
+  const layerCount = computed(() => ({
+    shown: countVisibleLayers(allLayers.value),
+    total: allLayers.value.length,
+  }));
   /** Objective icons the map can draw, so the Legend tab skips types this map never shows. */
   const objectiveKinds = computed(
     () => new Set(props.marks.map((mark) => getObjectiveGlyphKind(mark.type)))
@@ -792,60 +654,90 @@
     if (!source || !anyExtractsVisible.value) return null;
     return describeExtractSource(source, t);
   });
-  /** Extract, transit and spawn rows remember the user's choice across visits. */
-  const rememberLayer = (item: MapLayerItem) => {
-    if (isSavedMapLayerKey(item.key))
-      preferencesStore.setMapLayerVisible(item.key, item.visible.value);
+  const setLayer = (layer: MapLayerToggle, shown: boolean) => {
+    if (layer.visible.value !== shown) layer.visible.value = shown;
+    // Extract, transit, spawn and detail rows are remembered across visits, even when they already
+    // had this state, so a later default change cannot undo the user's choice.
+    if (isSavedMapLayerKey(layer.key)) preferencesStore.setMapLayerVisible(layer.key, shown);
   };
-  const toggleLayer = (item: MapLayerItem) => {
-    item.visible.value = !item.visible.value;
-    rememberLayer(item);
+  const toggleLayer = (layer: MapLayerToggle) => setLayer(layer, !layer.visible.value);
+  /** A checkbox over several rows shows all of them, or hides all once every one is shown. */
+  const toggleLayers = (layers: readonly MapLayerToggle[]) => {
+    const shown = getLayerGroupState(layers) !== true;
+    layers.forEach((layer) => setLayer(layer, shown));
   };
-  const showAllLayers = () => {
-    standardLayerGroups(layerGroups.value).forEach((group) => group.items.forEach(showLayer));
-  };
-  /** A group checkbox shows the group's hidden rows, or hides every row once all are shown. */
-  const toggleLayerGroup = (group: MapLayerGroup) => {
-    getLayerGroupToggleTargets(group).forEach(toggleLayer);
-  };
-  const showLayer = (item: MapLayerItem) => {
-    // Every row is saved, including ones already visible by default, so a later default change
-    // cannot hide what the user chose to show.
-    if (!item.visible.value) item.visible.value = true;
-    rememberLayer(item);
-  };
-  // The panel covers part of the map, so it opens by default only where the map stays mostly
-  // visible beside it. An explicit open/close choice is remembered.
   const { width: mapSurfaceWidth } = useElementSize(mapSurfaceRef);
-  const layersPanelPreference = useStorage<boolean | null>(
-    'map_layers_panel_open',
-    null,
-    undefined,
-    {
-      serializer: {
-        read: (raw: string) => (raw === 'true' ? true : raw === 'false' ? false : null),
-        write: (value: boolean | null) => (value === null ? '' : String(value)),
-      },
-    }
-  );
-  const LAYERS_PANEL_MIN_WIDTH = 768;
-  const isLayersPanelOpen = computed({
-    get: () => layersPanelPreference.value ?? mapSurfaceWidth.value >= LAYERS_PANEL_MIN_WIDTH,
-    set: (open: boolean) => {
-      layersPanelPreference.value = open;
-    },
-  });
-  const layersToggleIcon = computed(() =>
-    isLayersPanelOpen.value ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'
-  );
-  /** The 30rem container width where the panel sits over the map instead of above it. */
+  const {
+    isRoomy,
+    railView,
+    setRailView,
+    toggleRailView,
+    isOptionsOpen,
+    setOptionsOpen,
+    closeCoveringPanels,
+  } = useMapPanels(mapSurfaceWidth, () => props.questCount !== null);
+  const railPanelId = `map-rail-${useId()}`;
+  const optionsPanelId = `map-options-${useId()}`;
+  const optionsTab = useStorage<MapOptionsTab>('map_options_tab', 'legend');
+  /** Kept here so closing the rail or switching its view does not lose the place in a list. */
+  const railScrollOffsets = ref<Record<MapRailView, number>>({ quests: 0, layers: 0 });
+  /** Closing a panel hands focus back to the button that opens it. */
+  const focusPanelToggle = async (name: MapRailView | 'options') => {
+    await nextTick();
+    mapSurfaceRef.value
+      ?.querySelector<HTMLElement>(`[data-map-panel-toggle="${name}"]`)
+      ?.focus({ preventScroll: true });
+  };
+  const closeRailPanel = () => {
+    const view = railView.value;
+    setRailView(null);
+    if (view) void focusPanelToggle(view);
+  };
+  const closeOptionsPanel = () => {
+    setOptionsOpen(false);
+    void focusPanelToggle('options');
+  };
+  /** The 30rem container width where controls sit over the map instead of above it. */
   const PANEL_OVERLAY_MIN_WIDTH = 480;
-  const panelCoversMap = computed(
-    () =>
-      isLayersPanelOpen.value &&
-      layerGroups.value.length > 0 &&
-      mapSurfaceWidth.value >= PANEL_OVERLAY_MIN_WIDTH
+  const leftColumnRef = ref<HTMLElement | null>(null);
+  const { width: leftColumnWidth } = useElementSize(leftColumnRef);
+  const isOverlayLayout = computed(() => mapSurfaceWidth.value >= PANEL_OVERLAY_MIN_WIDTH);
+  const optionsCoverMap = computed(() => isOverlayLayout.value && isOptionsOpen.value);
+  /** The zoom buttons in the bottom-right corner with the gaps around them. */
+  const NAV_CONTROLS_SPACE = 56;
+  /** The `w-80` Map options panel, which opens beside the zoom buttons so they stay in reach. */
+  const OPTIONS_PANEL_SPACE = 382;
+  const railCoversMap = computed(
+    () => isRoomy.value || (isOverlayLayout.value && railView.value !== null)
   );
+  /** Map width covered by the rail and open panels, so popups and jumps stay clear of them. */
+  const coveredSpace = computed(() => ({
+    left: railCoversMap.value ? leftColumnWidth.value + 16 : 0,
+    right: optionsCoverMap.value ? OPTIONS_PANEL_SPACE : 0,
+  }));
+  /**
+   * Room a roomy map keeps for the left controls. It is fixed rather than measured, so opening a
+   * section, changing a count or filtering a floor never moves the map. Map options lies over the
+   * map without any room kept for it, for the same reason.
+   */
+  const RAIL_SPACE = 272;
+  /** Below this much free width the whole map is fitted under the rail instead of beside it. */
+  const MIN_FIT_WIDTH = 320;
+  const fitPadding = computed<L.FitBoundsOptions>(() => {
+    const left = isRoomy.value ? RAIL_SPACE : 0;
+    if (mapSurfaceWidth.value - left < MIN_FIT_WIDTH) return {};
+    return { paddingTopLeft: [left, 0], paddingBottomRight: [0, 0] };
+  });
+  watch(fitPadding, () => refitUntouchedView());
+  /** The bottom-left readout stays beside the rail and stops before Map options or the zoom buttons. */
+  const readoutStyle = computed(() => {
+    const { left, right } = coveredSpace.value;
+    const start = left || 8;
+    return {
+      left: `${start}px`,
+      maxWidth: `calc(100% - ${start + (right || NAV_CONTROLS_SPACE)}px)`,
+    };
+  });
   const currentMapZoom = ref(0);
   const canZoomIn = computed(() => {
     const instance = mapInstance.value;
@@ -1265,10 +1157,15 @@
     entries: ObjectiveHitSource[]
   ): void {
     const count = entries.length;
+    const storySteps = entries.flatMap(({ objectiveId }) => {
+      const step = storyById.value.get(objectiveId);
+      return step ? [step.description] : [];
+    });
     const button = createObjectiveStackButton(
       count,
-      t('maps.tooltip.stacked_objectives', { count }),
-      () => anchor.control.showPopup(true, entries.map(toStackEntry))
+      t(...describeStack(count, storySteps.length)),
+      () => anchor.control.showPopup(true, entries.map(toStackEntry)),
+      storySteps
     );
     objectiveStackTasks.set(
       button,
@@ -1525,6 +1422,7 @@
       popup.options.autoPan = pinned;
       if (pinned) {
         setLayerSelected(true);
+        makeRoomForPopup();
       }
       cleanupMountedComponent();
       currentMountedComponent = mountLayerPopup(pinned, entries);
@@ -2063,31 +1961,61 @@
   }
   /** Height the popup's frame, tip and chip offset add around its content. */
   const POPUP_FRAME_HEIGHT = 60;
+  /** Width the frame and the gap to open panels add beside it. */
+  const POPUP_FRAME_WIDTH = 60;
   /** Room above the topmost place while a jump opens its popup; null for any other popup. */
   let jumpPopupSpace: number | null = null;
   /** Objective popups are 320 px wide, narrowing (and scrolling) inside small maps. */
   function fitObjectivePopup(popup: L.Popup): void {
     const size = mapInstance.value?.getSize();
     if (!size) return;
-    const maxWidth = Math.max(120, Math.min(OBJECTIVE_POPUP_WIDTH, size.x - 24));
+    const maxWidth = Math.max(
+      120,
+      Math.min(OBJECTIVE_POPUP_WIDTH, size.x - 24, uncoveredWidth(size.x))
+    );
     Object.assign(popup.options, {
       maxWidth,
       minWidth: Math.min(256, maxWidth),
       maxHeight: Math.max(100, (jumpPopupSpace ?? size.y) - POPUP_FRAME_HEIGHT),
+      ...popupPanPadding(),
     });
     if (mapInstance.value?.hasLayer(popup)) popup.update();
+  }
+  /** Popups narrow to the room open panels leave, down to a width that still reads well. */
+  function uncoveredWidth(mapWidth: number): number {
+    const { left, right } = coveredSpace.value;
+    return Math.max(200, mapWidth - left - right - POPUP_FRAME_WIDTH);
+  }
+  /** Opening a place closes the panels that would leave too little room to read its popup. */
+  function makeRoomForPopup(): void {
+    closeCoveringPanels();
+    const { left, right } = coveredSpace.value;
+    if (mapSurfaceWidth.value - left - right < MIN_FIT_WIDTH) setOptionsOpen(false);
+  }
+  /** Panning a popup into view also moves it out from under an open side panel. */
+  function popupPanPadding() {
+    const { left, right } = coveredSpace.value;
+    return {
+      autoPanPaddingTopLeft: [left + 5, 5] as L.PointTuple,
+      autoPanPaddingBottomRight: [right + 5, 5] as L.PointTuple,
+    };
   }
   /** Keep location details inside the current map, including after viewport changes. */
   function fitLocationPopup(popup: L.Popup): void {
     const size = mapInstance.value?.getSize();
     if (!size) return;
-    const maxWidth = Math.max(80, Math.min(280, size.x - 60));
+    const maxWidth = Math.max(80, Math.min(280, size.x - 60, uncoveredWidth(size.x)));
     Object.assign(popup.options, {
       maxWidth,
       minWidth: Math.min(200, maxWidth),
       maxHeight: Math.max(60, size.y - 100),
+      ...popupPanPadding(),
     });
     if (popup.isOpen()) popup.update();
+  }
+  function showLocationPopup(popup: L.Popup): void {
+    makeRoomForPopup();
+    fitLocationPopup(popup);
   }
   /** Place a glyph pin whose tail tip is the game position; its name shows on demand. */
   function createPinMarker(
@@ -2140,7 +2068,9 @@
       // Open above the pin head so the pin and its name stay visible.
       offset: [0, -28],
     });
-    marker.on('popupopen', (event: L.PopupEvent) => fitLocationPopup(event.popup));
+    marker.on('popupopen', (event: L.PopupEvent) => {
+      showLocationPopup(event.popup);
+    });
   }
   const visibleTransits = computed(() =>
     showTransits.value && hasRenderConfig.value ? mapTransits.value : []
@@ -2158,7 +2088,7 @@
       const content = h(MapBossSpawnDetails, { bosses });
       content.appContext = appContext;
       render(content, container);
-      fitLocationPopup(event.popup);
+      showLocationPopup(event.popup);
     });
     marker.on('popupclose', () => render(null, container));
     return marker;
@@ -2376,12 +2306,14 @@
     const spawn = storySpawnAt(mark?.possibleLocations, nextStoryPoint.get(id) ?? 0);
     return spawn && { index: spawn.index, floor: getPositionFloor(props.map, spawn.position) };
   };
+  const selectedStoryId = ref<string | null>(null);
   const locateStory = async (id: string) => {
+    selectedStoryId.value = id;
     const target = storyTarget(id);
     if (!target) return;
     const { index, floor } = target;
     if (floor) setFloor(floor);
-    isLayersPanelOpen.value = false;
+    closeCoveringPanels();
     await nextTick();
     // Off-floor locations may be absent from the rendered list.
     const point = objectiveHitSources.find(
@@ -2390,7 +2322,11 @@
     );
     if (!point) return;
     nextStoryPoint.set(id, index + 1);
-    mapInstance.value?.panTo(objectiveCenter(point).getLatLng(), { animate: false });
+    const map = mapInstance.value;
+    if (map) {
+      map.panTo(objectiveCenter(point).getLatLng(), { animate: false });
+      centerBetweenPanels(map);
+    }
     point.control.showPopup(true);
   };
   const CLOSE_UP_ZOOM_DELTA = 2;
@@ -2401,10 +2337,16 @@
     if (zone?.kind !== 'zone') return closeUp;
     return Math.min(closeUp, map.getBoundsZoom(zone.polygon.getBounds()));
   };
+  /** Shift a centered place to the middle of the map area that open panels leave free. */
+  const centerBetweenPanels = (map: L.Map) => {
+    const { left, right } = coveredSpace.value;
+    if (left !== right) map.panBy([(right - left) / 2, 0], { animate: false });
+  };
   /** Center an objective and zoom in until its marker no longer shares a numbered one. */
   const zoomToObjective = (objectiveId: string, latLng: L.LatLngExpression) => {
     const map = mapInstance.value;
     if (!map) return;
+    closeCoveringPanels();
     const target = map.latLngToContainerPoint(latLng);
     const neighbors = objectiveHitSources
       .filter((source) => source.objectiveId !== objectiveId)
@@ -2414,7 +2356,10 @@
       minimum: Math.max(map.getZoom(), getCloseUpZoom(map, objectiveId)),
       maximum: map.getMaxZoom(),
     });
-    withoutZoomSnap(map, () => map.setView(latLng, zoom, { animate: false }));
+    withoutZoomSnap(map, () => {
+      map.setView(latLng, zoom, { animate: false });
+      centerBetweenPanels(map);
+    });
   };
   /** Every place of an objective, topmost first; overlapping copies count once. */
   const getObjectivePlaces = (map: L.Map, objectiveId: string): ObjectiveHitSource[] => {
@@ -2429,19 +2374,16 @@
     return [...places.values()].sort((a, b) => screenY(a) - screenY(b));
   };
   const JUMP_POPUP_SPACE = 340;
-  /** The open options panel, its margin and half a chip. */
-  const OPTIONS_PANEL_SPACE = 352;
-  /** Room the open options panel takes on the right. Small maps close it to show the places. */
-  const reserveOptionsPanel = (mapWidth: number): number => {
-    if (panelCoversMap.value && mapWidth < LAYERS_PANEL_MIN_WIDTH) isLayersPanelOpen.value = false;
-    return panelCoversMap.value ? OPTIONS_PANEL_SPACE : 0;
-  };
   /** Fit all places below the popup, which opens above the topmost one. */
   const fitObjectivePlaces = (map: L.Map, places: ObjectiveHitSource[]) => {
     const { x, y } = map.getSize();
     const side = x * 0.22;
     const popupSpace = Math.min(JUMP_POPUP_SPACE, y * 0.6);
-    const right = Math.max(side, reserveOptionsPanel(x));
+    closeCoveringPanels();
+    const covered = coveredSpace.value;
+    const margin = OBJECTIVE_CHIP_SIZE;
+    const left = Math.max(side, covered.left && covered.left + margin);
+    const right = Math.max(side, covered.right && covered.right + margin);
     jumpPopupSpace = popupSpace;
     const bounds = places.map((place) => {
       const { lat, lng } = objectiveCenter(place).getLatLng();
@@ -2449,7 +2391,7 @@
     });
     withoutZoomSnap(map, () =>
       map.fitBounds(bounds, {
-        paddingTopLeft: [side, popupSpace],
+        paddingTopLeft: [left, popupSpace],
         paddingBottomRight: [right, OBJECTIVE_CHIP_SPACING * 2],
         animate: false,
       })
@@ -2519,7 +2461,6 @@
   onBeforeUnmount(releaseMarkerHover);
   onUnmounted(() => {
     mapKeyboard.removeWindowListeners();
-    window.removeEventListener(MAP_HELP_SEEN_EVENT, onMapHelpSeenElsewhere);
     clearKeyboardCursorHover();
     mapKeyboard.stop(true);
     teardownSvgReadyWatcher();
