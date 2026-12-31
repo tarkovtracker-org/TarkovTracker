@@ -61,7 +61,7 @@
           </MapRail>
         </div>
         <div
-          class="flex h-full min-h-0 shrink-0 flex-col items-end gap-2 @max-[30rem]:ml-auto @max-[30rem]:contents"
+          class="relative flex h-full min-h-0 shrink-0 flex-col items-end gap-2 @max-[30rem]:ml-auto @max-[30rem]:contents"
         >
           <div
             class="bg-surface-850/95 border-line-subtle pointer-events-auto flex shrink-0 items-center gap-1 rounded-lg border p-1 shadow-lg @max-[30rem]:ml-auto"
@@ -86,7 +86,7 @@
             v-model:pan-speed="mapPanSpeed"
             v-model:input-preferences="mapInput"
             :has-multiple-floors="hasMultipleFloors"
-            class="w-80 @max-[30rem]:w-auto"
+            class="absolute top-12 right-11.5 max-h-[calc(100%-3rem)] w-80 @max-[30rem]:w-auto"
             :color-mode="preferencesStore.getMapObjectiveColorMode"
             :objective-kind-colors="objectiveKindColors"
             :objective-kinds="objectiveKinds"
@@ -130,8 +130,7 @@
         </div>
         <MapCrosshair v-if="showKeyboardCursor" />
         <MapNavControls
-          class="absolute bottom-2 z-1000"
-          :class="optionsCoverMap ? 'right-84' : 'right-2'"
+          class="absolute right-2 bottom-2 z-1000"
           :can-zoom-in="canZoomIn"
           :can-zoom-out="canZoomOut"
           :show-fullscreen="props.showFullscreenToggle"
@@ -704,8 +703,10 @@
   const { width: leftColumnWidth } = useElementSize(leftColumnRef);
   const isOverlayLayout = computed(() => mapSurfaceWidth.value >= PANEL_OVERLAY_MIN_WIDTH);
   const optionsCoverMap = computed(() => isOverlayLayout.value && isOptionsOpen.value);
-  /** The `w-80` Map options panel with the 8 px gaps around it. */
-  const OPTIONS_PANEL_SPACE = 336;
+  /** The zoom buttons in the bottom-right corner with the gaps around them. */
+  const NAV_CONTROLS_SPACE = 56;
+  /** The `w-80` Map options panel, which opens beside the zoom buttons so they stay in reach. */
+  const OPTIONS_PANEL_SPACE = 382;
   const railCoversMap = computed(
     () => isRoomy.value || (isOverlayLayout.value && railView.value !== null)
   );
@@ -716,23 +717,26 @@
   }));
   /**
    * Room a roomy map keeps for the left controls. It is fixed rather than measured, so opening a
-   * section, changing a count or filtering a floor never moves the map.
+   * section, changing a count or filtering a floor never moves the map. Map options lies over the
+   * map without any room kept for it, for the same reason.
    */
   const RAIL_SPACE = 272;
-  /** Below this much free width the whole map is fitted under the panels instead of beside them. */
+  /** Below this much free width the whole map is fitted under the rail instead of beside it. */
   const MIN_FIT_WIDTH = 320;
   const fitPadding = computed<L.FitBoundsOptions>(() => {
     const left = isRoomy.value ? RAIL_SPACE : 0;
-    const { right } = coveredSpace.value;
-    if (mapSurfaceWidth.value - left - right < MIN_FIT_WIDTH) return {};
-    return { paddingTopLeft: [left, 0], paddingBottomRight: [right, 0] };
+    if (mapSurfaceWidth.value - left < MIN_FIT_WIDTH) return {};
+    return { paddingTopLeft: [left, 0], paddingBottomRight: [0, 0] };
   });
   watch(fitPadding, () => refitUntouchedView());
-  /** The bottom-left readout stays beside the rail and stops before the zoom buttons. */
+  /** The bottom-left readout stays beside the rail and stops before Map options or the zoom buttons. */
   const readoutStyle = computed(() => {
     const { left, right } = coveredSpace.value;
     const start = left || 8;
-    return { left: `${start}px`, maxWidth: `calc(100% - ${start + right + 56}px)` };
+    return {
+      left: `${start}px`,
+      maxWidth: `calc(100% - ${start + (right || NAV_CONTROLS_SPACE)}px)`,
+    };
   });
   const currentMapZoom = ref(0);
   const canZoomIn = computed(() => {

@@ -2,7 +2,7 @@
   <p
     v-if="extracts"
     data-testid="map-extract-source"
-    class="text-surface-300 pointer-events-auto rounded bg-black/70 px-1.5 py-0.5 text-xs leading-snug"
+    class="text-surface-300 bg-surface-900/85 pointer-events-auto rounded px-1.5 py-0.5 text-xs leading-snug"
     :title="extracts.detail"
   >
     {{ extracts.label }} · {{ t('maps.extract_requirements.raid_notice') }}
@@ -12,7 +12,7 @@
     :href="artwork.url"
     target="_blank"
     rel="noopener noreferrer"
-    class="text-surface-300 pointer-events-auto rounded bg-black/70 px-1.5 py-0.5 text-xs leading-snug underline-offset-2 hover:underline"
+    class="text-surface-300 bg-surface-900/85 pointer-events-auto rounded px-1.5 py-0.5 text-xs leading-snug underline-offset-2 hover:underline"
   >
     {{ t('maps.basemap_credit', { name: artwork.name }) }}
   </a>

@@ -786,7 +786,7 @@ describe('LeafletMap controls', () => {
     );
     again.unmount();
   });
-  it('fits the map beside open panels only while enough of it stays free', async () => {
+  it('never moves the map or the zoom buttons when a panel opens', async () => {
     let width = 1200;
     // Reports the map surface at `width` and everything else, such as the left rail, at 100.
     class SizedObserver {
@@ -808,11 +808,19 @@ describe('LeafletMap controls', () => {
       await wide.get('[data-testid="map-layers-toggle"]').trigger('click');
       expect(wide.find('[data-testid="map-layers-panel"]').exists()).toBe(false);
       expect(fitPadding()).toEqual({ paddingTopLeft: [272, 0], paddingBottomRight: [0, 0] });
-      await wide.get('[data-testid="map-options-toggle"]').trigger('click');
-      expect(fitPadding()).toEqual({ paddingTopLeft: [272, 0], paddingBottomRight: [336, 0] });
+      const navClasses = () => wide.get('[data-testid="map-nav-controls"]').classes();
+      const closedNavClasses = navClasses();
+      for (const label of ['Legend', 'Settings']) {
+        await openOptionsTab(wide, label);
+        expect(fitPadding()).toEqual({ paddingTopLeft: [272, 0], paddingBottomRight: [0, 0] });
+        expect(navClasses()).toEqual(closedNavClasses);
+      }
       await wide.setProps({ questCount: { shown: 1, total: 1 } });
       await wide.get('[data-testid="map-quests-toggle"]').trigger('click');
-      expect(fitPadding()).toEqual({ paddingTopLeft: [272, 0], paddingBottomRight: [336, 0] });
+      expect(fitPadding()).toEqual({ paddingTopLeft: [272, 0], paddingBottomRight: [0, 0] });
+      await wide.get('[data-testid="map-options-toggle"]').trigger('click');
+      expect(wide.find('[data-testid="map-options-panel"]').exists()).toBe(false);
+      expect(fitPadding()).toEqual({ paddingTopLeft: [272, 0], paddingBottomRight: [0, 0] });
       wide.unmount();
       width = 700;
       const medium = await mountMap();
@@ -825,7 +833,7 @@ describe('LeafletMap controls', () => {
       width = 640;
       const narrower = await mountMap();
       await narrower.get('[data-testid="map-options-toggle"]').trigger('click');
-      expect(fitPadding()).toEqual({});
+      expect(fitPadding()).toEqual(untouched);
       narrower.unmount();
     } finally {
       vi.unstubAllGlobals();

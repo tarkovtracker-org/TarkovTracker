@@ -782,9 +782,10 @@ the map. Opening one never moves the map. **Map options**
 apply to the open map at once. `useMapPanels.ts` owns what is open. A map at least 880 px wide
 starts with Layers open, can show the rail and Map options together, and remembers the rail choice in
 this browser. A smaller map starts with both closed, shows one at a time and remembers nothing. The
-first fit and Reset center the map in the space beside open Map options and, on a map at least 880 px
-wide, a fixed strip kept for the rail, zooming out up to one level past the map's lowest zoom. On a
-smaller map the rail lies over the map. A map that still does not fit uses the full width.
+first fit and Reset keep a fixed strip for the rail on a map at least 880 px wide, zooming out up to
+one level past the map's lowest zoom. On a smaller map the rail lies over the map. A map that still
+does not fit uses the full width. Map options always lies over the map, beside the zoom buttons, and
+opening it moves neither.
 
 **All layers** is a checkbox above the list: checked, unchecked or mixed from what is shown. Pressing it
 shows every layer listed for the map, storyline objectives included, or hides them all once
