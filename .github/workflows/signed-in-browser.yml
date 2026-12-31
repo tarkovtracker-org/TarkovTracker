@@ -52,7 +52,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == 'merge_group' ]] &&
             [[ "$MERGE_GROUP_BASE" =~ ^[0-9a-f]{40}$ ]] &&
             git diff --quiet --no-renames "$MERGE_GROUP_BASE" "$GITHUB_SHA" -- \
-              app shared public supabase scripts/signed-in scripts/setup \
+              app shared public supabase scripts/nuxt scripts/signed-in scripts/setup \
               scripts/checks/check-supabase-ci.mjs .github/actions/setup-project \
               .github/workflows/signed-in-browser.yml .nvmrc nuxt.config.ts tsconfig.json \
               package.json pnpm-lock.yaml pnpm-workspace.yaml; then

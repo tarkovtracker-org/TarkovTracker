@@ -63,9 +63,11 @@ test('queue browser scope keeps docs fast and runs on shared code, Supabase and 
     const docs = commit('docs/guide.md');
     const shared = commit('shared/progress.ts');
     const migration = commit('supabase/migrations/example.sql');
+    const nuxtHooks = commit('scripts/nuxt/buildHooks.ts');
     assert.equal(scope(base, docs), 'relevant=false');
     assert.equal(scope(docs, shared), 'relevant=true');
     assert.equal(scope(shared, migration), 'relevant=true');
+    assert.equal(scope(migration, nuxtHooks), 'relevant=true');
     assert.equal(scope('f'.repeat(40), docs), 'relevant=true');
     assert.equal(scope(base, docs, 'pull_request'), 'relevant=true');
   } finally {
