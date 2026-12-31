@@ -106,7 +106,6 @@ export async function queueReports({ github, context }, evidence) {
   return ids.join(',');
 }
 async function selectQueueReports(deps, evidence) {
-  if (!evidence || !deps.github.rest.actions.listWorkflowRunArtifacts) return;
   try {
     const reports = await queueReports(deps, evidence);
     if (reports) {

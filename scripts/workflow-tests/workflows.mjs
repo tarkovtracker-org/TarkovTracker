@@ -779,9 +779,10 @@ function mainPushFixture() {
       actions: {
         listWorkflowRuns: async () => ({ data: { total_count: 1, workflow_runs: [run] } }),
         listJobsForWorkflowRunAttempt: 'jobs',
+        listWorkflowRunArtifacts: 'artifacts',
       },
     },
-    paginate: async () => jobs,
+    paginate: async (endpoint) => (endpoint === 'jobs' ? jobs : []),
   };
   return { github, context, run, jobs };
 }
