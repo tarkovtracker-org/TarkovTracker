@@ -79,8 +79,10 @@ No sequence of API reads makes publication atomic with GitHub review changes.
 
 Before enqueue, verify readiness on the PR head. At integration the controller must supply the
 trusted merge-group event and checks for its SHA. The single-entry adapter requires current main
-as the event base and first parent, the PR queue ref, and the same resulting tree as a clean
-local merge of that base and head. A missing group, different base, stacked entry or changed
+as the event base and sole parent, the PR queue ref, and the same resulting tree as a clean
+local merge of that base and head. The existing queue identity check verifies the live ref,
+current main, GitHub queue position, exact PR head and repository queue rules before returning.
+The ref suffix alone cannot establish membership. A missing group, different base, stacked entry or changed
 integration tree fails closed. Verify the queue ref format and event transport in shadow mode
 before rollout. The offline fixtures use disposable Git histories and ephemeral signing keys.
 

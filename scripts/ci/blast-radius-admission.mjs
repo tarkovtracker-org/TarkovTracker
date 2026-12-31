@@ -1,5 +1,6 @@
 // Trusted controller adapter for the inactive proposal. The live publisher never imports this.
 import { basePolicyMatches, validationTarget } from './blast-radius-controller.mjs';
+import { queueIdentity } from './review-admission-api.mjs';
 import { verify } from 'node:crypto';
 import { assessRisk, candidateDecision } from './blast-radius-policy.mjs';
 import { readRiskScope } from './blast-radius-audit.mjs';
@@ -198,7 +199,8 @@ async function readAdmission(github, params, keys, receipts, verifiers) {
   if (!expectedPull(pr, params))
     return noAdmission('PR must be open and ready on the trusted base');
   if (!basePolicyMatches(pr.base.sha)) return noAdmission('Policy differs from trusted base');
-  const target = await verifiedTarget(pr, verifiers);
+  const group = await queueEvent(pr, verifiers);
+  const target = validationTarget(pr, group);
   const snapshot = readRiskScope(pr.base.sha, pr.head.sha);
   const scope = {
     ...snapshot,
@@ -208,17 +210,19 @@ async function readAdmission(github, params, keys, receipts, verifiers) {
     authorId: pr.user.id,
   };
   const evaluation = await reviewState(github, params, pr, scope, keys, receipts, verifiers);
-  return finalDecision(github, params, pr, evaluation, target);
+  return finalDecision(github, params, pr, evaluation, target, group);
 }
-async function verifiedTarget(pr, verifiers) {
-  if (!verifiers.mergeGroup) return validationTarget(pr);
+async function queueEvent(pr, verifiers) {
+  if (!verifiers.mergeGroup) return null;
   const group = await verifiers.mergeGroup(pr);
   if (!group) throw new Error('Missing queue event');
-  return validationTarget(pr, group);
+  return structuredClone(group);
 }
-async function finalDecision(github, params, pr, evaluation, target) {
+async function finalDecision(github, params, pr, evaluation, target, group) {
   const { data: latest } = await github.rest.pulls.get(params);
   if (!sameRevision(pr, latest)) return noAdmission('PR revision changed during admission');
+  if (group)
+    await queueIdentity(github, { owner: repository.owner, repo: repository.repo }, group, latest);
   const finalReviews = await githubReviews(github, params);
   if (evaluation.snapshot !== JSON.stringify(finalReviews))
     return noAdmission('Review state changed during admission');

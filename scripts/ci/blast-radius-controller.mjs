@@ -3,6 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 const inputs = [
+  'queue-configuration.mjs',
+  'review-admission-api.mjs',
+  'review-admission-attestation.mjs',
+  'review-admission-issuer.mjs',
   'blast-radius-admission.mjs',
   'blast-radius-audit.mjs',
   'blast-radius-controller.mjs',
@@ -41,17 +45,12 @@ function singleEntry(group, pr) {
     group.base_ref === 'refs/heads/main',
     group.base_sha === pr.base.sha,
     /^[a-f0-9]{40}$/.test(group.head_sha),
-    group.head_ref === 'refs/heads/gh-readonly-queue/main/pr-' + pr.number + '-' + pr.head.sha,
     gitParents(group.head_sha, pr.base.sha),
   ].every(Boolean);
 }
 function gitParents(sha, base) {
   if (!/^[a-f0-9]{40}$/.test(sha)) return false;
-  return (
-    git('rev-parse', sha + '^1')
-      .toString()
-      .trim() === base
-  );
+  return git('show', '-s', '--format=%P', sha).toString().trim() === base;
 }
 function issue(data, key) {
   const payload = JSON.stringify(data);

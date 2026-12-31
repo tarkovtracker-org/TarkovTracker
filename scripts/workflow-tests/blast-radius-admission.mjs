@@ -38,7 +38,7 @@ async function setup(run) {
   mkdirSync('scripts/ci', { recursive: true });
   const dir = new URL('../ci/', import.meta.url);
   for (const name of readdirSync(dir).filter((name) =>
-    /^(blast-radius|review-admission)/.test(name)
+    /^(blast-radius|review-admission|queue-configuration)/.test(name)
   ))
     copyFileSync(new URL(name, dir), 'scripts/ci/' + name);
   git('add', 'scripts');
@@ -190,6 +190,46 @@ test('dismissal during checks invalidates native admission', () =>
     });
     assert.equal(result.eligible, false);
   }));
+function queueRules() {
+  return [
+    {
+      type: 'merge_queue',
+      ruleset_id: 43,
+      ruleset_source_type: 'Repository',
+      ruleset_source: 'tarkovtracker-org/TarkovTracker',
+      parameters: {
+        max_entries_to_build: 1,
+        max_entries_to_merge: 1,
+        min_entries_to_merge: 1,
+        grouping_strategy: 'ALLGREEN',
+        merge_method: 'SQUASH',
+        check_response_timeout_minutes: 60,
+      },
+    },
+  ];
+}
+function mockQueue(github, pr, group) {
+  const entry = {
+    position: 1,
+    baseCommit: { oid: pr.base.sha },
+    headCommit: { oid: group.head_sha },
+    pullRequest: { number, headRefOid: pr.head.sha },
+  };
+  github.rest.git = {
+    getRef: async ({ ref }) => ({
+      data: { object: { sha: ref === 'heads/main' ? pr.base.sha : group.head_sha } },
+    }),
+    getCommit: async () => ({ data: { parents: [{ sha: pr.base.sha }] } }),
+  };
+  github.rest.repos = {
+    compareCommits: async () => ({ data: { status: 'ahead', ahead_by: 1, behind_by: 0 } }),
+  };
+  github.graphql = async () => ({
+    repository: { pullRequest: { headRefOid: pr.head.sha, mergeQueueEntry: entry } },
+  });
+  github.paginate = async (route) => (typeof route === 'string' ? queueRules() : []);
+  return entry;
+}
 test('controller binds job records, base policy and the actual queue integration', () =>
   fixture(async ({ input, pr, records }) => {
     const job = { ...records, state: 'completed' };
@@ -222,7 +262,16 @@ test('controller binds job records, base policy and the actual queue integration
     };
     input.verifiers.mergeGroup = async () => null;
     assert.equal((await run()).eligible, false);
+    const entry = mockQueue(input.github, pr, group);
     input.verifiers.mergeGroup = async () => group;
+    entry.position = 2;
+    assert.equal((await run()).eligible, false);
+    entry.position = 1;
+    entry.pullRequest.headRefOid = pr.base.sha;
+    assert.equal((await run()).eligible, false);
+    entry.pullRequest.headRefOid = records.head;
+    assert.equal((await run()).eligible, true);
+    group.head_ref = 'refs/heads/gh-readonly-queue/main/pr-' + number + '-' + pr.base.sha;
     assert.equal((await run()).eligible, true);
     input.verifiers.checks = async (scope) => ({ ...(await checks(scope)), phase: 'pre-enqueue' });
     assert.equal((await run()).eligible, false);
