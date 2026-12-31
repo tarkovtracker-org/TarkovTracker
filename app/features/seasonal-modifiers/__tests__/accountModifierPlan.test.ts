@@ -140,6 +140,26 @@ describe('account modifier plans', () => {
     expect(repo.save.mock.calls).toEqual([['owner', [drawback]]]);
     expect(plan.modifierIds.value).toEqual([drawback]);
   });
+  it('replays a queued edit only after the earlier write for the same owner settles', async () => {
+    const { owner, plan, repo } = openAccount();
+    await plan.load();
+    const earlier = Promise.withResolvers<undefined>();
+    repo.save.mockReturnValueOnce(earlier.promise);
+    plan.save([perk]);
+    plan.save([drawback]);
+    owner.value = 'other';
+    owner.value = 'owner';
+    await plan.load();
+    await flushPromises();
+    expect(repo.save.mock.calls).toEqual([['owner', [perk]]]);
+    earlier.resolve(undefined);
+    await flushPromises();
+    expect(repo.save.mock.calls).toEqual([
+      ['owner', [perk]],
+      ['owner', [drawback]],
+    ]);
+    expect(plan.saving.value).toBe(false);
+  });
   it('does not restore an imported plan over an edit made during its readback', async () => {
     const { plan, repo } = openAccount();
     await plan.load();

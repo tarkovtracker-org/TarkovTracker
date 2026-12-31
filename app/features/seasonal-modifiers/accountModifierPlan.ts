@@ -24,6 +24,8 @@ export function createAccountModifierPlan(
   let scope: AccountScope | null = null;
   // Edits still queued when their account changed, saved once that owner is active again.
   const drafts = new Map<string, string[]>();
+  // The latest unsettled write per owner. It can outlive the account scope that started it.
+  const writes = new Map<string, Promise<unknown>>();
   function keepDraft(previous: AccountScope | null) {
     if (previous?.pending) drafts.set(previous.owner, previous.pending);
   }
@@ -103,9 +105,19 @@ export function createAccountModifierPlan(
     if (stored) modifierIds.value = stored;
     return stored;
   }
+  function saveTracked(owner: string, ids: string[]) {
+    const request = repository.save(owner, ids);
+    const settled = request
+      .catch(() => null)
+      .finally(() => {
+        if (writes.get(owner) === settled) writes.delete(owner);
+      });
+    writes.set(owner, settled);
+    return request;
+  }
   async function write(current: AccountScope, ids: string[]) {
     try {
-      await repository.save(current.owner, ids);
+      await saveTracked(current.owner, ids);
       if (scope === current) saveFailed.value = false;
       return true;
     } catch (error) {
@@ -131,7 +143,8 @@ export function createAccountModifierPlan(
     const current = pendingScope();
     if (!current) return;
     saving.value = true;
-    if (current.filling) await current.filling;
+    const earlier = [current.filling, writes.get(current.owner)].filter(Boolean);
+    if (earlier.length) await Promise.all(earlier);
     await drainPending(current);
     if (scope === current) saving.value = false;
   }
