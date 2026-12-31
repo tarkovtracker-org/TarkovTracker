@@ -318,6 +318,19 @@ describe('reviewed stash import persistence', () => {
       expect(state.pvp.taskObjectives[objective]).toBeUndefined();
     }
   );
+  it.each([
+    { change: 'quantity', fir: 1, nonFir: 0 },
+    { change: 'FIR distribution', fir: 1, nonFir: 1 },
+  ])('rejects a changed $change with the same targets before sending', async ({ fir, nonFir }) => {
+    const importer = useStashImport([need()]);
+    const preview = await importer.prepare('a'.repeat(64), total, [key()]);
+    const edited = [{ itemId: 'item', fir, nonFir, unknown: 0 }];
+    expect(importer.targets(edited).map((target) => target.key)).toEqual([key()]);
+    await expect(importer.commit(preview, edited, [key()])).rejects.toThrow(
+      'stash_import.errors.stale'
+    );
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
   it('checks catalog scope again before the import is sent', async () => {
     const importer = useStashImport([need()]);
     const preview = await importer.prepare('a'.repeat(64), total, [key()]);

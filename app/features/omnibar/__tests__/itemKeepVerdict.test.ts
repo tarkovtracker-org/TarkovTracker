@@ -30,6 +30,23 @@ const reader = {
 };
 const empty = { protectedUse: false, hidden: [], self: [], team: [] };
 const self = itemDemands(needs, reader, () => 'Quest');
+it.each([
+  { ids: ['a'], alternative: false, keep: 2 },
+  { ids: ['a', 'a'], alternative: false, keep: 2 },
+  { ids: ['a', 'b'], alternative: true, keep: 0 },
+])('counts definite requirements for accepted IDs $ids', ({ ids, alternative, keep }) => {
+  const need: ItemNeed = {
+    needType: 'taskObjective',
+    taskId: 't',
+    id: 'o',
+    item,
+    count: 3,
+    acceptedItems: ids.map((id) => ({ id }) as TarkovItem),
+  };
+  const demands = itemDemands([need], reader, () => 'Quest');
+  expect(demands).toMatchObject([{ alternative, count: 2 }]);
+  expect(getItemKeepVerdict({ ...empty, self: demands })).toMatchObject({ any: keep, fir: 0 });
+});
 it('splits remaining FIR and unrestricted quantities without counting the primary twice', () => {
   const index = indexItemNeeds(needs);
   expect(index.get('a')).toHaveLength(3);

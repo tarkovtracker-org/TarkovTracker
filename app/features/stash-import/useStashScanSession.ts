@@ -64,7 +64,9 @@ export function useStashScanSession() {
     busy.value = false;
   }
   function createScanner() {
+    const revision = generation;
     scanner = createStashScanner((progress) => {
+      if (generation !== revision) return;
       stage.value = progress.stage;
       completed.value = progress.done;
       total.value = progress.total;
@@ -98,6 +100,9 @@ export function useStashScanSession() {
   ) {
     const revision = generation;
     error.value = '';
+    stage.value = 'decode';
+    completed.value = 0;
+    total.value = 1;
     busy.value = true;
     try {
       const resumed = resumableCommand(command);
