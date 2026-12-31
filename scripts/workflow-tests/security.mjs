@@ -144,7 +144,7 @@ test('CI calls the security workflow for every event and gates CI Result on it',
     /reuse-codeql: \$\{\{ needs\.queue-reuse\.result == 'success' && needs\.queue-reuse\.outputs\.codeql_reused == 'true' \}\}/
   );
   const lookup = jobBlock(ci, 'queue-reuse');
-  assert.doesNotMatch(lookup, /^ {4}if:/m);
+  assert.match(lookup, /^ {4}if: github\.event_name == 'merge_group'$/m);
   assert.match(lookup, /^ {6}codeql_reused: \$\{\{ steps\.reuse\.outputs\.codeql_reused \}\}$/m);
   assert.match(permissionsBlock(lookup, '    '), /^ {6}security-events: read$/m);
   const scan = jobBlock(read('.github/workflows/security.yml'), 'security-scan');

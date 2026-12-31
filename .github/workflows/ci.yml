@@ -80,10 +80,9 @@ jobs:
           node scripts/ci/validate-changes.mjs "${args[@]}"
   queue-reuse:
     name: Queue validation reuse
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # Keep the job successful on other events so GitHub runs downstream jobs.
-    # Only the queue steps run with permission to read code scanning analyses.
     permissions:
       actions: read
       checks: read
@@ -96,7 +95,6 @@ jobs:
       codeql_reused: ${{ steps.reuse.outputs.codeql_reused }}
     steps:
       - name: Checkout trusted queue reuse policy
-        if: github.event_name == 'merge_group'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
@@ -104,7 +102,6 @@ jobs:
           persist-credentials: false
       - name: Reuse an identical validated PR tree
         id: reuse
-        if: github.event_name == 'merge_group'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -253,6 +250,9 @@ jobs:
       - name: Run shard ${{ matrix.shard }}/${{ matrix.total }}
         run: pnpm exec vitest run --coverage --shard="$VITEST_SHARD"
       - name: Upload blob report
+        # PR coverage and annotations use Codecov and the Vitest reporter. Retain queue blobs
+        # for verified reuse and main/dispatch blobs for the enforced coverage threshold.
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vitest-blob-${{ matrix.shard }}

@@ -538,13 +538,11 @@ test('CI decides queue reuse with main code before the candidate classifier', ()
   const changes = jobBlock(ci, 'changes');
   const lookup = jobBlock(ci, 'queue-reuse');
   const checkout = workflowStep(lookup, 'Checkout trusted queue reuse policy');
-  assert.doesNotMatch(lookup, /^ {4}if:/m);
-  assert.match(checkout, /^ {8}if: github\.event_name == 'merge_group'$/m);
+  assert.match(lookup, /^ {4}if: github\.event_name == 'merge_group'$/m);
   assert.match(checkout, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
   assert.match(checkout, /path: \.trusted-main/);
   assert.match(checkout, /persist-credentials: false/);
   const reuse = workflowStep(lookup, 'Reuse an identical validated PR tree');
-  assert.match(reuse, /^ {8}if: github\.event_name == 'merge_group'$/m);
   assert.match(reuse, /\.trusted-main\/scripts\/preview\/queue-reuse\.mjs/);
   assert.doesNotMatch(lookup, /(?:^\s+run:|\.\/\.github\/actions\/)/m);
   const classify = workflowStep(changes, 'Classify changes');

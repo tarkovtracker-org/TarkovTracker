@@ -26,6 +26,15 @@ test('Lighthouse audits main weekly or on dispatch and never runs on pull reques
   assert.match(jobBlock(workflow, 'lighthouse'), /configPath: \.github\/lighthouserc\.json/);
   assert.doesNotMatch(read(prChecks), /lighthouse/i);
 });
+test('full PR test jobs keep Codecov reporting without uploading unused merge blobs', () => {
+  const shards = jobBlock(read('.github/workflows/ci.yml'), 'test');
+  const blob = workflowStep(shards, 'Upload blob report');
+  assert.match(blob, /^ {8}if: github\.event_name != 'pull_request'$/m);
+  assert.match(blob, /if-no-files-found: error/);
+  for (const step of ['Upload coverage to Codecov', 'Upload test results to Codecov']) {
+    assert.match(workflowStep(shards, step), /head\.repo\.fork != true/);
+  }
+});
 test('coverage thresholds run on main pushes and dispatches, not on pull requests or the queue', () => {
   const coverage = jobBlock(read('.github/workflows/ci.yml'), 'coverage');
   const condition = coverage.match(/^ {4}if: (.*)$/m)?.[1];
