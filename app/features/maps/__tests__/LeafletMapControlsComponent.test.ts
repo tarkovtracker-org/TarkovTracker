@@ -803,17 +803,25 @@ describe('LeafletMap controls', () => {
     try {
       const wide = await mountMap();
       expect(wide.find('[data-testid="map-layers-panel"]').exists()).toBe(true);
-      expect(fitPadding()).toEqual({ paddingTopLeft: [116, 0], paddingBottomRight: [0, 0] });
+      expect(fitPadding()).toEqual({ paddingTopLeft: [272, 0], paddingBottomRight: [0, 0] });
       // Opening and closing a rail section never moves the map.
       await wide.get('[data-testid="map-layers-toggle"]').trigger('click');
       expect(wide.find('[data-testid="map-layers-panel"]').exists()).toBe(false);
-      expect(fitPadding()).toEqual({ paddingTopLeft: [116, 0], paddingBottomRight: [0, 0] });
+      expect(fitPadding()).toEqual({ paddingTopLeft: [272, 0], paddingBottomRight: [0, 0] });
       await wide.get('[data-testid="map-options-toggle"]').trigger('click');
-      expect(fitPadding()).toEqual({ paddingTopLeft: [116, 0], paddingBottomRight: [336, 0] });
+      expect(fitPadding()).toEqual({ paddingTopLeft: [272, 0], paddingBottomRight: [336, 0] });
       await wide.setProps({ questCount: { shown: 1, total: 1 } });
       await wide.get('[data-testid="map-quests-toggle"]').trigger('click');
-      expect(fitPadding()).toEqual({ paddingTopLeft: [116, 0], paddingBottomRight: [336, 0] });
+      expect(fitPadding()).toEqual({ paddingTopLeft: [272, 0], paddingBottomRight: [336, 0] });
       wide.unmount();
+      width = 700;
+      const medium = await mountMap();
+      const untouched = { paddingTopLeft: [0, 0], paddingBottomRight: [0, 0] };
+      expect(fitPadding()).toEqual(untouched);
+      await medium.get('[data-testid="map-layers-toggle"]').trigger('click');
+      expect(medium.find('[data-testid="map-layers-panel"]').exists()).toBe(true);
+      expect(fitPadding()).toEqual(untouched);
+      medium.unmount();
       width = 640;
       const narrower = await mountMap();
       await narrower.get('[data-testid="map-options-toggle"]').trigger('click');

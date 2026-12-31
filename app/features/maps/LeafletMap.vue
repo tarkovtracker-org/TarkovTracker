@@ -19,17 +19,23 @@
       >
         <div
           ref="leftColumnRef"
-          class="flex h-full min-h-0 w-64 shrink-0 flex-col gap-2 @max-[30rem]:contents"
+          class="flex h-full min-h-0 max-w-full shrink-0 flex-col items-start gap-2 @max-[30rem]:contents"
         >
-          <MapFloorControl
-            v-if="hasMultipleFloors"
-            v-model:current-floor-only="currentFloorOnly"
-            :floors="floors"
-            :groups="floorGroups"
-            :selected-floor="selectedFloor"
-            @select="setFloor"
-          />
-          <MapBasemapControl v-if="basemap" v-bind="basemap" @select="setSatellitePreferred" />
+          <div
+            v-if="hasMultipleFloors || basemap"
+            class="bg-surface-850/95 border-line-subtle pointer-events-auto flex max-h-[55%] shrink-0 flex-col gap-1.5 rounded-lg border p-1.5 shadow-lg @max-[30rem]:max-h-none @max-[30rem]:max-w-full"
+            data-testid="map-view-controls"
+          >
+            <MapFloorControl
+              v-if="hasMultipleFloors"
+              v-model:current-floor-only="currentFloorOnly"
+              :floors="floors"
+              :groups="floorGroups"
+              :selected-floor="selectedFloor"
+              @select="setFloor"
+            />
+            <MapBasemapControl v-if="basemap" v-bind="basemap" @select="setSatellitePreferred" />
+          </div>
           <MapRail
             v-model:scroll-offsets="railScrollOffsets"
             :active="railView"
@@ -700,7 +706,6 @@
   const optionsCoverMap = computed(() => isOverlayLayout.value && isOptionsOpen.value);
   /** The `w-80` Map options panel with the 8 px gaps around it. */
   const OPTIONS_PANEL_SPACE = 336;
-  /** A roomy map always leaves space for the rail, so opening a section never moves the map. */
   const railCoversMap = computed(
     () => isRoomy.value || (isOverlayLayout.value && railView.value !== null)
   );
@@ -709,10 +714,16 @@
     left: railCoversMap.value ? leftColumnWidth.value + 16 : 0,
     right: optionsCoverMap.value ? OPTIONS_PANEL_SPACE : 0,
   }));
+  /**
+   * Room a roomy map keeps for the left controls. It is fixed rather than measured, so opening a
+   * section, changing a count or filtering a floor never moves the map.
+   */
+  const RAIL_SPACE = 272;
   /** Below this much free width the whole map is fitted under the panels instead of beside them. */
   const MIN_FIT_WIDTH = 320;
   const fitPadding = computed<L.FitBoundsOptions>(() => {
-    const { left, right } = coveredSpace.value;
+    const left = isRoomy.value ? RAIL_SPACE : 0;
+    const { right } = coveredSpace.value;
     if (mapSurfaceWidth.value - left - right < MIN_FIT_WIDTH) return {};
     return { paddingTopLeft: [left, 0], paddingBottomRight: [right, 0] };
   });

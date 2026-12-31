@@ -1,6 +1,6 @@
 <template>
   <div
-    class="bg-surface-850 border-line-subtle pointer-events-auto flex min-h-0 flex-col rounded-lg border p-1 shadow-lg @max-[30rem]:flex-row"
+    class="bg-surface-850/95 border-line-subtle pointer-events-auto flex min-h-0 max-w-full flex-col rounded-lg border p-1.5 shadow-lg @max-[30rem]:flex-row"
     role="group"
     :aria-label="t('maps.rail.label')"
     data-testid="map-rail"
@@ -11,7 +11,7 @@
         :data-testid="`map-${entry.view}-toggle`"
         :data-map-panel-toggle="entry.view"
         :aria-expanded="active === entry.view"
-        :aria-controls="active === entry.view ? panelId : undefined"
+        :aria-controls="active === entry.view ? `${panelId}-${entry.view}` : undefined"
         class="focus-visible:ring-primary-400 flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset @max-[30rem]:gap-1 @max-[30rem]:px-1.5"
         :class="
           active === entry.view
@@ -39,9 +39,10 @@
         />
       </button>
       <MapRailPanel
-        v-if="active === entry.view"
-        :id="panelId"
+        :id="`${panelId}-${entry.view}`"
         v-model:scroll-offset="scrollOffsets[entry.view]"
+        :open="active === entry.view"
+        :replaced="active !== null && active !== entry.view"
         :title="entry.panelTitle"
         :data-testid="`map-${entry.view}-panel`"
         @close="emit('close')"
@@ -56,8 +57,8 @@
   import type { MapRailView } from '@/features/maps/composables/useMapPanels';
   type MapRailCount = { shown: number; total: number };
   /**
-   * The left rail: Quests and Layers, each opening downward inside the rail so the map and the other
-   * controls stay where they are.
+   * The left rail: Quests and Layers, each opening down and to the right inside the rail so the map and
+   * the other controls stay where they are.
    */
   const props = defineProps<{
     active: MapRailView | null;

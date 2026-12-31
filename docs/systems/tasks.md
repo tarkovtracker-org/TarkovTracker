@@ -704,7 +704,8 @@ lists, and `app/features/maps/composables/useTacticalMapLayers.ts` draws them.
 
 The map links to the creator of the active artwork using the credits in
 [`app/data/maps.json`](../../app/data/maps.json). Maps with a `satellite` entry offer a two-part Map style
-switch (Satellite or Illustrated) under the floor buttons. The choice is stored locally as
+switch (Satellite or Illustrated) in the same card as the floor buttons, or on its own when the map
+has a single floor. The choice is stored locally as
 `map_basemap_style` and shared by every map, inline and full screen. Satellite mode uses a shared basemap
 and a raster floor overlay when one is configured. The drawing stays visible until the satellite
 basemap loads and on floors without imagery. If the basemap has no loaded tiles in the current
@@ -774,14 +775,16 @@ popups omit toggles/progress. Editable popups mark/unmark, jump to the task list
 show only that quest. Compact density uses icon-only footer controls.
 
 What the map draws is chosen in the left rail (`MapRail.vue`, `MapRailPanel.vue`): **Quests**
-lists the quests on the open map and **Layers** lists its markers. Each opens downward inside the
-rail, one at a time, and scrolls there, so the rail keeps its width and the map stays put. **Map options**
+lists the quests on the open map and **Layers** lists its markers. Each opens down and to the right
+inside the rail, one at a time, only as far as its rows need, and scrolls once it reaches the bottom of
+the map. Opening one never moves the map. **Map options**
 (`MapOptionsPanel.vue`) holds the rest: Legend (reference only) and Settings, whose foldable sections
 apply to the open map at once. `useMapPanels.ts` owns what is open. A map at least 880 px wide
 starts with Layers open, can show the rail and Map options together, and remembers the rail choice in
 this browser. A smaller map starts with both closed, shows one at a time and remembers nothing. The
-first fit and Reset center the map in the space beside the rail and open panels, zooming out up to one level past
-the map's lowest zoom. A map that still does not fit uses the full width.
+first fit and Reset center the map in the space beside open Map options and, on a map at least 880 px
+wide, a fixed strip kept for the rail, zooming out up to one level past the map's lowest zoom. On a
+smaller map the rail lies over the map. A map that still does not fit uses the full width.
 
 **All layers** is a checkbox above the list: checked, unchecked or mixed from what is shown. Pressing it
 shows every layer listed for the map, storyline objectives included, or hides them all once

@@ -1,12 +1,9 @@
 <template>
-  <section
-    class="bg-surface-850/95 border-line-subtle pointer-events-auto shrink-0 rounded-lg border p-1 shadow-lg"
-    data-testid="map-basemap-control"
-  >
+  <section class="shrink-0" data-testid="map-basemap-control">
     <div
       role="group"
       :aria-label="t('maps.basemap.title')"
-      class="bg-surface-900 grid grid-cols-2 gap-0.5 rounded-md p-0.5"
+      class="bg-surface-900 grid w-max grid-cols-2 gap-0.5 rounded-md p-0.5"
     >
       <button
         v-for="option in options"
@@ -15,7 +12,7 @@
         :data-testid="`map-basemap-${option.value}`"
         :aria-pressed="selected === option.value"
         :disabled="option.disabled"
-        class="focus-visible:ring-primary-400 min-h-7 truncate rounded px-2 text-center text-xs font-medium transition-colors focus:outline-hidden focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-9"
+        class="focus-visible:ring-primary-400 min-h-8 rounded px-3 text-center text-xs font-medium whitespace-nowrap transition-colors focus:outline-hidden focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-9"
         :class="
           selected === option.value
             ? 'bg-primary-500/25 text-surface-50 ring-primary-500/50 ring-1 ring-inset'
@@ -39,7 +36,7 @@
   </section>
 </template>
 <script setup lang="ts">
-  /** Map style beneath the floors: satellite imagery or the illustrated map, remembered for all maps. */
+  /** Map style, grouped with the floors but shown on maps without any too: satellite imagery or the illustrated map, remembered for all maps. */
   const props = defineProps<{
     /** The user's remembered choice. */
     prefersSatellite: boolean;
