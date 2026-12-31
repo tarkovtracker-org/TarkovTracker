@@ -138,14 +138,21 @@ function useSharingChoice(scope: TeamScope, memberships: ComputedRef<Memberships
   const paused = computed(
     () => accepted.value !== null && (accepted.value.paused === true || !coversEveryone.value)
   );
+  function savePause() {
+    const choice = saved.value;
+    if (!choice || choice.data.paused) return;
+    saved.value = { ...choice, data: { ...choice.data, paused: true } };
+    // Storage skips an assignment made while it applies another tab's write, so assign once more.
+    setTimeout(() => {
+      if (saved.value?.data.paused) saved.value = { ...saved.value };
+    });
+  }
   // Once someone uncovered has been seen, their leaving again must not resume sharing. A choice
   // written while already paused, here or in another tab, is paused too.
   watch(
     [paused, saved],
     ([isPaused]) => {
-      const choice = saved.value;
-      if (isPaused && choice && !choice.data.paused)
-        saved.value = { ...choice, data: { ...choice.data, paused: true } };
+      if (isPaused) savePause();
     },
     { immediate: true, flush: 'sync' }
   );

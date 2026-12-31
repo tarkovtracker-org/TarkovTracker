@@ -7,6 +7,7 @@ import {
   provideAppTeamMapPositions,
   type TeamMapPositionsSession,
 } from '@/features/maps/composables/useAppTeamMapPositions';
+import { STORAGE_KEYS } from '@/utils/storageKeys';
 import { parseUserScopedStorage } from '@/utils/userScopedStorage';
 interface FakeTeam {
   members: string[];
@@ -20,6 +21,7 @@ interface PlayerContext {
 // Every simulated player runs the whole composable; this is whose stores it reads while it starts.
 const starting = vi.hoisted(() => ({ player: undefined as unknown }));
 const storageOptions = vi.hoisted((): unknown[][] => []);
+const storageMode = vi.hoisted(() => ({ real: false }));
 const player = () => starting.player as PlayerContext;
 mockNuxtImport('useNuxtApp', () => () => ({ $supabase: player().supabase }));
 vi.mock('@/utils/logger', () => ({ logger: { warn: vi.fn(), debug: vi.fn() } }));
@@ -30,13 +32,16 @@ vi.mock('@/stores/useSystemStore', () => ({
 }));
 vi.mock('@/stores/useTeamStore', () => ({ useTeamStore: () => player().team }));
 // Each player has their own browser, so their saved choice must not leak into the others.
-vi.mock('@vueuse/core', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@vueuse/core')>()),
-  useStorage: (...options: unknown[]) => {
-    storageOptions.push(options);
-    return ref(null);
-  },
-}));
+vi.mock('@vueuse/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@vueuse/core')>();
+  return {
+    ...actual,
+    useStorage: (...options: Parameters<typeof actual.useStorage>) => {
+      storageOptions.push(options);
+      return storageMode.real ? actual.useStorage(...options) : ref(null);
+    },
+  };
+});
 type Handler = (message: { payload: unknown }) => void;
 interface Member {
   topic: string;
@@ -173,6 +178,8 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   vi.useRealTimers();
+  storageMode.real = false;
+  localStorage.clear();
 });
 describe('team map positions', () => {
   it('shows four teammates each other when only one of them supports', async () => {
@@ -398,6 +405,25 @@ describe('team map positions', () => {
     await settle(1_000);
     expect(ana.session.ready.value).toBe(true);
     expect(ana.session.sharing.value).toBe(false);
+  });
+  it('stores the pause when another tab writes a choice that misses a teammate', async () => {
+    storageMode.real = true;
+    const { players } = startTeam(['ana', 'ben', 'cy'], ['ana']);
+    const ana = players[0]!;
+    ana.session.watchFromMap();
+    await settle();
+    const key = STORAGE_KEYS.teamPositionSharing;
+    const stale = JSON.stringify({
+      _userId: 'ana',
+      data: { teamId: TEAM, joined: { ana: '1', ben: '1' }, since: Date.now() },
+    });
+    localStorage.setItem(key, stale);
+    window.dispatchEvent(
+      new StorageEvent('storage', { key, newValue: stale, storageArea: localStorage })
+    );
+    await settle(1_000);
+    expect(ana.session.paused.value).toBe(true);
+    expect(JSON.parse(localStorage.getItem(key)!).data.paused).toBe(true);
   });
   it('keeps sharing when someone leaves', async () => {
     const { players, server } = startTeam(['ana', 'ben', 'cy'], ['ana']);
