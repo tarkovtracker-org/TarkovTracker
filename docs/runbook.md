@@ -292,11 +292,32 @@ order across the three integrations is uncontrolled. After the release, reload o
 a tab still running the previous bundle keeps a channel and write path that no longer exist and will
 stop receiving team updates until it reloads.
 
-Second, private Realtime channels are only enforced when **Allow public access** is disabled under
-the project's Realtime settings in the Supabase dashboard. The `realtime.messages` policies shipped by
-`20260830120000_secure_team_realtime_channels.sql` authorize the private `team:<id>` join, but with
-public access still enabled a client can join a same-named public topic. Row data stays protected by
-table RLS either way; disable the setting to close topic-level access. The migration deliberately
+Second, keep **Allow public access** enabled under the project's Realtime settings in the Supabase
+dashboard while any app channel is public. Disabling it makes Realtime reject every join without
+`private: true` (`PrivateOnly`), which stops live updates for:
+
+- progress: `app/stores/tarkov/realtimeListener.ts`
+- supporter status: `app/composables/useSupporter.ts`
+- the player's own team memberships: `app/stores/useSystemStore.ts`
+- `user_system` and `teams` rows: `app/composables/supabase/useSupabaseListener.ts`
+
+With the setting enabled, anyone holding the public API key can join a public topic named
+`team:<id>`. Realtime treats it as a separate channel from the private one and passes no messages
+between them, so that client neither receives the private channel's broadcasts nor reaches its
+members. The `realtime.messages` policies decide only who may join a private topic and use Broadcast
+or Presence on it. They do not cover public topics or Postgres Changes rows: on either kind of
+channel, table RLS decides who receives inserts and updates, while `DELETE` events skip RLS and carry
+only the primary key.
+
+Before disabling the setting, make every `client.channel()` call private, add a `realtime.messages`
+SELECT policy for each of those topics, and allow for open tabs, because a tab still running an older
+bundle joins public channels until it reloads. Saving any Realtime setting also disconnects every
+client. References: [settings](https://supabase.com/docs/guides/realtime/settings),
+[channels](https://supabase.com/docs/guides/realtime/concepts#channels) and
+[authorization](https://supabase.com/docs/guides/realtime/authorization).
+
+The `realtime.messages` policy for the private `team:<id>` topic comes from
+`20260830120000_secure_team_realtime_channels.sql`. The migration deliberately
 leaves no client INSERT policy on `realtime.messages`, so no team member can publish broadcasts.
 
 The steps below are therefore mostly verification. The manual commands are a fallback for when an
