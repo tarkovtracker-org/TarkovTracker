@@ -28,6 +28,6 @@ Living roadmap for maintainers and agents. Either may update it; keep entries ve
 - PWA installability, offline app shell caching, and unsaved-progress-safe update prompts (`public/manifest.webmanifest`, `public/sw.js`, `app/composables/usePwa.ts`).
 
 - Supporter / sponsorship via Stripe exists (`app/pages/supporter.vue`, `app/server/api/stripe/`).
-- CI/CD pipelines exist (`.github/workflows/ci.yml`, `pr-checks.yml`).
+- CI/CD pipelines exist (`.github/workflows/ci.yml`).
 - i18n with Crowdin automation exists (`.github/workflows/crowdin.yml`, `pnpm run i18n:check`).
 - Code style enforced via ESLint/Prettier (`pnpm run lint`, `pnpm run format:check`).

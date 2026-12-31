@@ -10,8 +10,7 @@ non-fast-forwards. Strict freshness ruleset `23539975` is disabled, so the polic
 
 The [disabled queue template](../.github/main-merge-queue-ruleset.json) and
 [strict freshness template](../.github/main-ci-ruleset.json) are references. Committing them
-does not update GitHub. [Preview retention](systems/previews.md#queue-preview-retention) has its
-own dry-run and activation controls.
+does not update GitHub.
 
 ### Rollback
 
@@ -25,7 +24,7 @@ gh api -X PUT repos/tarkovtracker-org/TarkovTracker/rulesets/23539975 -f enforce
 This rollback keeps the queue active. The strict freshness ruleset alone lacks App-pinned
 `Review Admission` and thread resolution. Queue retirement requires a separately approved
 replacement that preserves those gates, `CI Result`, and `Preview Result` before disabling
-the queue ruleset. Roll back preview retention independently through the preview procedure.
+the queue ruleset.
 
 ## Review Admission
 

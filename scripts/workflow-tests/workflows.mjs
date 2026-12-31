@@ -2,21 +2,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, matchesGlob, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { aggregateResults, classifyPaths, fullJobs } from '../ci/validation-plan.mjs';
 import { FULL_VALIDATION_JOBS } from '../preview/queue-reuse.mjs';
 import { fixture } from './helpers/automation-fixture.mjs';
 import { jobBlock, workflowEvent, workflowStep } from './helpers/workflow-blocks.mjs';
 const read = (path) => readFileSync(path, 'utf8');
-const prChecks = '.github/workflows/pr-checks.yml';
-const uiTestFiles = [
-  'app/components/__tests__/TarkovAccessGate.test.ts',
-  'app/features/maps/utils/__tests__/fixtures/map.json',
-  'app/features/team/TeamCard.test.ts',
-  'app/components/GameModeBadge.spec.ts',
-];
-const uiFiles = ['app/components/GameModeBadge.vue', 'app/features/team/TeamCard.vue'];
 test('Lighthouse audits main weekly or on dispatch and never runs on pull requests', () => {
   const workflow = read('.github/workflows/lighthouse.yml');
   const triggers = workflow.slice(workflow.indexOf('\non:\n'), workflow.indexOf('\nconcurrency:'));
@@ -24,7 +16,6 @@ test('Lighthouse audits main weekly or on dispatch and never runs on pull reques
   assert.match(triggers, /^ {4}- cron: '\d+ \d+ \* \* [0-6]'/m);
   assert.doesNotMatch(triggers, /pull_request|push|merge_group/);
   assert.match(jobBlock(workflow, 'lighthouse'), /configPath: \.github\/lighthouserc\.json/);
-  assert.doesNotMatch(read(prChecks), /lighthouse/i);
 });
 test('full PR test jobs keep Codecov reporting without uploading unused merge blobs', () => {
   const shards = jobBlock(read('.github/workflows/ci.yml'), 'test');
@@ -61,20 +52,6 @@ test('coverage thresholds run on main pushes and dispatches, not on pull request
   assert.equal(runs('push', { testResult: 'skipped', reports: '100,101,102,103,104,105' }), true);
   assert.equal(runs('push', { testResult: 'skipped' }), false);
 });
-test('automatic ui labeling ignores test-only component and feature changes', () => {
-  const config = read('.github/labeler.yml').match(/^ui:\n([\s\S]*?)(?=^\S)/m)?.[1];
-  assert.ok(config?.includes('all-globs-to-any-file:'), 'require a UI match on a single file');
-  const globs = [...config.matchAll(/^ {10}- '(.+)'$/gm)].map(([, glob]) => glob);
-  assert.ok(globs.length > 0, 'missing automated UI label globs');
-  const labelsUi = (files) =>
-    files.some((file) =>
-      globs.every((glob) =>
-        glob.startsWith('!') ? !matchesGlob(file, glob.slice(1)) : matchesGlob(file, glob)
-      )
-    );
-  assert.equal(labelsUi([...uiTestFiles, 'docs/systems/tasks.md']), false);
-  for (const file of uiFiles) assert.equal(labelsUi([...uiTestFiles, file]), true, file);
-});
 const unconditionalOverrideNames = (overrides) =>
   [...overrides.matchAll(/^ {2}(.+?):[ \t]/gm)]
     .map((match) => match[1].replace(/^(['"])(.*)\1$/, '$2').replace(/@\*$/, ''))
@@ -108,16 +85,12 @@ test('Dependabot waits only for the authoritative aggregates supplied by reposit
   const statuses = [
     ...wait.match(/expected_statuses=\(([\s\S]*?)\)/)[1].matchAll(/"([^"]+)"/g),
   ].map((match) => match[1]);
-  assert.deepEqual(expected, [
-    'CI Result|15368',
-    'PR Meta|15368',
-    'Socket Security: Pull Request Alerts|156372',
-  ]);
+  assert.deepEqual(expected, ['CI Result|15368', 'Socket Security: Pull Request Alerts|156372']);
   assert.deepEqual(statuses, ['Preview Result']);
   // Individual CI and security job names are no longer a dependency of the merge gate.
   for (const name of ['Security Scan', 'CodeQL', 'Type Check', 'Validate', 'Fallow audit'])
     assert.ok(!expected.includes(name), name);
-  const workflows = ['ci', 'pr-checks'].map((name) => read(`.github/workflows/${name}.yml`));
+  const workflows = ['ci'].map((name) => read(`.github/workflows/${name}.yml`));
   for (const name of expected
     .filter((entry) => entry.endsWith('|15368'))
     .map((e) => e.split('|')[0]))
@@ -262,7 +235,7 @@ test('path selection applies to pull requests only; pushes, forks and Deno check
     /if:[^\n]*fork != true/
   );
   assert.match(ci, /ci-result:[\s\S]*if: always\(\)/);
-  for (const name of ['ci', 'pr-checks', 'security', 'preview'])
+  for (const name of ['ci', 'security', 'preview'])
     assert.ok(!read(`.github/workflows/${name}.yml`).includes('paths-ignore:'));
 });
 test('metrics rejects an explicitly empty follow-up boundary before contacting GitHub', () => {
@@ -418,7 +391,6 @@ function dependabotChecks(state) {
   return {
     WAIT_CHECK_RUNS: JSON.stringify([
       { name: 'CI Result', app: { id: 15368 }, status: 'completed', conclusion: 'success' },
-      { name: 'PR Meta', app: { id: 15368 }, status: 'completed', conclusion: 'success' },
       {
         name: 'Review admission controller',
         app: { id: 15368 },
