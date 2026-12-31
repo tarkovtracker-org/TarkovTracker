@@ -37,17 +37,29 @@ test('full PR test jobs keep Codecov reporting without uploading unused merge bl
 });
 test('coverage thresholds run on main pushes and dispatches, not on pull requests or the queue', () => {
   const coverage = jobBlock(read('.github/workflows/ci.yml'), 'coverage');
-  const condition = coverage.match(/^ {4}if: (.*)$/m)?.[1];
-  const runs = (event, full = 'true') =>
-    new Function('needs', 'github', `return ${condition}`)(
-      { changes: { outputs: { full } } },
-      { event_name: event }
+  const condition = coverage.match(/^ {4}if: >-\n((?: {6}[^\n]+\n)+)/m)?.[1];
+  assert.ok(condition);
+  const runs = (
+    event,
+    { full = 'true', testResult = 'success', reports = '', cancelled = false } = {}
+  ) =>
+    new Function('needs', 'github', 'cancelled', 'return (' + condition + ')')(
+      {
+        changes: { result: 'success', outputs: { full, main_reports: reports } },
+        test: { result: testResult },
+      },
+      { event_name: event },
+      () => cancelled
     );
   assert.equal(runs('push'), true);
   assert.equal(runs('workflow_dispatch'), true);
   assert.equal(runs('pull_request'), false);
   assert.equal(runs('merge_group'), false);
-  assert.equal(runs('push', 'false'), false);
+  assert.equal(runs('push', { full: 'false' }), false);
+  assert.equal(runs('push', { cancelled: true }), false);
+  assert.equal(runs('push', { testResult: 'failure' }), false);
+  assert.equal(runs('push', { testResult: 'skipped', reports: '100,101,102,103,104,105' }), true);
+  assert.equal(runs('push', { testResult: 'skipped' }), false);
 });
 test('automatic ui labeling ignores test-only component and feature changes', () => {
   const config = read('.github/labeler.yml').match(/^ui:\n([\s\S]*?)(?=^\S)/m)?.[1];
@@ -345,7 +357,7 @@ test('CI job-level full gates match the classifier manifest', () => {
   ];
   const gated = jobs
     .filter((match) =>
-      /^ {4}if: needs.changes.outputs.full == 'true'(?: && needs\.changes\.outputs\.main_evidence == '')?$/m.test(
+      /^ {4}if: needs.changes.outputs.full == 'true'(?: && needs\.changes\.outputs\.(?:main_evidence|main_reports) == '')?$/m.test(
         match[2]
       )
     )
@@ -776,9 +788,10 @@ function mainPushFixture() {
       actions: {
         listWorkflowRuns: async () => ({ data: { total_count: 1, workflow_runs: [run] } }),
         listJobsForWorkflowRunAttempt: 'jobs',
+        listWorkflowRunArtifacts: 'artifacts',
       },
     },
-    paginate: async () => jobs,
+    paginate: async (endpoint) => (endpoint === 'jobs' ? jobs : []),
   };
   return { github, context, run, jobs };
 }
@@ -831,4 +844,53 @@ test('the aggregate rejects a superseded attempt and lookup errors select a full
   await selectEvidence(f);
   assert.equal(outputs.length, 2);
   await assert.rejects(confirmEvidence(f, '42:2'), /quota/);
+});
+test('main reuses only six unique digest-bearing reports from the successful queue attempt', async () => {
+  const { queueReports } = await import('../preview/main-reuse.mjs');
+  const valid = Array.from({ length: 6 }, (_, i) => ({
+    id: 100 + i,
+    name: 'vitest-blob-1-' + (i + 1),
+    expired: false,
+    size_in_bytes: 4096,
+    digest: 'sha256:' + 'a'.repeat(64),
+  }));
+  const evaluate = async (artifacts) => {
+    const f = mainPushFixture();
+    f.github.rest.actions.listWorkflowRunArtifacts = 'artifacts';
+    f.github.paginate = async (endpoint, params) => {
+      if (endpoint === 'jobs') return f.jobs;
+      assert.equal(params.run_id, 42);
+      return artifacts;
+    };
+    return queueReports(f, '42:1');
+  };
+  assert.equal(await evaluate(valid), '100,101,102,103,104,105');
+  assert.equal(await evaluate(valid.slice(1)), '');
+  assert.equal(await evaluate([...valid, { ...valid[0], id: 109 }]), '');
+  for (const patch of [
+    { expired: true },
+    { digest: null },
+    { size_in_bytes: 0 },
+    { id: 101 },
+    { name: 'vitest-blob-2-1' },
+  ]) {
+    assert.equal(await evaluate([{ ...valid[0], ...patch }, ...valid.slice(1)]), '');
+  }
+});
+test('main cannot skip test shards unless trusted queue reports accompany confirmed evidence', () => {
+  const needs = Object.fromEntries(plan.jobs.map((job) => [job, { result: 'success' }]));
+  needs.changes = { result: 'success' };
+  for (const job of [...skipped, 'test']) needs[job] = { result: 'skipped' };
+  assert.deepEqual(aggregateResults(plan, needs, 'push', undefined, true, true), []);
+  assert.ok(
+    aggregateResults(plan, needs, 'push', undefined, true, false).includes(
+      'test: expected success, received skipped'
+    )
+  );
+  needs.coverage = { result: 'skipped' };
+  assert.ok(
+    aggregateResults(plan, needs, 'push', undefined, true, true).includes(
+      'coverage: expected success, received skipped'
+    )
+  );
 });
