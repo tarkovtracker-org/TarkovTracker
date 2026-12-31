@@ -17,6 +17,9 @@ vi.mock('vue-i18n', () => ({
 vi.mock('@/stores/useMetadata', () => ({
   useMetadataStore: () => ({ maps: [{ id: 'customs', name: 'Customs' }] }),
 }));
+vi.mock('@/stores/useProgress', () => ({
+  useProgressStore: () => ({ getDisplayName: (id: string) => `PVP-PMC-${id}` }),
+}));
 const stubs = {
   UPopover: {
     emits: ['update:open'],
@@ -133,5 +136,11 @@ describe('team positions control', () => {
     expect(ben!.text()).toContain('Customs');
     expect(ben!.text()).toContain('3');
     expect(cy!.text()).toContain('no_position');
+  });
+  it('names a teammate without a chosen name as the team page does', () => {
+    const { wrapper } = setup([member('ben'), member('cy', { name: null })]);
+    const [ben, cy] = wrapper.findAll('[data-testid="map-team-positions-list"] li');
+    expect(ben!.text()).not.toContain('PVP-PMC-');
+    expect(cy!.text()).toContain('PVP-PMC-cy');
   });
 });

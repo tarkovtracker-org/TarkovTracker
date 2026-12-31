@@ -33,7 +33,7 @@ path.
   must be 12–255 characters (the client generates 12-character alphanumeric codes)
 - `app/stores/useSystemStore.ts`, `app/stores/useTeamStore.ts` — mode-specific teams and teammate
   hydration
-- `supabase/migrations/20261231140000_team_map_positions.sql` — supporter-gated private topic for
+- `supabase/migrations/20261231200000_team_map_positions.sql` — supporter-gated private topic for
   screenshot positions on the maps
 - `app/features/maps/composables/useAppTeamMapPositions.ts`,
   `app/features/maps/utils/teamMapChannel.ts` — sends, receives and expires teammates' positions

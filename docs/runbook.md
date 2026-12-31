@@ -299,7 +299,7 @@ public access still enabled a client can join a same-named public topic. Row dat
 table RLS either way; disable the setting to close topic-level access. The migration deliberately
 leaves no client INSERT policy for `team:<id>`, so no team member can publish broadcasts there. The
 only topic members can publish to is `team-map:<id>:<roster hash>`, added by
-`20261231140000_team_map_positions.sql` for [team positions](./systems/tasks.md#team-positions).
+`20261231200000_team_map_positions.sql` for [team positions](./systems/tasks.md#team-positions).
 
 The steps below are therefore mostly verification. The manual commands are a fallback for when an
 integration fails or is unavailable, not the normal path.

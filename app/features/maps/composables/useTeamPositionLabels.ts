@@ -1,8 +1,10 @@
+import { useProgressStore } from '@/stores/useProgress';
 import type { TeamMapMember } from '@/features/maps/composables/useAppTeamMapPositions';
 const MINUTE_MS = 60_000;
 /** The words the marker and the team list both use for one teammate. */
 export function useTeamPositionLabels() {
   const { t, locale } = useI18n({ useScope: 'global' });
+  const progress = useProgressStore();
   const relativeTime = computed(
     () => new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto', style: 'narrow' })
   );
@@ -13,7 +15,9 @@ export function useTeamPositionLabels() {
   };
   return {
     ageLabel,
-    nameLabel: (member: Pick<TeamMapMember, 'id' | 'name'>) => member.name ?? member.id.slice(0, 6),
+    /** Someone without a chosen name gets the generated one the team page shows. */
+    nameLabel: (member: Pick<TeamMapMember, 'id' | 'name'>) =>
+      member.name ?? progress.getDisplayName(member.id),
     positionLabel: (name: string, age: string) => t('maps.team_positions.marker', { name, age }),
   };
 }
