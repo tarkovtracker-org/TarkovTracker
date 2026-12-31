@@ -31,6 +31,9 @@ reused when their run ID and continuous command grant match and they were create
 attempt completed; completed failed or cancelled requests can be retried. A stop followed by an
 enable gets a fresh dispatch binding, so revoked work cannot suppress the resumed preview.
 State events serialize within their concurrency group instead of cancelling a dispatching job.
+A dispatch that fails with a GitHub server or network error is attempted up to three times, waiting
+3, 6 and 12 seconds; client errors (4xx) are not retried. A failed request can still have started its
+run, so each retry and the final verdict repeat the active-run lookup first.
 Manual commands use the same active-run lookup. Repeating an enable command preserves a still-live
 original grant; any accepted stop after that grant revokes it even after another enable command.
 Readiness requires no live manual command in both planning and upload verification. A stop followed
@@ -105,6 +108,8 @@ reusable service token never enters the instrumented browser or API client.
 | ------------------------------------------------------------------ | ------------------------------------------------------------ |
 | Validation running, deployable draft, fork awaiting approval       | pending, with reason                                         |
 | Preview-required PR has successful CI but no dispatch yet          | pending, waiting for a maintainer request                    |
+| Preview dispatch fails for good on a PR                            | pending, asking for `/preview`                               |
+| Preview dispatch fails for good on a merge-queue commit            | failure, so the entry leaves the queue                       |
 | Successful CI and a change set with no deployable paths            | success: not applicable                                      |
 | Current deployment and smoke tests succeed                         | success, with digest/profile marker                          |
 | Validation, artifact verification, deployment, or smoke tests fail | failure                                                      |
