@@ -137,9 +137,9 @@
   import BugReportCard from '@/features/settings/BugReportCard.vue';
   import DataImportResult from '@/features/settings/DataImportResult.vue';
   import {
-    formatDate,
     useDataManagementLocks,
     useEditionLabel,
+    useImportDateFormatter,
   } from '@/features/settings/dataManagementShared';
   import ImportConfirmationActions from '@/features/settings/ImportConfirmationActions.vue';
   import RecoveryArchiveEntryList from '@/features/settings/RecoveryArchiveEntryList.vue';
@@ -149,6 +149,7 @@
   import type { BackupImportTargetModes } from '@/composables/useDataBackup';
   import type { DataManagementSession } from '@/features/settings/useDataManagementSession';
   const { t } = useI18n({ useScope: 'global' });
+  const formatDate = useImportDateFormatter();
   const props = defineProps<{
     session: DataManagementSession;
     visible: boolean;

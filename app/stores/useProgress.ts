@@ -145,7 +145,8 @@ export const useProgressStore = defineStore('progress', () => {
   const visibleTeamStores = computed(() => {
     const visibleStores: TeamStoresMap = {};
     Object.entries(teamStores.value).forEach(([teamId, store]) => {
-      const isHidden = preferencesStore.teamIsHidden(teamId);
+      // Hiding yourself only narrows the task view; your own progress stays available everywhere.
+      const isHidden = teamId !== 'self' && preferencesStore.teamIsHidden(teamId);
       if (!isHidden) {
         visibleStores[teamId] = store;
       }

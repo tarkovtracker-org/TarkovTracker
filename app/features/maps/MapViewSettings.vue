@@ -1,6 +1,68 @@
 <template>
-  <div class="space-y-3" data-testid="map-view-settings">
-    <MapPanelSection :title="t('maps.panel.display')">
+  <div data-testid="map-view-settings">
+    <MapSettingsSection
+      name="appearance"
+      :title="t('maps.panel.appearance')"
+      :collapsed="isCollapsed('appearance')"
+      @toggle="toggleSection"
+    >
+      <MapObjectiveColorControls />
+      <details class="group/colors" data-testid="map-custom-colors">
+        <summary
+          class="text-surface-300 hover:text-surface-100 flex cursor-pointer list-none items-center gap-1 text-xs font-medium [&::-webkit-details-marker]:hidden"
+        >
+          <UIcon
+            name="i-mdi-chevron-right"
+            class="size-4 shrink-0 transition-transform group-open/colors:rotate-90"
+            aria-hidden="true"
+          />
+          {{ t('maps.panel.customize_colors') }}
+        </summary>
+        <div class="mt-2 space-y-2">
+          <MapMarkerColorControls compact />
+          <div class="flex justify-end">
+            <UButton
+              color="neutral"
+              size="xs"
+              variant="ghost"
+              @click="preferencesStore.resetMapMarkerColors()"
+            >
+              {{ t('common.reset') }}
+            </UButton>
+          </div>
+        </div>
+      </details>
+    </MapSettingsSection>
+    <MapSettingsSection
+      name="controls"
+      :title="t('maps.panel.controls')"
+      :collapsed="isCollapsed('controls')"
+      @toggle="toggleSection"
+    >
+      <MapInputSettings v-model="inputPreferences" />
+      <MapRangeSetting
+        v-model="zoomSpeed"
+        :label="t('common.zoom_speed')"
+        :value-label="`${zoomSpeed.toFixed(1)}x`"
+        :min="ZOOM_SPEED_MIN"
+        :max="ZOOM_SPEED_MAX"
+        :step="0.1"
+      />
+      <MapRangeSetting
+        v-model="panSpeed"
+        :label="t('common.pan_speed')"
+        :value-label="`${panSpeed.toFixed(1)}x`"
+        :min="PAN_SPEED_MIN"
+        :max="PAN_SPEED_MAX"
+        :step="0.1"
+      />
+    </MapSettingsSection>
+    <MapSettingsSection
+      name="display"
+      :title="t('maps.panel.display')"
+      :collapsed="isCollapsed('display')"
+      @toggle="toggleSection"
+    >
       <MapDisplaySwitch
         v-model="alwaysShowNames"
         data-testid="map-layers-always-names"
@@ -49,58 +111,19 @@
         :max="ZONE_OPACITY_MAX"
         :step="0.01"
       />
-    </MapPanelSection>
-    <MapPanelSection :title="t('maps.panel.controls')">
-      <MapInputSettings v-model="inputPreferences" />
-      <MapRangeSetting
-        v-model="zoomSpeed"
-        :label="t('common.zoom_speed')"
-        :value-label="`${zoomSpeed.toFixed(1)}x`"
-        :min="ZOOM_SPEED_MIN"
-        :max="ZOOM_SPEED_MAX"
-        :step="0.1"
-      />
-      <MapRangeSetting
-        v-model="panSpeed"
-        :label="t('common.pan_speed')"
-        :value-label="`${panSpeed.toFixed(1)}x`"
-        :min="PAN_SPEED_MIN"
-        :max="PAN_SPEED_MAX"
-        :step="0.1"
-      />
-    </MapPanelSection>
-    <MapRaidMarkerSettings />
-    <MapPanelSection :title="t('settings.interface.maps.colors.title')">
-      <MapObjectiveColorControls />
-      <details class="group/colors" data-testid="map-custom-colors">
-        <summary
-          class="text-surface-300 hover:text-surface-100 flex cursor-pointer list-none items-center gap-1 text-xs font-medium [&::-webkit-details-marker]:hidden"
-        >
-          <UIcon
-            name="i-mdi-chevron-right"
-            class="size-4 shrink-0 transition-transform group-open/colors:rotate-90"
-            aria-hidden="true"
-          />
-          {{ t('maps.panel.customize_colors') }}
-        </summary>
-        <div class="mt-2 space-y-2">
-          <MapMarkerColorControls compact />
-          <div class="flex justify-end">
-            <UButton
-              color="neutral"
-              size="xs"
-              variant="ghost"
-              @click="preferencesStore.resetMapMarkerColors()"
-            >
-              {{ t('common.reset') }}
-            </UButton>
-          </div>
-        </div>
-      </details>
-    </MapPanelSection>
+    </MapSettingsSection>
+    <MapSettingsSection
+      name="marker"
+      :title="t('maps.raid_position.appearance.title')"
+      :collapsed="isCollapsed('marker')"
+      @toggle="toggleSection"
+    >
+      <MapRaidMarkerSettings />
+    </MapSettingsSection>
   </div>
 </template>
 <script setup lang="ts">
+  import { useCollapsedMapSections } from '@/features/maps/composables/useCollapsedMapSections';
   import {
     PAN_SPEED_MAX,
     PAN_SPEED_MIN,
@@ -113,13 +136,13 @@
   import MapInputSettings from '@/features/maps/MapInputSettings.vue';
   import MapMarkerColorControls from '@/features/maps/MapMarkerColorControls.vue';
   import MapObjectiveColorControls from '@/features/maps/MapObjectiveColorControls.vue';
-  import MapPanelSection from '@/features/maps/MapPanelSection.vue';
   import MapRaidMarkerSettings from '@/features/maps/MapRaidMarkerSettings.vue';
   import MapRangeSetting from '@/features/maps/MapRangeSetting.vue';
+  import MapSettingsSection from '@/features/maps/MapSettingsSection.vue';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import type { MapInputPreferences } from '@/features/maps/utils/mapInput';
   /**
-   * View tab: how the map looks and moves. Changes apply to the open map at once, so zoom and pan
+   * Settings tab: how the map looks and moves. Changes apply to the open map at once, so zoom and pan
    * speed can be tried without leaving it.
    */
   type TooltipDensity = 'default' | 'compact';
@@ -134,5 +157,8 @@
   const inputPreferences = defineModel<MapInputPreferences>('inputPreferences', { required: true });
   const { t } = useI18n({ useScope: 'global' });
   const preferencesStore = usePreferencesStore();
+  const { isCollapsed, toggleSection } = useCollapsedMapSections('map_settings_collapsed', [
+    'marker',
+  ]);
   const densityLabelId = `map-tooltip-density-${useId()}`;
 </script>

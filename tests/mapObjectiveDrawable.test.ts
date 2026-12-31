@@ -14,6 +14,7 @@ vi.mock('@/stores/useMetadata', () => ({
 vi.mock('@/stores/usePreferences', () => ({
   usePreferencesStore: () => ({
     getPinnedTaskIds: [],
+    getTaskUserView: 'self',
     getMapObjectiveColorMode: 'category',
     getMapObjectivePalette: 'okabe_ito',
   }),

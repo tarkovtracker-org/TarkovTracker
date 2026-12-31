@@ -34,7 +34,7 @@ Automated CI/CD and maintenance workflows for TarkovTracker.
   (`.github/zizmor.yml` records accepted findings)
 - `Fallow audit` — changed-file dead code, duplication, and complexity gate
 - `Type Check` — `vue-tsc` / Nuxt type checking
-- `Test (shard 1/6)` … `Test (shard 6/6)` — Vitest with coverage, sharded across 6 parallel jobs. The `github-actions` reporter annotates failed tests directly on the PR diff so the failing test name and assertion are visible without digging into logs. Shards report imported files only and skip thresholds; Codecov merges their lcov uploads.
+- `Test (shard 1/6)` … `Test (shard 6/6)` — Vitest with coverage, sharded across 6 parallel jobs. The `github-actions` reporter annotates failed tests directly on the PR diff so the failing test name and assertion are visible without digging into logs. Shards report imported files only and skip thresholds; Codecov merges their lcov uploads. Pull request shards omit the unused Vitest blob artifact.
 - `Coverage thresholds` — merges the shard blob reports with the full `app/**/*.{ts,vue}` denominator (`scripts/ci/vitest-merged-coverage.mjs`) and enforces the `vitest.config.ts` thresholds. Main pushes and dispatches only.
 - `Validate` — Nuxt build for full or preview-required validation, including forks; preview builds export a validated artifact and main builds export the production artifact
 - `Supabase DB` — Reset + pgTAP regressions + lint local migrations. Full-profile pull requests
@@ -156,7 +156,7 @@ for this workflow: the upstream Action prints its environment in debug mode.
 
 ### Crowdin locale PRs
 
-`CI` (including its reusable `Security` jobs) and `PR Checks` report for translation-only PRs. The
+`CI` (including its reusable `Security` jobs) reports for translation-only PRs. The
 classifier selects formatting, i18n, and systems drift. `CI Result` still reports, and Crowdin
 dispatches a preview so the required `Preview Result` reports on the PR head. Non-English locale
 formatting exclusions remain intact. See [Crowdin admission](../../docs/merge-queue-rollout.md#crowdin-translation-admission).
@@ -189,13 +189,6 @@ cancelling an active release. See [release validation](../../docs/systems/ci-and
 **Jobs:** `PR Title` — requires a conventional type prefix (`scripts/checks/check-pr-title.mjs`).
 Squash merges make the title the commit on `main`, so this is the only commit-format check in CI;
 edit the title to re-run it.
-
-### PR Checks (`pr-checks.yml`)
-
-**Trigger:** PR opened/updated/reopened
-**Jobs:** `PR Meta` (labels, size, scoped assignment)
-PR Meta assigns DysektAI only when they open an unassigned same-repository PR. Existing assignees
-are left in place; forks, other authors, and PR updates are not assigned by the workflow.
 
 ### Lighthouse (`lighthouse.yml`)
 
@@ -256,6 +249,11 @@ Only the existing controller can publish Review Admission. A recovery uses the c
 current queue entry and live review evidence, including withdrawals and changes to the head.
 Recovery dispatches carry only a PR number and a display flag.
 
+### Link Check (`link-check.yml`)
+
+**Trigger:** Weekly on Sundays at 00:00 UTC and manual dispatch
+**Jobs:** Check links in root and `docs/` Markdown and in `public/llms.txt`. It is not a merge gate.
+
 ### Stale (`stale.yml`)
 
 **Trigger:** Daily schedule
@@ -308,5 +306,4 @@ act -j test
 act -j validate
 act -j supabase-db
 act -j workers
-act -j pr-meta
 ```

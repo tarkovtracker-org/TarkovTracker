@@ -1,5 +1,8 @@
 # Contributing Guide
 
+Building with Claude Code, Codex or another AI agent? Start with
+[Contributing with an AI agent](contributing-with-ai.md). It has a prompt you can paste in.
+
 The agent contract lives in [AGENTS.md](../AGENTS.md).
 
 ## Finding work
