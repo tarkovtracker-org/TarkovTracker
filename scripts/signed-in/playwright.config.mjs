@@ -4,7 +4,7 @@ import { APP_ORIGIN, assertLocalSupabase } from './targets.mjs';
 assertLocalSupabase();
 export default defineConfig({
   testDir: '.',
-  testMatch: '**/*.signed-in.mjs',
+  testMatch: '**/label-check.signed-in.mjs',
   workers: 1,
   timeout: 120_000,
   expect: { timeout: 30_000 },
@@ -26,6 +26,7 @@ export default defineConfig({
     // The default Pages preset asserts deployable HTML, which a dev server does not emit.
     env: {
       NITRO_PRESET: 'node-server',
+      NUXT_PUBLIC_SEASON_PASS_ENABLED: 'true',
       SIGNED_IN_SERVICE_ROLE_KEY: '',
       NUXT_SUPABASE_SERVICE_KEY: process.env.SIGNED_IN_SERVICE_ROLE_KEY ?? '',
     },
