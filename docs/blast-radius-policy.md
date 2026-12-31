@@ -24,12 +24,12 @@ validates integration with current main.
 
 ## Trust and approval
 
-The production adapter must load the classifier and its single path-to-tier configuration from
+The production caller of `shadowAdmission` must load the classifier and its single path-to-tier configuration from
 trusted main. It obtains the PR identity, immutable head, base and complete Git diff from trusted
-GitHub metadata and Git objects. The PR branch supplies file contents as data. The existing
-sensitive classifier is an additional hold during the comparison period. A future status writer
-can show the computed `risk:tier-N` label and reason; labels, comment text, titles and actor claims
-carry no authority. Keep the existing App-pinned Review Admission context and re-evaluate at both
+GitHub metadata and Git objects. The PR branch supplies file contents as data. A single owned configuration defines protected execution and data paths. TypeScript and Vue parsers
+loaded from the trusted base compare effects in changed syntax. The incoming PR contributes bytes,
+never parser code. The adapter computes `risk:tier-N` and a reason; labels, comment text, titles
+and actor claims carry no authority. Keep the existing App-pinned Review Admission context and re-evaluate at both
 the PR head and current queue integration.
 
 The fingerprint hashes sorted records of paths, old and new modes, old and new blob IDs, operation
@@ -38,18 +38,29 @@ base tree and policy config, with intentionally conservative invalidation. The o
 record repository, PR number, verified author and reviewer principals, their distinct sessions,
 final head, fingerprint, risk context and verdict. A verified revert belongs to the same revision.
 An agent may share a platform service identity only if a trusted issuer proves distinct principals
-and sessions. The repository currently has no configured receipt issuer that proves this identity,
-so missing Tier 1 evidence falls to Tier 2. GitHub bot/provider comments and free-text agent
+and sessions. The adapter distinguishes a Tier 1 change awaiting review from missing issuer configuration.
+The repository currently has no configured session issuer that proves this identity. The existing
+T3 GitHub review operation submits a GitHub account review and head SHA. The review object supplies
+an account and reviewed commit, with no author-session or reviewer-session claim. [GitHub review API](https://docs.github.com/en/rest/pulls/reviews#list-reviews-for-a-pull-request)
+
+Until the
+trusted orchestrator can deliver the bound identities to the existing protected admission
+controller, a deployment without that issuer takes the native owner route. GitHub bot/provider comments and free-text agent
 attestations supply no substitute.
 
 Tier 2 reads the current native review history and binds a verified approval to the review event's
 head and context, along with the pinned owner account. A dismissed approval cannot be recovered by
 the candidate. A PR authored by the pinned owner cannot satisfy this policy via self-approval; it
-requires an independently authored replacement or a separately authorized governance decision.
+requires a trusted non-owner collaborator to author the PR so the owner can submit a valid
+native review. The agent never submits on the owner's behalf.
 The comparison can identify equivalent diffs, but GitHub may dismiss approvals and its API does
-not reissue them as the original reviewer. This draft requires a new native approval for a new
-head or changed risk context. Carrying an approval across equivalent heads requires future trusted
-review-event receipts and only applies while GitHub still reports the original approval active.
+not reissue them as the original reviewer. The adapter carries a prior-head approval only while GitHub still reports that review active
+and a trusted receipt binds its review ID to the identical diff and risk context. Real code
+changes, a base-context change and dismissal require a new native review. The fixture verifies
+both paths against real Git trees and a mocked GitHub review endpoint. Live event transport and
+provider attestation are unconfigured. The check verifier plugs into the existing protected admission
+publisher, which can reuse its artifact channel. The draft does not require a new public status or
+an additional permission for the PR author.
 [GitHub ruleset review behavior](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-a-pull-request-before-merging)
 
 ## Dependencies and rollout
@@ -62,7 +73,7 @@ The combined issuer is unavailable today. Until it exists, the draft cannot gran
 exemption. Security checks continue to fail closed on ambiguous integrity, peer or package metadata.
 
 1. Review the replay and false holds. Add reviewed positive fixtures before expanding covered
-   application and presentation shapes. Treat the lexical app heuristic as a triage signal and
+   application and presentation shapes. Treat effect analysis as a triage signal and
    preserve independent review of callers, side effects and revert behavior.
 2. Establish the two trusted review adapters, validate the status publisher and existing preview
    and security adapters in shadow, and compare each disagreement with the current decision.
@@ -94,43 +105,63 @@ setting remains enabled, with the production submission changes deferred to the 
 
 ## Historical replay
 
-The latest 100 merged PRs targeting main in the snapshot ranged from
+The same 100 original PR heads used at `f6bea527` were replayed again, from
 [#2031](https://github.com/tarkovtracker-org/TarkovTracker/pull/2031) (2026-12-31 05:18 UTC)
 to [#1909](https://github.com/tarkovtracker-org/TarkovTracker/pull/1909) (2026-12-22 03:04 UTC).
-All 100 original heads and merge commits were available. For each PR, the replay used the merge base
-of the original head with the first parent of the squash merge. No historical approval or
-supply-chain receipts were reconstructed.
+The replay used the merge base of each original head and the first parent of its squash merge.
+All 100 Git diffs were available. Historical native, agent and supply-chain evidence was not
+reconstructed. The SHA-256 of the ordered JSON tuples `[number, headRefOid, mergeCommit.oid]` is
+`ba0be8e4729ce74651b63944fbd8149ccb58861792fc4e75f68343e540a91e70`.
 
-| Proposed classification | PRs |
-| ----------------------- | --: |
-| Tier 0                  |   2 |
-| Tier 1                  |   0 |
-| Tier 2                  |  98 |
-| Unavailable diffs       |   0 |
+| Intrinsic tier           | Before | After |
+| ------------------------ | -----: | ----: |
+| Tier 0                   |      2 |     2 |
+| Tier 1 review candidates |      0 |     9 |
+| Tier 2                   |     98 |    89 |
 
-The Tier 0 candidates were [#2011](https://github.com/tarkovtracker-org/TarkovTracker/pull/2011),
-a documentation link about game-data eligibility, and
-[#1991](https://github.com/tarkovtracker-org/TarkovTracker/pull/1991), a locale-only Crowdin sync.
-Neither changes runtime data writes, auth, deployment or dependency files. Two superficially
-lower-risk files flagged by the replay touched progress presentation inside Tier 2 PRs.
-[#1962](https://github.com/tarkovtracker-org/TarkovTracker/pull/1962) changed
-`TaskRewardProgression.vue` alongside squad map data and the related composables.
-[#1938](https://github.com/tarkovtracker-org/TarkovTracker/pull/1938) changed
-`DashboardProgressSummary.vue` alongside dashboard and setup logic. No auth or deployment PR
-landed in either lower tier. Production dependencies in #2031, auth dependencies in
-[#1982](https://github.com/tarkovtracker-org/TarkovTracker/pull/1982), and release recovery in
-[#2026](https://github.com/tarkovtracker-org/TarkovTracker/pull/2026) all held at Tier 2.
+The two Tier 0 cases were #2011 (game-data documentation) and #1991 (Crowdin locale-only).
+All nine Tier 1 candidates still require review. Their changes were inspected for data writes,
+auth, deployment and supply-chain changes.
 
-No false lower-tier admission was found among the two candidates. The sample establishes limited
-coverage. The locale-aware read-side sorting in
-[#2013](https://github.com/tarkovtracker-org/TarkovTracker/pull/2013) and clipboard focus fix in
-[#1998](https://github.com/tarkovtracker-org/TarkovTracker/pull/1998) are candidate false holds.
-The current content heuristic could not establish their scope. Those examples belong in the
-reviewer's calibration set. Zero historical Tier 1 matches and the missing receipt issuer make
-this draft unsuitable for cutover as-is.
+| PR    | Changed behavior reviewed for the replay                                                                                    |
+| ----- | --------------------------------------------------------------------------------------------------------------------------- |
+| #2022 | Reads an upstream quest-gate discriminator and normalizes it to the existing variable shape.                                |
+| #2013 | Locale-sensitive projection and sorting, a locale watch input, and unit fixtures. Existing progress reads remain read-only. |
+| #2002 | Pure `x`/ `×` search normalization and caller updates.                                                                      |
+| #2000 | Preserves browser focus when dismissing an outside-click menu.                                                              |
+| #1999 | Leaves the settings drawer open for a prevented or composing Escape event.                                                  |
+| #1998 | Restores browser focus after fallback clipboard handling; the clipboard operation is unchanged.                             |
+| #1992 | Scopes transient queued search text by route and changes its computed read.                                                 |
+| #1989 | Prevents deferred shortcut registration after unmount.                                                                      |
+| #1986 | Stops stale results or queued keypresses from triggering a navigation jump.                                                 |
 
-To reproduce, capture the latest 100 merged PRs using
-`gh pr list --state merged --base main --limit 100 --json number,title,headRefOid,mergeCommit,mergedAt,author`.
-Fetch any missing `refs/pull/<number>/head` objects for those exact records, then run
-`node scripts/ci/blast-radius-audit.mjs <metadata.json>`. The replay records every PR's tier,
-reason and fingerprint, and emits unavailable identities as Tier 2.
+The leading Tier 2 reasons are grouped by the first maximum-risk finding in each PR. Mixed scopes
+count under the same reason. Several reasons can appear in one PR.
+
+| Tier 2 reason group                                                                            | PRs |
+| ---------------------------------------------------------------------------------------------- | --: |
+| Unknown or unsupported executable scope                                                        |  24 |
+| Protected path                                                                                 |  18 |
+| Changed executable Vue template, style or custom block                                         |  16 |
+| Write or privileged call                                                                       |  11 |
+| Missing, oversized or unsupported content                                                      |   8 |
+| Unparseable executable content                                                                 |   6 |
+| Ambient privileged capability                                                                  |   2 |
+| Deletion, unproven operation on protected data, raw HTML write, or unsupported change metadata |   4 |
+
+The first AST pass incorrectly proposed Tier 1 for #1924, a migration that can drop persisted
+story objective marks when replacement data appears. The persisted migration path now holds at
+Tier 2 and has a regression fixture. The map and dashboard presentation PRs #1962 and #1938 still
+hold because they contain changes outside the validated surface. #2026, #2031 and #1982 still hold
+for release or dependency ownership. Examples for future calibration include #1971 (map
+presentation with an unsupported Vue surface) and #1911 (dashboard projection with an effect
+binding that the checker could not isolate). A Tier 1 decision still requires the independent
+reviewer to trace cross-module behavior, data effects and rollback. The AST classifier tracks named
+effects, their lexical owner, referenced module-local bindings, protected receivers and unresolved
+computed dispatch. It is not a whole-program proof, and unsupported templates and unparseable
+code stay held.
+
+To reproduce, use `gh pr list --state merged --base main --limit 100 --json number,title,headRefOid,mergeCommit,mergedAt,author`
+for the recorded window. Fetch missing immutable PR head objects and run
+`node scripts/ci/blast-radius-audit.mjs <metadata.json>` from the repository. The report emits all
+100 per-PR reasons and fingerprints, reason buckets, and separate historical evidence status.

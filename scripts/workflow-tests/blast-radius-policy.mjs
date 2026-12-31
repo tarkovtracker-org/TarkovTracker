@@ -43,13 +43,16 @@ test('holds ambiguous content, metadata, workflow tests and authority-sensitive 
     change('docs/example.md', '# Example\n\n```sh\ncommand\n```\n', { before: '# Example\n' }),
     change(
       'app/components/GameBadge.vue',
-      '<template><button @click="saveProgress">Save</button></template>'
+      '<template><button @click="saveProgress">Save</button></template>',
+      { before: '<template><span>Save</span></template>' }
     ),
     change('app/locales/en.json', '{"common":{"save":"<b>Save</b>"}}', {
       before: '{"common":{"save":"Save"}}',
     }),
     change('app/locales/en.json', '{"save":"Save","save":"Save this"}'),
-    change('app/utils/something.ts', 'export const commit = () => updateUserProgress();'),
+    change('app/utils/something.ts', 'export const commit = () => updateUserProgress();', {
+      before: '',
+    }),
     change('scripts/workflow-tests/example.mjs', 'test("example", () => {});'),
     change('docs/blast-radius.md', 'placeholder', {
       status: 'R100',
@@ -68,7 +71,9 @@ test('holds ambiguous content, metadata, workflow tests and authority-sensitive 
 });
 test('holds a null locale root and application filesystem writes at Tier 2', () => {
   const locale = change('app/locales/en.json', 'null', { before: '{"save":"Save"}' });
-  const writer = change('app/utils/formatTitle.ts', "import { writeFileSync } from 'node:fs';");
+  const writer = change('app/utils/formatTitle.ts', "import { writeFileSync } from 'node:fs';", {
+    before: '',
+  });
   assert.deepEqual([assessRisk([locale]).tier, assessRisk([writer]).tier], [2, 2]);
 });
 test('admits only complete static CSS rules with approved declarations', () => {
@@ -272,4 +277,32 @@ test('historical replay counts unavailable data as Tier 2', () => {
   const result = replay([{ number: 1, mergeCommit: { oid: '' } }]);
   assert.deepEqual(result.counts, [0, 0, 1]);
   assert.match(result.results[0].reason, /unavailable/);
+});
+test('uses changed call paths rather than unchanged capability words', () => {
+  const changed = (before, after, path = 'app/utils/title.ts') =>
+    assessRisk([change(path, after, { before })]).tier;
+  const baseline = "const key = 'title'; function save() { localStorage.setItem(key, 'x'); }";
+  assert.equal(
+    changed(baseline + 'export const title = 1;', baseline + 'export const title = 2;'),
+    1
+  );
+  assert.equal(changed(baseline, baseline.replace("'title'", "'other'")), 2);
+  assert.equal(changed(baseline, baseline + 'export const action = () => save();'), 2);
+  assert.equal(changed('const value = 1;', "await db.from('names').update({ value: 2 });"), 2);
+  assert.equal(changed('const value = 1;', "progressStore.markTaskComplete('example');"), 2);
+  assert.equal(changed('const value = 1;', 'store[method](value);'), 2);
+  assert.equal(changed('const value = 1;', 'const value = await fetch("/api/catalog");'), 1);
+  assert.equal(
+    changed('const value = 1;', 'const value = await fetch("/api/catalog", options);'),
+    2
+  );
+  assert.equal(
+    changed('const value = 1;', 'const value = 2;', 'app/utils/storyline/migration.ts'),
+    2
+  );
+  assert.equal(changed('const value = 1;', 'const value = 2;', 'shared/math.ts'), 1);
+  assert.equal(
+    changed('const value = 1;', 'const value = 2;', 'scripts/workflow-tests/gate.mjs'),
+    2
+  );
 });

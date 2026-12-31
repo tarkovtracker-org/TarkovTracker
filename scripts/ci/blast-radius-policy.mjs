@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { classifyRisk } from './review-admission-policy.mjs';
+import { changedCapability } from './blast-radius-effects.mjs';
 const configUrl = new URL('./blast-radius-policy.json', import.meta.url);
 const configBytes = readFileSync(configUrl);
 const CONFIG = JSON.parse(configBytes);
@@ -11,13 +11,9 @@ const regular = '100644';
 const dependence = new Set(['package.json', 'pnpm-lock.yaml']);
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const hold = (reason) => ({ tier: 2, reason });
-const capabilities =
-  /\b(?:auth|session|billing|stripe|admin|serviceRole|credential|secret|supabase|useTarkovStore|useProgressStore|useProgress|usePreferencesStore|useNuxtApp|useRuntimeConfig|fetch|axios|XMLHttpRequest|localStorage|sessionStorage|indexedDB|globalThis|process|eval|Function|importScripts|WebSocket|BroadcastChannel|navigator|worker|delete|upsert|insert|rpc|mutate|persist|storage|save|submit|dispatch|postMessage|setItem|removeItem|writeFile(?:Sync)?|exec|spawn)\b|\$fetch|\$patch|@click|v-on:|v-html|\bimport\s*\(/i;
 const contextTerms =
   /(?:auth|session|billing|account|progress|supabase|database|migration|deploy|release|secret|credential|security|workflow|dependency|ruleset)/i;
 const invalidCharacters = /[^\P{C}\n\t]/u;
-const writeSignals =
-  /(?:write|update|wipe|remove|reset|create|edit|restore|link|migrate|backfill|sync)[A-Za-z]*(?:Account|User|Progress|Profile|Session|Token|Secret|Billing|Database|Record|Data)|(?:PUT|POST|PATCH|DELETE)\b/;
 function completeEntry(file) {
   return [
     typeof file.path === 'string',
@@ -133,43 +129,30 @@ const inert = {
   translations: safeLocaleChange,
 };
 const appKinds = new Set(['app', 'component', 'tests']);
-function guardedPath(file) {
-  return classifyRisk([{ filename: file.path }]).sensitive;
-}
-const filesystemImport = /['"](?:node:)?fs(?:\/promises)?['"]/;
-const protectedImport =
-  /['"][^'"\n]*(?:stores\/(?:tarkov|progress|team)|utils\/(?:storage|backup)|supabase|middleware\/auth)/i;
-const encodedIdentifier = /\\u[0-9a-f]{4}|\\x[0-9a-f]{2}/i;
-function appCandidate(file) {
-  const triggers = [
-    capabilities,
-    writeSignals,
-    filesystemImport,
-    protectedImport,
-    encodedIdentifier,
-  ];
-  return [file.before, file.after].every(
-    (text) => safeText(text) && !triggers.some((pattern) => pattern.test(text))
-  );
-}
 function fileTier(file) {
   if (!completeEntry(file)) return hold('unsupported change, mode or path');
-  if (guardedPath(file)) return hold('protected path');
   return classifyContent(file);
 }
 function classifyContent(file) {
   const kind = rules.find(({ pattern }) => pattern.test(file.path))?.kind;
+  if (kind === 'owner') return hold('protected path');
+  return classifyText(kind, file);
+}
+function classifyText(kind, file) {
   const texts = file.status === 'A' ? [file.after] : [file.before, file.after];
   if (!texts.every(safeText)) return hold('missing, oversized or unsupported content');
   return contentTier(kind, file, texts);
 }
-function eligibleApp(kind, file) {
-  return appKinds.has(kind) && appCandidate(file);
-}
 function contentTier(kind, file, texts) {
   if (inert[kind]?.(texts)) return { tier: 0, reason: kind };
-  if (eligibleApp(kind, file)) return { tier: 1, reason: 'app review required' };
-  return hold('unknown or executable content');
+  if (!appKinds.has(kind)) return hold('unknown or executable content');
+  return executableTier(file, kind === 'tests');
+}
+function executableTier(file, test) {
+  const reason = changedCapability(file, test);
+  return reason
+    ? hold(reason)
+    : { tier: 1, reason: 'changed application behavior requires review' };
 }
 /** Only trusted API metadata and the results of existing supply-chain verifiers belong here. */
 export function devDependencyTier(files, proof) {
@@ -283,20 +266,36 @@ function immutableScope(pr, checks, context, fingerprint) {
 }
 /** Inputs come from the trusted controller. There is no receipt issuer in this draft. */
 export function candidateDecision({ risk, pr, context, fingerprint, evidence = {}, checks = {} }) {
-  const tier = candidateTier(risk, pr, context, fingerprint, evidence.agentReview, checks);
+  const reviewed = hasIndependentProof(
+    risk,
+    pr,
+    context,
+    fingerprint,
+    evidence.agentReview,
+    checks
+  );
+  const tier = candidateTier(risk.tier, pr.sameRepository, reviewed || evidence.agentAvailable);
   return {
     tier,
+    intrinsicTier: risk.tier,
     label: `risk:tier-${tier}`,
-    reason: tier === risk.tier ? risk.reason : 'requires native owner review',
-    eligible: eligibleTier(tier, pr, context, fingerprint, evidence.nativeReview, checks),
+    reason: decisionReason(risk, tier, reviewed),
+    eligible:
+      (tier !== 1 || reviewed) &&
+      eligibleTier(tier, pr, context, fingerprint, evidence.nativeReview, checks),
   };
 }
-function candidateTier(risk, pr, context, fingerprint, agent = {}, checks) {
-  if (pr.sameRepository !== true) return 2;
-  if (risk.tier === 0) return 0;
-  return hasIndependentProof(risk, pr, context, fingerprint, agent, checks) ? 1 : 2;
+function decisionReason(risk, tier, reviewed) {
+  if (tier !== risk.tier) return 'requires native owner review';
+  if (tier === 1 && !reviewed) return 'awaiting independent exact-head review';
+  return risk.reason;
 }
-function hasIndependentProof(risk, pr, context, fingerprint, agent, checks) {
+function candidateTier(tier, sameRepository, agentRoute) {
+  if (sameRepository !== true) return 2;
+  if (tier === 0) return 0;
+  return [agentRoute, tier === 1].every(Boolean) ? 1 : 2;
+}
+function hasIndependentProof(risk, pr, context, fingerprint, agent = {}, checks) {
   return [
     risk.tier === 1,
     checks.cleanRevert === true,

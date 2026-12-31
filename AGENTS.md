@@ -93,9 +93,10 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
 - Translations are reviewed like docs. The local CodeRabbit review for executable changes is
   `coderabbit review --base origin/<base> --agent --committed` (after `git fetch`); skip it when
   unavailable or rate-limited.
-- `main` merges only through the native merge queue, which builds each entry on current main; do
-  not update a behind branch merely to enqueue it. Review Admission verifies the immutable PR head
-  and resolved findings. Only [sensitive areas](docs/merge-queue-rollout.md#review-admission)
+- `main` merges only through the native merge queue, which builds each entry on current main.
+  Update a PR branch from main only to resolve an actual conflict or apply a documented required
+  compatibility or security fix. Review Admission verifies the immutable PR head and resolved
+  findings. Only [sensitive areas](docs/merge-queue-rollout.md#review-admission)
   (database, auth, billing, user progress, gate/production, dependencies) also need exact-head
   review and approval; other PRs pass on CI. When the merge class below allows merging, run `gh pr merge <PR> --auto --match-head-commit <reviewed-head>` right
   after pushing the reviewed head and end the turn; GitHub enqueues it once the required checks

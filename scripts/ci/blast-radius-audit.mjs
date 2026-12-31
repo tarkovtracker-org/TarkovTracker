@@ -62,20 +62,28 @@ function readChanges(base, head) {
   }
   return files;
 }
+export function readRiskScope(base, head) {
+  const context = riskContext(resolveTree(base));
+  resolveTree(head);
+  const ancestor = git('merge-base', '--all', base, head).trim();
+  requireOid(ancestor);
+  const files = readChanges(ancestor, head);
+  return { files, context, fingerprint: diffFingerprint(files, context) };
+}
 function result(pr) {
   try {
     resolveTree(pr.mergeCommit.oid);
     const firstParent = git('rev-parse', `${pr.mergeCommit.oid}^1`).trim();
     resolveTree(pr.headRefOid);
-    const base = git('merge-base', firstParent, pr.headRefOid).trim();
-    const files = readChanges(base, pr.headRefOid);
+    const { files, fingerprint } = readRiskScope(firstParent, pr.headRefOid);
     const assessment = assessRisk(files); // Historical native/app receipts are not reconstructed.
     return {
       number: pr.number,
       title: pr.title,
       tier: assessment.tier,
       reason: assessment.reason,
-      fingerprint: diffFingerprint(files, riskContext(resolveTree(firstParent))),
+      fingerprint,
+      reviewEvidence: assessment.tier === 1 ? 'independent review not replayed' : 'not evaluated',
       riskExamples: lowerTierRiskExamples(assessment),
       files: assessment.findings,
     };
@@ -92,6 +100,12 @@ export function replay(prs) {
   const results = prs.map(result);
   return {
     counts: [0, 1, 2].map((tier) => results.filter((row) => row.tier === tier).length),
+    reasonBuckets: Object.fromEntries(
+      Object.entries(Object.groupBy(results, (row) => row.reason)).map(([reason, rows]) => [
+        reason,
+        rows.length,
+      ])
+    ),
     results,
   };
 }
