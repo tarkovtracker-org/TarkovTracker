@@ -22,17 +22,28 @@ export function createAccountModifierPlan(
   const saving = ref(false);
   const saveFailed = ref(false);
   let scope: AccountScope | null = null;
-  // Edits still queued when their account changed, saved once that owner is active again.
-  const drafts = new Map<string, string[]>();
-  // The latest unsettled write per owner. It can outlive the account scope that started it.
+  // Edits still unsaved when their account changed, restored once that owner is active again.
+  const drafts = new Map<string, { ids: string[]; failed: boolean }>();
+  // Unsettled cloud writes per owner. They can outlive the account scope that started them.
   const writes = new Map<string, Promise<unknown>>();
   function keepDraft(previous: AccountScope | null) {
-    if (previous?.pending) drafts.set(previous.owner, previous.pending);
+    if (previous?.pending) {
+      drafts.set(previous.owner, { ids: previous.pending, failed: saveFailed.value });
+    }
   }
   function resumeDraft(owner: string) {
     const draft = drafts.get(owner);
     drafts.delete(owner);
-    if (draft) save(draft);
+    if (!draft) return;
+    if (draft.failed) restoreFailed(draft.ids);
+    else save(draft.ids);
+  }
+  // The cloud plan may have changed elsewhere since the failure, so only a retry may overwrite it.
+  function restoreFailed(ids: string[]) {
+    if (!scope) return;
+    modifierIds.value = ids;
+    scope.pending = ids;
+    saveFailed.value = true;
   }
   watch(
     ownerId,
@@ -99,20 +110,24 @@ export function createAccountModifierPlan(
         if (current.filling === filling) current.filling = null;
       });
     current.filling = filling;
+    trackWrite(current.owner, filling);
     const stored = await request;
     // A local edit or account switch while the request was pending wins over the readback.
     if (before !== modifierIds.value) return null;
     if (stored) modifierIds.value = stored;
     return stored;
   }
+  function trackWrite(owner: string, request: Promise<unknown>) {
+    const settled: Promise<unknown> = Promise.allSettled([writes.get(owner), request]).finally(
+      () => {
+        if (writes.get(owner) === settled) writes.delete(owner);
+      }
+    );
+    writes.set(owner, settled);
+  }
   function saveTracked(owner: string, ids: string[]) {
     const request = repository.save(owner, ids);
-    const settled = request
-      .catch(() => null)
-      .finally(() => {
-        if (writes.get(owner) === settled) writes.delete(owner);
-      });
-    writes.set(owner, settled);
+    trackWrite(owner, request);
     return request;
   }
   async function write(current: AccountScope, ids: string[]) {
