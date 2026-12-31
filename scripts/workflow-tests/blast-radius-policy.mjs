@@ -400,3 +400,41 @@ test('notice removal, layout edits and Leaflet redraws preserve the write bounda
   assert.equal(tier(code, next.replace('popup.update()', 'popup.update();saveProgress()')), 2);
   assert.equal(tier(code, next.replace('popup.update()', 'popup.update(payload)')), 2);
 });
+test('unchanged Vue bindings survive script and layout edits', () => {
+  for (const item of [
+    '<img :alt="label"/>',
+    '<PageHeader v-bind="header"/>',
+    '<UIcon name="i-mdi-compass-outline"/>',
+    '<p v-if="showTarget" class="text-sm">Notice</p>',
+  ]) {
+    const before =
+      '<template><div class="px-1">' +
+      item +
+      '</div></template><script setup>const count=1</script>';
+    const after = before.replace('count=1', 'count=2').replace('px-1', 'px-2');
+    assert.equal(assessRisk([change('app/components/Card.vue', after, { before })]).tier, 1, item);
+  }
+});
+test('template translation names can invoke local writes', () => {
+  for (const name of ['t', '$t']) {
+    const before =
+      '<script setup>function ' +
+      name +
+      '(key){localStorage.removeItem(key)}</script><template><div/></template>';
+    const after = before.replace('<div/>', '<div>{{ ' + name + "('progress') }}</div>");
+    assert.equal(assessRisk([change('app/components/Card.vue', after, { before })]).tier, 2, name);
+  }
+});
+test('collection aliases and callbacks invalidate local deletion proof', () => {
+  for (const before of [
+    'const keys=new Map();keys.forEach((v,k,m)=>m.delete=saveProgress);',
+    'const keys=new Map();const other=keys.set(id,1);other.delete=saveProgress;',
+    'const keys=new Set();const other=keys.add(id);other.delete=saveProgress;',
+  ]) {
+    assert.equal(
+      assessRisk([change(app.path, before + 'keys.delete(id)', { before })]).tier,
+      2,
+      before
+    );
+  }
+});

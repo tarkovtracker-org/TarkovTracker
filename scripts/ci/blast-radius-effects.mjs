@@ -26,9 +26,28 @@ const readMember =
 const storage = new Set(['localStorage', 'sessionStorage', 'indexedDB', 'cookies', 'credentials']);
 const printer = ts.createPrinter({ removeComments: true });
 const componentBlocks = ['template', 'styles', 'customBlocks'];
-function parseComponent(text, filename, prior) {
+function templateMode(filename, descriptor, mode) {
+  if (mode !== 'candidate') return mode;
+  return homeTemplate(filename, descriptor);
+}
+function homeTemplate(filename, descriptor) {
+  if (filename !== 'app/features/seo-pages/index.vue' || descriptor.script) return 'neutral';
+  return importOnlyHome(descriptor.scriptSetup) ? 'home' : 'neutral';
+}
+function importOnlyHome(script) {
+  if (!script) return false;
+  const source = sourceFile(script.content, 'home.ts');
+  return source.statements.every(
+    (statement) =>
+      ts.isImportDeclaration(statement) &&
+      ['PageHeader', 'HomePage'].includes(statement.importClause?.name?.text) &&
+      !statement.importClause.namedBindings
+  );
+}
+function parseComponent(text, filename, requestedMode) {
   const { descriptor, errors } = parse(text, { filename });
   if (errors.length) throw new Error('Unparseable Vue component');
+  const mode = templateMode(filename, descriptor, requestedMode);
   const surface = componentBlocks.map((key) =>
     [descriptor[key]]
       .flat()
@@ -36,7 +55,7 @@ function parseComponent(text, filename, prior) {
       .map((block) => [
         block.type,
         block.attrs,
-        block.type === 'template' ? templateEffects(block, prior) : block.content,
+        block.type === 'template' ? templateEffects(block, mode) : block.content,
       ])
   );
   const scripts = [descriptor.script, descriptor.scriptSetup].filter(Boolean);
@@ -50,9 +69,9 @@ function parseComponent(text, filename, prior) {
 function externalScript(script) {
   return script.src || ![undefined, 'ts', 'js'].includes(script.lang);
 }
-function parseCode(text, path, prior = false) {
+function parseCode(text, path, mode = 'neutral') {
   return path.endsWith('.vue')
-    ? parseComponent(text, path, prior)
+    ? parseComponent(text, path, mode)
     : { surface: [], scripts: [text] };
 }
 function sourceFile(text, path) {
@@ -408,7 +427,7 @@ function changedEffects(before, after, test, path) {
 function previousCode(file) {
   if (file.status === 'A' && file.path.endsWith('.vue'))
     return { surface: [[['template', {}, []]], [], []], scripts: [] };
-  return parseCode(file.before ?? '', file.path, true);
+  return parseCode(file.before ?? '', file.path);
 }
 function simpleAddition(after) {
   const [templates, styles, custom] = after.surface;
@@ -443,11 +462,19 @@ function inspectScripts(before, after, test, path) {
 function scriptAt(scripts, index) {
   return scripts[index] ?? '';
 }
+function surfaceChanged(file, before, after) {
+  if (!unprovenSurface(before, after)) return false;
+  if (file.status !== 'M' || !before.attrs) return true;
+  return unprovenSurface(
+    parseCode(file.before, file.path, 'prior'),
+    parseCode(file.after, file.path, 'candidate')
+  );
+}
 export function changedCapability(file, test) {
   try {
     const before = previousCode(file);
     const after = parseCode(file.after, file.path);
-    if (unprovenSurface(before, after)) return 'changed executable Vue surface';
+    if (surfaceChanged(file, before, after)) return 'changed executable Vue surface';
     return inspectScripts(before.scripts, after.scripts, test, file.path);
   } catch {
     return 'unparseable executable content';
@@ -548,5 +575,12 @@ function collectionUse(id, parent) {
   if (ts.isCallExpression(parent))
     return parent.expression.getText() === 'resolvePanZoomDirections';
   if (!ts.isPropertyAccessExpression(parent) || parent.expression !== id) return false;
-  return ['size' === parent.name.text, directlyCalled(parent)].some(Boolean);
+  return safeCollectionMethod(parent);
+}
+function safeCollectionMethod(member) {
+  if (member.name.text === 'size') return true;
+  if (!directlyCalled(member)) return false;
+  if (['set', 'add'].includes(member.name.text))
+    return ts.isExpressionStatement(member.parent.parent);
+  return ['get', 'has', 'keys', 'values', 'entries', 'clear', 'delete'].includes(member.name.text);
 }
