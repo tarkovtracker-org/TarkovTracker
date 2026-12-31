@@ -81,6 +81,9 @@ pnpm run setup
 pnpm run dev
 ```
 
+Have an idea and an AI coding agent? [Paste this prompt](docs/contributing-with-ai.md) to turn it into a
+pull request, even if you don't write code.
+
 See the [contributing guide](docs/contributing.md) for prerequisites, environment setup, and PR
 validation. Use the [documentation index](docs/README.md) to find the owner of a system or contract,
 and [AGENTS.md](AGENTS.md) for the repository's coding-agent instructions.
