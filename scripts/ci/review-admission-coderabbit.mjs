@@ -224,3 +224,49 @@ export function codeRabbitOutstandingFindings(comments, head) {
     ].every(Boolean)
   );
 }
+// Informational only. Admission continues to use its own exact-head reviewed/clean evidence.
+const RISK_LEVEL =
+  /^\*\*Merge Risk:\*\* \*\*(?:\S+ )?(Minimal|Low|Moderate|High|Critical)\*\* · up to `([a-f0-9]{5,40})`$/m;
+const INCOMPLETE_RATING =
+  /<!-- review_in_progress_start -->|^\s*(?:[-*>]\s*)?(?:\*\*)?(?:Review skipped|Review incomplete|Review failed|Review in progress|Review is in progress|Rate limit exceeded)\b/im;
+function ratingSummary(comment) {
+  return providerIdentity(comment.user) && reviewMarkers(comment.body);
+}
+function latestRatingSummary(comments) {
+  return comments
+    .filter(ratingSummary)
+    .toSorted(
+      (left, right) =>
+        Date.parse(right.updated_at) - Date.parse(left.updated_at) || right.id - left.id
+    )[0];
+}
+function ratingSection(comment, head) {
+  const text = withoutCode(comment.body.replaceAll('\r\n', '\n'));
+  if (INCOMPLETE_RATING.test(text) || !exactCoverage(text, head)) return null;
+  return uniqueSection(text, 'final_review_risk');
+}
+function parseRating(section, head) {
+  if (!section || section.split('**Merge Risk:**').length !== 2) return null;
+  const label = ratingLabel(section, head);
+  return label ? { label, rationale: ratingRationale(section) } : null;
+}
+function ratingLabel(section, head) {
+  const match = RISK_LEVEL.exec(section);
+  return match && head.startsWith(match[2]) ? match[1] : null;
+}
+function ratingRationale(section) {
+  return (
+    section
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(RISK_LEVEL, '')
+      .trim()
+      .split('\n', 1)[0]
+      .slice(0, 240) || null
+  );
+}
+export function codeRabbitMergeRisk(comments, head) {
+  const summary = latestRatingSummary(comments);
+  if (!summary || !authenticated(summary)) return null;
+  const rating = parseRating(ratingSection(summary, head), head);
+  return rating && { ...rating, head, commentId: summary.id };
+}

@@ -63,6 +63,41 @@ publisher, which can reuse its artifact channel. The draft does not require a ne
 an additional permission for the PR author.
 [GitHub ruleset review behavior](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-a-pull-request-before-merging)
 
+## Merge-risk triage
+
+Score the reviewed head on one short reason and its residual blast radius. Use half points when
+they clarify the judgment. Record likelihood and confidence separately from severity.
+
+| Score | Residual impact                                                                          |
+| ----- | ---------------------------------------------------------------------------------------- |
+| 1     | Inert change, such as #2011's documentation link.                                        |
+| 2     | Routine and reversible, such as #2013's locale sorting.                                  |
+| 3     | Substantive but reversible, with a meaningful affected surface or remaining uncertainty. |
+| 4     | High consequence, such as a change that can remove stored objective marks (#1924).       |
+| 5     | Critical compromise, irreversible loss or broad outage.                                  |
+
+Agents own the fix, retest and review loop for routine findings around 2.5 or below, and for
+tractable higher findings. Verify a finding against the exact head before fixing or disproving it.
+Reduce impact with a narrower diff, refactor, regression test or verified evidence. Reassess after
+each new head. Record disproved findings locally. Escalate unresolved high consequences only
+after practical mitigations are exhausted, and ask for owner action where the deterministic gate
+requires it.
+
+Use `mergeRiskTriage` with the reviewed head and comments loaded through
+`readCodeRabbitComments`. For comparison, map CodeRabbit's reported Minimal, Low, Moderate,
+High and Critical labels to 1–5 and retain its original label and reason. Require an authenticated
+completed summary whose source and covered SHAs match the head. An absent, stale, inaccessible
+or conflicting rating is unavailable. When conclusions differ, check the two rationales against
+changed callers, tests and rollback. A numerical difference alone establishes neither a defect
+nor a false positive. [CodeRabbit Merge Risk](https://docs.coderabbit.ai/pr-reviews/merge-risk)
+
+This draft's self-assessment is **2.5/5**. It changes review tooling with no live admission
+caller. Residual impact is incorrect guidance during review or a future rollout. Likelihood is
+low with high confidence in the inactive wiring. The hosted bot had published no verified
+same-head rating at inspection. The fixture's verified **Minimal** rating still leaves a
+governing policy change held at Tier 2 without native approval. Admission, CI, preview, provenance
+and queue checks never consume the triage rating.
+
 ## Dependencies and rollout
 
 The draft adapter requires the authenticated same-repository Dependabot account, a proven
