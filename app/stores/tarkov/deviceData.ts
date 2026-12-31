@@ -34,8 +34,12 @@ import { getCurrentSupabaseUserId, parseUserScopedStorage } from '@/utils/userSc
 let removalPendingFor: string | null = null;
 let removalIntentRevision = 0;
 const removalCleanupCallbacks = new Set<(userId: string) => void>();
-export const registerDeviceDataRemovalCleanup = (cleanup: (userId: string) => void): void => {
+/** @returns the release, for a caller that does not live as long as the page. */
+export const registerDeviceDataRemovalCleanup = (
+  cleanup: (userId: string) => void
+): (() => void) => {
   removalCleanupCallbacks.add(cleanup);
+  return () => removalCleanupCallbacks.delete(cleanup);
 };
 /** Session transitions for this owner must not retain copies while removal is pending. */
 export const requestDeviceDataRemoval = (userId: string): number => {

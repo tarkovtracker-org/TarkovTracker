@@ -120,7 +120,10 @@ path.
 - Sharing covers the memberships a team had when the player turned it on. A new member, or one who
   left and returned, pauses it until the player turns it on again. The pause is saved, so that
   person leaving again does not resume it. A membership without a `joined_at` locks the team.
-  Switching sharing off always sends a withdrawal. When the player's own membership
+  Switching sharing off sends a withdrawal. If the channel is closed at that moment, because it is
+  moving to a new topic or offline, the withdrawal goes out when it is joined again, as long as a map
+  is still open. Switching game modes shows nobody until that mode's roster is read, so the other
+  team's members never count as newcomers. When the player's own membership
   ends, rejoining starts with sharing off. The server returns each member's `joined_at` with the
   topic, and a sharer checks those and not its own roster before each send, so a change it has not
   heard about yet gets nothing. The switch stays disabled until that answer and the screen list the

@@ -183,6 +183,7 @@
       state.joinCode = joinCode;
       state.owner = team.ownerId;
       state.members = [team.ownerId];
+      state.membersTeamId = team.id;
     });
   };
   const verifyCreatedMembership = async (teamId: string, mode: GameMode) => {

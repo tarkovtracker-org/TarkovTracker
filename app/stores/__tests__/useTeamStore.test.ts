@@ -925,6 +925,32 @@ describe('Team realtime resources', () => {
       instance.cleanup();
     }
   });
+  it('names the team its roster was read for until the next one is read', async () => {
+    const { currentUserId, teamRecords } = buildRealtimeHarness();
+    const instance = useTeamStoreWithSupabase();
+    try {
+      await vi.waitFor(() => expect(teamRecords()).toHaveLength(1));
+      await vi.waitFor(() => expect(instance.teamStore.membersTeamId).toBe('team-1'));
+      const before = instance.teamStore.members;
+      let finish!: (value: unknown) => void;
+      mockGetTeamMembers.mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+      );
+      useSystemStore().$patch((state) => {
+        state.pvp_team_id = 'team-2';
+      });
+      await vi.waitFor(() => expect(mockGetTeamMembers).toHaveBeenLastCalledWith('team-2', true));
+      expect(instance.teamStore.members).toEqual(before);
+      expect(instance.teamStore.membersTeamId).toBe('team-1');
+      finish({ members: [currentUserId], profiles: {} });
+      await vi.waitFor(() => expect(instance.teamStore.membersTeamId).toBe('team-2'));
+      expect(instance.teamStore.members).toEqual([currentUserId]);
+    } finally {
+      instance.cleanup();
+    }
+  });
   it('refreshes current snapshots but skips them when logged out or no longer in a team', async () => {
     const { teamRecords } = buildRealtimeHarness();
     const instance = useTeamStoreWithSupabase();

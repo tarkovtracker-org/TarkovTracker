@@ -151,9 +151,11 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
       return false;
     }
   }
-  /** Dropped while disconnected: joining sends the current position again anyway. */
-  const send = (event: TeamMapEvent, payload: Record<string, unknown>) => {
-    if (owned && joined) void owned.channel.send({ type: 'broadcast', event, payload });
+  /** @returns `false` when disconnected, which drops the message: `onJoined` has to make up for it. */
+  const send = (event: TeamMapEvent, payload: Record<string, unknown>): boolean => {
+    if (!owned || !joined) return false;
+    void owned.channel.send({ type: 'broadcast', event, payload });
+    return true;
   };
   return {
     /** The topic this channel is on, so a caller can check who it reaches before sending. */
