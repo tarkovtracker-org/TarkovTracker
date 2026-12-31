@@ -211,7 +211,7 @@ test('handle links use the private shell, load the public mode, and copy the sha
   await page.route('**/api/profile/@preview_player/default', (route) =>
     route.fulfill({
       json: {
-        data: { displayName: 'Preview Player', level: 24 },
+        data: { displayName: 'Preview-Player', level: 24 },
         mode: 'pve',
         visibility: 'public',
       },
@@ -221,7 +221,7 @@ test('handle links use the private shell, load the public mode, and copy the sha
   expect(response?.status()).toBe(200);
   expect(await response?.headerValue('cache-control')).toBe('no-store');
   expect(await response?.headerValue('x-robots-tag')).toBe('noindex, nofollow');
-  await expect(page.getByRole('heading', { name: 'Preview Player' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Preview-Player' })).toBeVisible();
   await expect(page.locator('[data-profile-mode="pve"]')).toHaveAttribute('aria-pressed', 'true');
   const shareUrl = `${origin}/@preview_player`;
   const copyLink = page
