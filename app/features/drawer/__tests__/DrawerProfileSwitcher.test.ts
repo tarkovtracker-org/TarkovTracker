@@ -51,6 +51,7 @@ vi.mock('@/stores/useTarkov', () => ({
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({
+    locale: ref('de'),
     t: (
       key: string,
       paramsOrFallback?: Record<string, string | number> | string,
@@ -200,6 +201,10 @@ describe('DrawerSeasonCountdown', () => {
     const countdown = wrapper.get('time');
     expect(countdown.text()).toBe(`Season ${ACTIVE_SEASON_NUMBER} ends in 0d 3h 0m`);
     expect(countdown.attributes('datetime')).toBe('2026-12-07T12:00:00.000Z');
+    // The tooltip uses the app language (German here), not the browser's.
+    expect(countdown.attributes('title')).toBe(
+      new Date('2026-12-07T12:00:00.000Z').toLocaleString('de')
+    );
     wrapper.unmount();
   });
   it('leaves out minutes while days remain', () => {

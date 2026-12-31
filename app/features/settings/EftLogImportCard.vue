@@ -142,8 +142,8 @@
   import { useProgressImportBlocked } from '@/composables/useGameModeSwitch';
   import DataImportResult from '@/features/settings/DataImportResult.vue';
   import {
-    formatDate,
     useDataManagementLocks,
+    useImportDateFormatter,
     useTrackerPrestigeLevels,
   } from '@/features/settings/dataManagementShared';
   import EftLogDropzone from '@/features/settings/EftLogDropzone.vue';
@@ -186,6 +186,7 @@
   import type { EftLogsDirectoryHandle } from '@/composables/useRememberedEftLogsFolder';
   import type { DataManagementSession } from '@/features/settings/useDataManagementSession';
   const { t } = useI18n({ useScope: 'global' });
+  const formatDate = useImportDateFormatter();
   const { $supabase } = useNuxtApp();
   const readEftLogsOwner = () => $supabase?.user?.id || null;
   const props = defineProps<{
