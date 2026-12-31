@@ -375,8 +375,13 @@ SELECT ok(
   ),
   'a team member satisfies the realtime team topic predicate'
 );
-SELECT ok(
-  NOT private.can_use_team_map_topic((SELECT realtime.topic())),
+SELECT throws_ok(
+  $$
+    INSERT INTO realtime.messages (topic, extension, event, private)
+    VALUES (realtime.topic(), 'broadcast', 'client-write-test', true)
+  $$,
+  '42501',
+  NULL,
   'clients cannot publish broadcasts on the private team topic'
 );
 SELECT set_config(

@@ -137,6 +137,21 @@ describe('team map channel', () => {
     expect(removeChannel).toHaveBeenCalledTimes(2);
     expect(channels).toHaveLength(2);
   });
+  it('leaves an occupied topic again after another topic was joined in between', async () => {
+    const { channel, channels, removeChannel, states } = setup([
+      'team-map:one',
+      'team-map:two',
+      'team-map:one',
+    ]);
+    removeChannel.mockResolvedValueOnce('timed out');
+    await channel.refresh();
+    await channel.restart();
+    expect(channels[1]!.topic).toBe('team-map:two');
+    await channel.restart();
+    expect(states.at(-1)).toBe('error');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(channels[2]?.topic).toBe('team-map:one');
+  });
   it('asks for the topic again after a refused join', async () => {
     const { channel, channels, states } = setup(['team-map:one', 'team-map:two']);
     await channel.refresh();

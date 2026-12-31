@@ -33,7 +33,8 @@ const RETRY_DELAY_MS = 30_000;
 export function createTeamMapChannel(deps: TeamMapChannelDeps) {
   const release = createChannelReleaseLatch();
   let owned: OwnedTeamMapChannel | null = null;
-  let left: OwnedTeamMapChannel | null = null;
+  /** Channels whose leave has not been confirmed, by topic. */
+  const left = new Map<string, OwnedTeamMapChannel>();
   let joined = false;
   let refused = false;
   let version = 0;
@@ -48,6 +49,15 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
     clearRetry();
     retryTimer = setTimeout(() => void refresh(), RETRY_DELAY_MS);
   };
+  const remove = (leaving: OwnedTeamMapChannel) => {
+    const { topic } = leaving;
+    left.set(topic, leaving);
+    const removal = removeOwnedChannel(leaving, LABEL);
+    release.hold(leaving, removal);
+    void removal.then((leftCleanly) => {
+      if (leftCleanly && left.get(topic) === leaving) left.delete(topic);
+    });
+  };
   const leave = () => {
     pendingSend = undefined;
     clearRetry();
@@ -55,14 +65,12 @@ export function createTeamMapChannel(deps: TeamMapChannelDeps) {
     const leaving = owned;
     owned = null;
     joined = false;
-    if (leaving) {
-      left = leaving;
-      release.hold(leaving, removeOwnedChannel(leaving, LABEL));
-    }
+    if (leaving) remove(leaving);
   };
   /** A failed leave keeps its topic occupied, so it has to be left again before the next try. */
   const leaveAgain = (topic: string) => {
-    if (left?.topic === topic) release.hold(left, removeOwnedChannel(left, LABEL));
+    const stuck = left.get(topic);
+    if (stuck) remove(stuck);
     fail();
   };
   const fail = () => {
