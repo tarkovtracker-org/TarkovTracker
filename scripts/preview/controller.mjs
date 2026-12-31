@@ -1291,8 +1291,13 @@ async function verifyReadinessRequest(github, context, decision) {
     run,
   });
   checkRunState(run, candidate);
-  await resolvePullRun(github, context, candidate);
+  await requirePlannedAttempt(github, context, candidate, decision);
   await checkCiResult(github, context, candidate);
+}
+/** The last run read before upload: a rerun since planning supersedes the planned attempt. */
+async function requirePlannedAttempt(github, context, candidate, decision) {
+  const latest = await resolvePullRun(github, context, candidate);
+  if (latest.run_attempt !== decision.runAttempt) throw new Error(RUN_ATTEMPT_SUPERSEDED);
 }
 async function requireFreshDecision(github, context, decision) {
   const errors = await freshnessErrors(github, context, decision);

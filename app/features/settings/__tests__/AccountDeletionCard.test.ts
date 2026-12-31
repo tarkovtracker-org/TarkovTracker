@@ -8,6 +8,7 @@ const mockUserState = {
   id: 'user-12345678',
   username: 'testuser',
   email: 'test@example.com',
+  createdAt: new Date(2026, 4, 9, 12).toISOString(),
   providers: ['google', 'github', 'discord', 'twitch'] as string[],
 };
 mockNuxtImport('useNuxtApp', () => () => ({
@@ -16,6 +17,7 @@ mockNuxtImport('useNuxtApp', () => () => ({
   },
 }));
 mockNuxtImport('useI18n', () => () => ({
+  locale: { value: 'de' },
   t: (key: string) => key,
 }));
 const add = vi.fn();
@@ -100,6 +102,9 @@ describe('AccountDeletionCard', () => {
       title: 'settings.account_data.copy_failed',
       color: 'error',
     });
+  });
+  it('shows the account creation date in the app language', () => {
+    expect(createWrapper().text()).toContain('9.5.2026');
   });
   it('renders provider badges with theme-aware classes for all linked providers', () => {
     const wrapper = createWrapper();

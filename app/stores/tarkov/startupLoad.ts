@@ -4,7 +4,11 @@ import {
   blockAccountRecoveryRetentionForOwner,
   preserveForeignActiveCopy,
 } from '@/stores/tarkov/accountRecovery';
-import { clearAcknowledgedModes, recordAcknowledgedModes } from '@/stores/tarkov/acknowledgedModes';
+import {
+  clearAcknowledgedModes,
+  recordAcknowledgedMetadata,
+  recordAcknowledgedModes,
+} from '@/stores/tarkov/acknowledgedModes';
 import { deepEqual } from '@/stores/tarkov/deepEqual';
 import {
   clearActiveProgressStorage,
@@ -360,6 +364,13 @@ const acknowledgeRemoteModes = (
     state
   );
 };
+/** Raw stored values: a missing or non-canonical row still gets its first normalizing write. */
+const acknowledgeRemoteMetadata = (userId: string, row: UserProgressRow): void =>
+  recordAcknowledgedMetadata(userId, {
+    currentGameMode: row.current_game_mode,
+    gameEdition: row.game_edition as UserState['gameEdition'] | null,
+    tarkovUid: row.tarkov_uid,
+  });
 type RemoteLoad =
   { ok: false } | { ok: true; hadRemoteData: boolean; remote: RemoteProgress | null };
 const loadRemoteProgress = async (ctx: StartupLoadContext): Promise<RemoteLoad> => {
@@ -376,6 +387,7 @@ const loadRemoteProgress = async (ctx: StartupLoadContext): Promise<RemoteLoad> 
   const row = account.row;
   const state = toRemoteState(row, modes);
   acknowledgeRemoteModes(ctx.userId, modes, state);
+  if (row) acknowledgeRemoteMetadata(ctx.userId, row);
   return { ok: true, hadRemoteData: Boolean(account.row), remote: state && { row, modes, state } };
 };
 const progressScore = (state: UserState): number =>

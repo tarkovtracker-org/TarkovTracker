@@ -162,7 +162,8 @@ still needs current revision evidence.
 - Every manifest field is a claim: repository, pull request, head SHA, base SHA, checked-out
   test-merge SHA, tree SHA, run id, run attempt, build-profile version, preview branch, app URL,
   and digest are compared with live GitHub state and the recomputed digest before planning and
-  again immediately before upload. Automatic readiness for ordinary same-repository PRs binds
+  again immediately before upload. Readiness for ordinary same-repository PRs and Dependabot-authored PRs on
+  `dependabot/*` branches (the PR author is checked, not the head commit's author) binds
   the CI attempt and artifact to the PR head and CI base snapshot. At planning GitHub must
   identify the test merge, with exactly two ordered parents (main revision, PR head) and the
   artifact's tree. The first parent must equal live main or be a proven ancestor via GitHub's
@@ -205,7 +206,13 @@ still needs current revision evidence.
   `workflow_dispatch` from `main` can deploy, and it repeats the exact-SHA, CI, artifact, and
   freshness checks. Crowdin and release staging dispatch once after their own exact-SHA CI passes;
   allowlisted Dependabot auto-merge candidates dispatch from a trusted post-CI `workflow_run` after
-  all checks pass. Dependabot's dedicated workflow remains its sole automatic request owner.
+  prerequisite checks pass. Dependabot's dedicated workflow remains its sole automatic request owner.
+  A live `/preview` binds the dispatch to the current grant and keeps live-main validation.
+  A stop blocks the dispatcher until a new enable. Without a command, the workflow
+  passes `authorization=readiness` and, as `ci_attempt`, the successful bot-triggered CI attempt that started it (a later rerun blocks the dispatch) so advancing main does not
+  invalidate an authenticated test merge. For a manually reviewed Dependabot PR outside the
+  allowlist, dispatch Preview on main with the same two inputs and the successful PR CI `run_id`.
+  The merge queue still validates integration with current main.
   Ordinary same-repository PR CI completions request deployment when ready, while a live command
   still opts in fork PRs or auto-merge requests their protected approval path;
   a stop overrides either path. Opted-in drafts remain paused until `ready_for_review`.

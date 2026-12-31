@@ -470,6 +470,12 @@ jobs:
       actions: read
       contents: read
       security-events: write
+  signed-in:
+    name: Signed-in browser validation
+    if: github.event_name == 'merge_group'
+    uses: ./.github/workflows/signed-in-browser.yml
+    permissions:
+      contents: read
   confirmation:
     name: Confirm main queue evidence
     needs: [changes, test]
@@ -526,6 +532,7 @@ jobs:
         systems-drift,
         workers,
         security,
+        signed-in,
       ]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -540,14 +547,18 @@ jobs:
         with:
           node-version-file: .nvmrc
       # Keep the validation job inventory compatible with the current trusted aggregator.
-      # Only the proof job is separate. Unknown validation dependencies still fail closed.
-      - name: Verify confirmation outcome and separate validation jobs
+      # Verified queue prerequisites are checked separately. Unknown dependencies still fail closed.
+      - name: Verify queue prerequisites and separate validation jobs
         id: checks
         env:
           ALL_NEEDS: ${{ toJSON(needs) }}
+          EXPECTED_SIGNED_IN: ${{ github.event_name == 'merge_group' && 'success' || 'skipped' }}
           EXPECTED_CONFIRMATION: ${{ github.event_name == 'push' && needs.changes.outputs.main_evidence != '' && 'success' || 'skipped' }}
         run: |
-          jobs=$(jq -ce 'select(.confirmation.result == env.EXPECTED_CONFIRMATION) | del(.confirmation)' <<< "$ALL_NEEDS")
+          jobs=$(jq -ce 'select(
+            .confirmation.result == env.EXPECTED_CONFIRMATION and
+            ."signed-in".result == env.EXPECTED_SIGNED_IN
+          ) | del(.confirmation, ."signed-in")' <<< "$ALL_NEEDS")
           echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
       - name: Require all selected jobs to succeed
         id: validation
