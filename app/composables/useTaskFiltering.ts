@@ -1,3 +1,4 @@
+import { useSafeLocale } from '@/composables/i18nHelpers';
 import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
 import { useTaskCounts } from '@/composables/useTaskCounts';
 import {
@@ -53,6 +54,7 @@ type MapFilterOptions = {
   hideGlobalTasksOverride?: boolean;
 };
 export function useTaskFiltering() {
+  const locale = useSafeLocale();
   const { isTeamMap, matchesMember, teamMapAccounts, sharedByAll } = useTaskAccountScope();
   const progressStore = useProgressStore();
   const metadataStore = useMetadataStore();
@@ -521,6 +523,7 @@ export function useTaskFiltering() {
       : undefined;
     const applySort = (tasks: Task[]) =>
       sortTaskList(tasks, sortMode, sortDirection, {
+        locale: locale.value,
         evaluations: progressStore.taskEvaluations,
         teamIds: isAllUsersView(userView)
           ? Object.keys(progressStore.visibleTeamStores ?? {})

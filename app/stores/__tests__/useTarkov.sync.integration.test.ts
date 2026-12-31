@@ -199,6 +199,7 @@ const {
     error: null,
   };
   const modeProgressQuery = {
+    or: vi.fn(() => modeProgressQuery),
     in: vi.fn(),
     then: <TResult1 = typeof modeProgressResult, TResult2 = never>(
       onfulfilled?: ((value: typeof modeProgressResult) => TResult1 | PromiseLike<TResult1>) | null,

@@ -1116,6 +1116,112 @@ describe('seasonal progress realtime synchronization', () => {
     expect(persisted?._modeTimestamps?.pvp).toBe(0);
     progressStorageSerializer.reset();
   });
+  describe('reconnect reads', () => {
+    const newerAt = '2026-10-05T12:05:00.654321+00:00';
+    const mergedAt = '2026-10-05T12:00:00.123456+00:00';
+    const pvpRow = (level: number, updatedAt: string) => ({
+      game_mode: 'pvp',
+      season_number: 0,
+      progress_data: { ...structuredClone(defaultState.pvp), level },
+      updated_at: updatedAt,
+      // An unchanged write advances only `updated_at`, so the row version must not come from here.
+      progress_updated_at: '2026-10-05T11:00:00+00:00',
+    });
+    /** Records each mode read's row filters and answers from `rows`. */
+    const mockModeReads = (rows: (filters: string[]) => unknown[]) => {
+      const reads: string[][] = [];
+      supabaseContext.client.from.mockImplementation((table: string) => ({
+        select: () => ({
+          abortSignal() {
+            return this;
+          },
+          eq: () => {
+            if (table === 'user_progress')
+              return { single: async () => ({ data: null, error: null }) };
+            const filters: string[] = [];
+            reads.push(filters);
+            return Object.assign(
+              Promise.resolve().then(() => ({ data: rows(filters), error: null })),
+              {
+                or: (filter: string) => filters.push(filter),
+              }
+            );
+          },
+        }),
+      }));
+      return reads;
+    };
+    const omitPvp = (updatedAt: string) => `game_mode.neq.pvp,updated_at.neq."${updatedAt}"`;
+    const rejoin = async () => {
+      createdChannels[0]?.subscribeCallback?.('SUBSCRIBED');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    it('omits a mode version that an earlier snapshot merged and accepts a newer one', async () => {
+      const { setupRealtimeListener } = await import('@/stores/tarkov/realtimeListener');
+      let rows = [pvpRow(12, mergedAt)];
+      const reads = mockModeReads(() => rows);
+      await setupRealtimeListener(store);
+      await rejoin();
+      expect(state.pvp.level).toBe(12);
+      rows = [pvpRow(13, newerAt)];
+      await rejoin();
+      expect(state.pvp.level).toBe(13);
+      rows = [];
+      await rejoin();
+      expect(state.pvp.level).toBe(13);
+      expect(reads.slice(-2)).toEqual([[omitPvp(mergedAt)], [omitPvp(newerAt)]]);
+      expect(reads[0]).toEqual([]);
+    });
+    it('never omits a mode known only from live events, even an update', async () => {
+      const { setupRealtimeListener } = await import('@/stores/tarkov/realtimeListener');
+      let committedRows: unknown[] = [];
+      const reads = mockModeReads((filters) =>
+        filters.includes(omitPvp(mergedAt)) ? [] : committedRows
+      );
+      await setupRealtimeListener(store);
+      const emit = (eventType: string) =>
+        (handlers.get('user_game_mode_progress') as (payload: unknown) => void)({
+          eventType,
+          new: pvpRow(12, mergedAt),
+        });
+      emit('INSERT');
+      await rejoin();
+      expect(reads.at(-1)).toEqual([]);
+      emit('UPDATE');
+      expect(state.pvp.level).toBe(12);
+      committedRows = [pvpRow(13, mergedAt)];
+      await rejoin();
+      // PostgreSQL now() is transaction-stable. An unseen later UPDATE in the same
+      // transaction can have an identical updated_at but different progress.
+      expect(reads.at(-1)).toEqual([]);
+      expect(state.pvp.level).toBe(13);
+      await rejoin();
+      expect(reads.at(-1)).toEqual([omitPvp(mergedAt)]);
+    });
+    it('rereads every mode before a retry', async () => {
+      const { setupRealtimeListener, reconcileRemoteSnapshot } =
+        await import('@/stores/tarkov/realtimeListener');
+      const reads = mockModeReads(() => [pvpRow(12, mergedAt)]);
+      await setupRealtimeListener(store);
+      await rejoin();
+      await reconcileRemoteSnapshot();
+      expect(reads.at(-1)).toEqual([]);
+    });
+    it('keeps a retry on a full read when a rejoin supersedes it', async () => {
+      const { setupRealtimeListener, reconcileRemoteSnapshot } =
+        await import('@/stores/tarkov/realtimeListener');
+      const reads = mockModeReads(() => [pvpRow(12, mergedAt)]);
+      await setupRealtimeListener(store);
+      await rejoin();
+      const settled = reads.length;
+      const retry = reconcileRemoteSnapshot();
+      await rejoin();
+      await retry;
+      expect(reads.slice(settled)).toEqual([[], []]);
+      await rejoin();
+      expect(reads.at(-1)).toEqual([omitPvp(mergedAt)]);
+    });
+  });
   it('retains local progress when a reconnect snapshot fails', async () => {
     const { setupRealtimeListener } = await import('@/stores/tarkov/realtimeListener');
     const failure = { message: 'snapshot unavailable' };

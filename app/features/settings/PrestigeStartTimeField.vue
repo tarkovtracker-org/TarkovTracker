@@ -117,11 +117,15 @@
       ? draftOrigin.value.time
       : fromLocalDateTimeInput(draft.value)
   );
-  const draftError = computed(() =>
-    Number.isFinite(parsedDraft.value) && isFuturePrestigeStart(parsedDraft.value!, Date.now())
+  const draftError = computed(() => {
+    const time = parsedDraft.value;
+    if (time === undefined) return '';
+    // NaN: a filled-in value that is not a real local time, such as one a clock change skipped.
+    if (Number.isNaN(time)) return t('settings.prestige.start_time_invalid_error');
+    return isFuturePrestigeStart(time, Date.now())
       ? t('settings.prestige.start_time_future_error')
-      : ''
-  );
+      : '';
+  });
   /** The draft as a savable time, or null while it is empty, invalid, or in the future. */
   const draftTime = computed(() =>
     Number.isFinite(parsedDraft.value) && !draftError.value ? parsedDraft.value! : null

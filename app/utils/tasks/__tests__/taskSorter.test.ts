@@ -240,6 +240,21 @@ describe('taskSorter', () => {
       traderOrderMap: new Map<string, number>(),
       defaultTraderOrder: 0,
     };
+    it.each([
+      ['en', 'a', 'а', ['a', 'b']],
+      ['ru', 'a', 'а', ['b', 'a']],
+      ['de', 'Ä', 'Z', ['a', 'b']],
+      ['sv', 'Ä', 'Z', ['b', 'a']],
+      ['en', 'Same', 'Same', ['a', 'b']],
+    ] as const)('sorts %s names %s and %s in both directions', (locale, a, b, asc) => {
+      const tasks = [createTask({ id: 'b', name: b }), createTask({ id: 'a', name: a })];
+      const config = { ...sortConfig, locale };
+      const desc = [...asc].reverse();
+      expect(ids(sortTasksByName(tasks, 'asc', locale))).toEqual(asc);
+      expect(ids(sortTasksByName(tasks, 'desc', locale))).toEqual(desc);
+      expect(ids(sortTasks(tasks, 'alphabetical', 'asc', config))).toEqual(asc);
+      expect(ids(sortTasks(tasks, 'alphabetical', 'desc', config))).toEqual(desc);
+    });
     it('sorts a task without a name as an empty name', () => {
       const tasks: Task[] = [{ id: 'named', name: 'Alpha' }, { id: 'unnamed' }];
       expect(ids(sortTasksByName(tasks, 'asc'))).toEqual(['unnamed', 'named']);

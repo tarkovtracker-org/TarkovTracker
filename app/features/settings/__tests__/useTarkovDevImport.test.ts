@@ -238,6 +238,31 @@ describe('useTarkovDevImport', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
+  it.each(['1e309', '-1e309', '-1', 'null', '2.5', '"3"', '2'])(
+    'writes nothing for a profile file unless its prestige %s is usable',
+    async (prestigeLevel) => {
+      const actual = await vi.importActual<typeof import('@/utils/tarkovDevProfileParser')>(
+        '@/utils/tarkovDevProfileParser'
+      );
+      mockParseTarkovDevProfile.mockImplementation(actual.parseTarkovDevProfile);
+      const composable = await loadComposable();
+      await composable.parseFile(
+        createFile(
+          `{"aid":1234567,"info":{"nickname":"TestPlayer","side":"Usec","experience":3000,` +
+            `"prestigeLevel":${prestigeLevel}},"skills":{"Common":[]}}`
+        )
+      );
+      await composable.confirmImport('pvp');
+      const usable = prestigeLevel === '2';
+      expect(composable.importState.value).toBe(usable ? 'success' : 'error');
+      const calls = usable ? 1 : 0;
+      expect(tarkovStore.setTarkovUid).toHaveBeenCalledTimes(calls);
+      expect(tarkovStore.setPrestigeLevel).toHaveBeenCalledTimes(calls);
+      expect(tarkovStore.mergeImportedAchievements).toHaveBeenCalledTimes(calls);
+      expect(tarkovStore.saveProgressNow).toHaveBeenCalledTimes(calls);
+      expect(tarkovStore.prestigeMode).not.toHaveBeenCalled();
+    }
+  );
   describe('prestige mismatch', () => {
     it('refuses to import a higher in-game prestige until the user chooses', async () => {
       tarkovStore.$state.pvp.prestigeLevel = 0;

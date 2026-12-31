@@ -1,4 +1,7 @@
-import { buildStorylineTimeline } from '@/features/storyline/storylineTimeline';
+import {
+  buildStorylineTimeline,
+  type StorylineTimelineEntry,
+} from '@/features/storyline/storylineTimeline';
 import type {
   StorylineNormalizedChapterView,
   StorylineObjectiveProgress,
@@ -47,6 +50,7 @@ const isExcludedRoute = (
   chapter: StorylineNormalizedChapterView,
   objective: StorylineObjectiveProgress
 ): boolean =>
+  objective.routeState === 'blocked' ||
   questRoutes(chapter, objective).some(
     (choice) => choice.chosenBranchId && choice.chosenBranchId !== objective.sourceQuestId
   );
@@ -56,6 +60,14 @@ const needsRouteReview = (
 ): boolean =>
   Boolean(objective.mutuallyExclusiveWith?.length) ||
   questRoutes(chapter, objective).some((choice) => !choice.chosenBranchId || choice.conflicting);
+/** A route decision stays a candidate while at least one of its options is not excluded. */
+const hasOpenObjective = (
+  chapter: StorylineNormalizedChapterView,
+  entry: StorylineTimelineEntry
+): boolean => {
+  const options = entry.objective ? [entry.objective] : (entry.routeChoice?.objectives ?? []);
+  return options.some((objective) => !isExcludedRoute(chapter, objective));
+};
 const waitsOnObjective = (blocker: TaskBlocker, chapterId: string, objectiveId: string): boolean =>
   blocker.type === 'story_objective' &&
   blocker.chapterIds?.length === 1 &&
@@ -87,10 +99,10 @@ const chapterNextStep = (
     unlocks: [],
     opens: 0,
   };
-  const entry = buildStorylineTimeline(chapter).find((candidate) => {
-    if (candidate.step === null || candidate.complete) return false;
-    return !candidate.objective || !isExcludedRoute(chapter, candidate.objective);
-  });
+  const entry = buildStorylineTimeline(chapter).find(
+    (candidate) =>
+      candidate.step !== null && !candidate.complete && hasOpenObjective(chapter, candidate)
+  );
   if (!entry) return base;
   const objective = entry.objective;
   if (!objective || needsRouteReview(chapter, objective)) return { ...base, kind: 'choice' };

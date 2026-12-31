@@ -306,6 +306,29 @@ describe('buildHideoutPartLabelById', () => {
     expect([...lookup]).toEqual([['part', 'First']]);
   });
 });
+it('groups a shared objective only under the last completed task in catalog order', () => {
+  const tasks = [
+    task('first', { objectives: [{ id: 'shared' }] }),
+    task('second', { objectives: [{ id: 'shared' }] }),
+  ];
+  const events = buildTimelineEvents(
+    {
+      ...emptySources,
+      tasks,
+      taskCompletions: {
+        first: { complete: true, timestamp: MS },
+        second: { complete: true, timestamp: MS - 1 },
+      },
+      objectiveMetaById: buildObjectiveMetaById(tasks, t),
+      objectiveCompletions: { shared: { complete: true, timestamp: MS - 2 } },
+    },
+    t
+  );
+  expect(groupedActivity(events, tasks)).toMatchObject([
+    { key: 'task:first', children: [] },
+    { key: 'task:second', children: [{ key: 'objective:shared' }] },
+  ]);
+});
 it('groups completed tasks without moving earlier objectives to the task completion day', () => {
   const tasks = [
     task('done', { objectives: [{ id: 'a' }] as Task['objectives'] }),
