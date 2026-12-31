@@ -56,6 +56,7 @@ const setup = () => {
 const ids = (marks: MapMark[]) => marks.map((mark) => mark.id);
 describe('useStoryMapLayer', () => {
   afterEach(() => {
+    localStorage.clear();
     vi.useRealTimers();
     route.query.q = undefined;
   });
@@ -122,8 +123,17 @@ describe('useStoryMapLayer', () => {
     expect(layer.marks.value).toEqual([]);
     expect(layer.total.value).toBe(0);
   });
+  it('stays off until switched on, then remembers the choice', async () => {
+    const { layer } = setup();
+    expect(layer.enabled.value).toBe(false);
+    expect(ids(layer.combinedMarks.value)).toEqual(['task-objective']);
+    layer.enabled.value = true;
+    await nextTick();
+    expect(setup().layer.enabled.value).toBe(true);
+  });
   it('adds story pins after task marks and the toggle hides only the story pins', () => {
     const { layer } = setup();
+    layer.enabled.value = true;
     expect(ids(layer.combinedMarks.value)).toEqual(['task-objective', 'story:tour:ready']);
     layer.enabled.value = false;
     expect(ids(layer.combinedMarks.value)).toEqual(['task-objective']);

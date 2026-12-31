@@ -60,11 +60,7 @@
         <div v-if="raidSupported" class="border-surface-800 space-y-3 border-t px-4 py-3">
           <AppBarRaidPositionSection :session="raidPosition!" />
           <p class="text-surface-400 text-xs">{{ t('maps.raid_position.update_note') }}</p>
-          <AppBarMapAutoSwitchSection
-            compact
-            :session="raidPosition!"
-            :logs-status="liveSync.status"
-          />
+          <AppBarMapAutoSwitchSection :session="raidPosition!" :logs-status="liveSync.status" />
         </div>
         <div
           class="border-surface-800 flex items-center justify-between gap-2 border-t px-4 py-2.5"

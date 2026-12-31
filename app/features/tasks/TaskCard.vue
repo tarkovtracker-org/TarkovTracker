@@ -367,7 +367,7 @@
     () => props.task,
     (payload) => emit('on-task-action', payload)
   );
-  const { canEditMapTask } = useTaskAccountScope();
+  const { canEditMapTask, shownTeamStores } = useTaskAccountScope();
   const canEditProgress = computed(() => canEditMapTask(props.task.id));
   const isOurFaction = computed(() => {
     const taskFaction = props.task.factionName;
@@ -455,10 +455,7 @@
   });
   const lockedBehind = computed(() => {
     const successors = props.task.successors ?? [];
-    const teamIds = resolveImpactTeamIds(
-      preferencesStore.getTaskUserView,
-      progressStore.visibleTeamStores
-    );
+    const teamIds = resolveImpactTeamIds(preferencesStore.getTaskUserView, shownTeamStores());
     return countIncompleteSuccessors(
       successors,
       teamIds,

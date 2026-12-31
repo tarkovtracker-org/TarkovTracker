@@ -3,9 +3,10 @@ import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
 import { useTaskCounts } from '@/composables/useTaskCounts';
 import {
   appendMissingTasks,
+  countShared,
   formatStageTimings,
   getTaskObjectives,
-  hasObjectiveMaps,
+  indexTasksByObjectiveMap,
   isGlobalTask,
   isObjectiveOnMap,
   isRaidRelevantObjective,
@@ -16,7 +17,7 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
-import { isAllUsersView } from '@/types/taskFilter';
+import { isAllUsersView, TASK_SECONDARY_VIEWS } from '@/types/taskFilter';
 import {
   getAllUsersTraderRank,
   getUserTraderRank,
@@ -37,8 +38,11 @@ import {
   filterTasksByDisplaySettings,
   filterTasksByTypeSettings as filterTasksByTypeSettingsUtil,
 } from '@/utils/taskTypeFilters';
+import { countsHiddenTasksInView } from '@/utils/traderTaskCounts';
 import type { Task } from '@/types/tarkov';
 import type {
+  MapMemberCount,
+  MapTaskCount,
   MergedMap,
   TaskFilterAndSortOptions,
   TaskFilterOptions,
@@ -53,9 +57,26 @@ type MapFilterOptions = {
   secondaryView?: TaskSecondaryView;
   hideGlobalTasksOverride?: boolean;
 };
+type MapCountOptions = {
+  hideGlobalTasks: boolean;
+  userView: string;
+  secondaryView: TaskSecondaryView;
+  hideCompleted?: boolean;
+};
+type MapTaskIndex = {
+  mapIds: ReadonlyMap<string, ReadonlySet<string>>;
+  globalIds: ReadonlySet<string>;
+};
 export function useTaskFiltering() {
   const locale = useSafeLocale();
-  const { isTeamMap, matchesMember, teamMapAccounts, sharedByAll } = useTaskAccountScope();
+  const {
+    isTeamMap,
+    matchesMember,
+    teamMapAccounts,
+    sharedByAll,
+    shownTeamStores,
+    shownMemberIds,
+  } = useTaskAccountScope();
   const progressStore = useProgressStore();
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
@@ -91,7 +112,7 @@ export function useTaskFiltering() {
     const mapObjectives = objectives.filter((objective) => isObjectiveOnMap(objective, mapIds));
     if (mapObjectives.length === 0) return false;
     if (isAllUsersView(userView)) {
-      const teamIds = Object.keys(progressStore.visibleTeamStores || {});
+      const teamIds = Object.keys(shownTeamStores());
       let relevantTeamIds = getRelevantTeamIds(task, teamIds);
       if (secondaryView === 'available') {
         relevantTeamIds = relevantTeamIds.filter((teamId) => {
@@ -168,7 +189,7 @@ export function useTaskFiltering() {
   /**
    * Check if a task is invalid (permanently blocked) for a user
    */
-  const allVisibleTeamIds = (): string[] => Object.keys(progressStore.visibleTeamStores);
+  const allVisibleTeamIds = (): string[] => Object.keys(shownTeamStores());
   const isTaskInvalidForTeams = (taskId: string, teamIds: string[]): boolean =>
     teamIds.every((teamId) => progressStore.invalidTasks?.[taskId]?.[teamId] === true);
   const isUserTaskInvalid = (taskId: string, userId: string): boolean =>
@@ -265,7 +286,7 @@ export function useTaskFiltering() {
     return allUsersTaskBuilders[secondaryView](task, taskStatuses);
   };
   const filterTasksForAllUsers = (taskList: Task[], secondaryView: TaskSecondaryView): Task[] => {
-    const teamIds = Object.keys(progressStore.visibleTeamStores || {});
+    const teamIds = Object.keys(shownTeamStores());
     logger.debug('[TaskFiltering] Filtering for all users. Visible team IDs:', teamIds);
     return taskList
       .map((task) => getVisibleAllUsersTask(task, teamIds, secondaryView))
@@ -343,74 +364,104 @@ export function useTaskFiltering() {
     }
     return taskList.filter(taskHasRequiredKeys);
   };
-  const addMapTask = (byMap: Map<string, number[]>, id: string, taskIndex: number): void => {
-    const indexes = byMap.get(id);
-    if (!indexes) byMap.set(id, [taskIndex]);
-    else if (indexes[indexes.length - 1] !== taskIndex) indexes.push(taskIndex);
+  /** Tasks passing every filter for one status and player view, before narrowing to a map. */
+  const eligibleMapTasks = (tasks: Task[], userView: string, secondaryView: TaskSecondaryView) => {
+    const withStatus = filterTasksByStatus(
+      filterTasksByTypeSettings(tasks),
+      secondaryView,
+      userView
+    );
+    const shared = filterSharedByAllTasks(
+      filterTasksByRequiredKeysSetting(withStatus),
+      userView,
+      secondaryView
+    );
+    if (countsHiddenTasksInView(secondaryView)) return shared;
+    const hidden = new Set(preferencesStore.getHiddenTaskIds);
+    return shared.filter((task) => !hidden.has(task.id));
   };
-  const indexTasksByObjectiveMap = (tasks: Task[], hideGlobalTasks: boolean) => {
-    const byMap = new Map<string, number[]>();
-    let globalCount = 0;
-    tasks.forEach((task, taskIndex) => {
-      let mayCountAsGlobal = !hideGlobalTasks;
-      let raidRelevant = false;
-      getTaskObjectives(task).forEach((objective) => {
-        if (hasObjectiveMaps(objective)) {
-          mayCountAsGlobal = false;
-          objective.maps.forEach((map) => addMapTask(byMap, map.id, taskIndex));
-        } else if (mayCountAsGlobal && !raidRelevant) {
-          raidRelevant = isRaidRelevantObjective(objective);
-        }
-      });
-      if (mayCountAsGlobal && raidRelevant) globalCount++;
-    });
-    return { byMap, globalCount };
-  };
-  const matchingMapTasks = (byMap: ReadonlyMap<string, number[]>, ids: string[]): number[] =>
-    ids.length === 1
-      ? (byMap.get(ids[0]!) ?? [])
-      : [...new Set(ids.flatMap((id) => byMap.get(id) ?? []))];
-  const calculateMapTaskTotals = (
+  /** Task IDs shown on each map, matching what the list shows there. */
+  const indexMapTasks = (
     mergedMaps: MergedMap[],
     tasks: Task[],
-    hideGlobalTasks: boolean,
-    activeUserView: string,
-    secondaryView: TaskSecondaryView,
-    hideCompletedMapObjectives: boolean = false
-  ): Record<string, number> => {
-    const perfTimer = perfStart('[Tasks] calculateMapTaskTotals', {
+    { hideGlobalTasks, userView, secondaryView, hideCompleted }: MapCountOptions
+  ): MapTaskIndex => {
+    const eligible = eligibleMapTasks(tasks, userView, secondaryView);
+    const { byMap, globalIds } = indexTasksByObjectiveMap(eligible, hideGlobalTasks);
+    const mapIds = new Map<string, Set<string>>();
+    for (const map of mergedMaps) {
+      const ids = map.mergedIds || [map.id];
+      const isHiddenAsComplete = completedMapTaskMatcher(ids, {
+        hideMapObjectiveCompleteTasks: hideCompleted,
+        userView,
+        secondaryView,
+      });
+      const matching = ids.flatMap((id) => byMap.get(id) ?? []);
+      const shown = matching.filter((task) => !isHiddenAsComplete(task)).map((task) => task.id);
+      mapIds.set(map.id, new Set(shown));
+    }
+    return { mapIds, globalIds };
+  };
+  /** Each shown member's share of a map's tasks; a shared task counts once for everyone on it. */
+  const countMembers = (
+    index: MapTaskIndex,
+    memberIndexes: ReadonlyMap<string, MapTaskIndex>,
+    mapId: string
+  ): MapMemberCount[] =>
+    [...memberIndexes].map(([id, member]) => ({
+      id,
+      count:
+        countShared(index.mapIds.get(mapId), member.mapIds.get(mapId)) +
+        countShared(index.globalIds, member.globalIds),
+    }));
+  /**
+   * What every map badge counts: distinct tasks on that map, how many of them can be done on any
+   * map, and each member's share when the view combines several people.
+   */
+  const calculateMapTaskCounts = (
+    mergedMaps: MergedMap[],
+    tasks: Task[],
+    options: MapCountOptions
+  ): Record<string, MapTaskCount> => {
+    const perfTimer = perfStart('[Tasks] calculateMapTaskCounts', {
       tasks: tasks.length,
       maps: mergedMaps.length,
-      hideCompletedMapObjectives,
-      hideGlobalTasks,
-      secondaryView,
-      userView: activeUserView,
+      ...options,
     });
-    const typeFilteredTasks = filterTasksByTypeSettings(tasks);
-    const statusFilteredTasks = filterTasksByStatus(
-      typeFilteredTasks,
-      secondaryView,
-      activeUserView
+    const index = indexMapTasks(mergedMaps, tasks, options);
+    const members = isAllUsersView(options.userView) ? shownMemberIds() : [];
+    const memberIndexes = new Map(
+      (members.length > 1 ? members : []).map((userView) => [
+        userView,
+        indexMapTasks(mergedMaps, tasks, { ...options, userView }),
+      ])
     );
-    const keyFilteredTasks = filterTasksByRequiredKeysSetting(statusFilteredTasks);
-    const baseTasks = filterSharedByAllTasks(keyFilteredTasks, activeUserView, secondaryView);
-    const { byMap, globalCount } = indexTasksByObjectiveMap(baseTasks, hideGlobalTasks);
-    const mapTaskCounts: Record<string, number> = {};
-    for (const map of mergedMaps) {
-      const mapId = map.id;
-      if (!mapId) continue;
-      const ids = map.mergedIds || [mapId];
-      const matching = matchingMapTasks(byMap, ids);
-      const count = hideCompletedMapObjectives
-        ? matching.filter(
-            (index) =>
-              !areAllMapObjectivesComplete(baseTasks[index]!, ids, activeUserView, secondaryView)
-          ).length
-        : matching.length;
-      mapTaskCounts[mapId] = globalCount + count;
-    }
-    perfEnd(perfTimer, { mapsWithCounts: Object.keys(mapTaskCounts).length });
-    return mapTaskCounts;
+    const counts = Object.fromEntries(
+      [...index.mapIds].map(([mapId, ids]) => [
+        mapId,
+        {
+          total: ids.size + index.globalIds.size,
+          anyMap: index.globalIds.size,
+          members: countMembers(index, memberIndexes, mapId),
+        },
+      ])
+    );
+    perfEnd(perfTimer, { mapsWithCounts: index.mapIds.size });
+    return counts;
+  };
+  /** Distinct tasks across every listed map for each status; a task on several maps counts once. */
+  const calculateMapStatusCounts = (
+    mergedMaps: MergedMap[],
+    tasks: Task[],
+    options: Omit<MapCountOptions, 'secondaryView'>
+  ): Record<TaskSecondaryView, number> => {
+    const countStatus = (secondaryView: TaskSecondaryView) => {
+      const { mapIds, globalIds } = indexMapTasks(mergedMaps, tasks, { ...options, secondaryView });
+      return new Set([...globalIds, ...[...mapIds.values()].flatMap((ids) => [...ids])]).size;
+    };
+    return Object.fromEntries(
+      TASK_SECONDARY_VIEWS.map((status) => [status, countStatus(status)])
+    ) as Record<TaskSecondaryView, number>;
   };
   /**
    * Get cached trader order map, rebuilding only when traders change
@@ -525,17 +576,15 @@ export function useTaskFiltering() {
       sortTaskList(tasks, sortMode, sortDirection, {
         locale: locale.value,
         evaluations: progressStore.taskEvaluations,
-        teamIds: isAllUsersView(userView)
-          ? Object.keys(progressStore.visibleTeamStores ?? {})
-          : [userView],
+        teamIds: isAllUsersView(userView) ? Object.keys(shownTeamStores()) : [userView],
         traderOrderMap: getTraderOrderMap(),
         defaultTraderOrder: TRADER_ORDER.length,
         progressData: {
-          visibleTeamStores: progressStore.visibleTeamStores,
+          visibleTeamStores: shownTeamStores(),
           tasksCompletions: progressStore.tasksCompletions,
           tasksFailed: progressStore.tasksFailed,
           unlockedTasks: progressStore.unlockedTasks,
-          impactTeamIds: resolveImpactTeamIds(userView, progressStore.visibleTeamStores),
+          impactTeamIds: resolveImpactTeamIds(userView, shownTeamStores()),
           impactEligibleTaskIds,
         },
       });
@@ -721,7 +770,8 @@ export function useTaskFiltering() {
     filterTasksByMap,
     filterTasksForAllUsers,
     filterTasksForUser,
-    calculateMapTaskTotals,
+    calculateMapTaskCounts,
+    calculateMapStatusCounts,
     calculateFilteredTasksForOptions,
     calculateStatusCounts,
     calculateTraderCounts,

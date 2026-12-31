@@ -8,7 +8,10 @@ import { expect, it, onTestFinished } from 'vitest';
 const { fixture, git } = await import(
   new URL('../workflow-tests/helpers/automation-fixture.mjs', import.meta.url)
 );
-it('semantic-release stops after reviewed PR staging without any tag or main push', async () => {
+it('semantic-release stops after reviewed PR staging without any tag or main push', async ({
+  skip,
+}) => {
+  skip(process.platform === 'win32', 'release-commit.mjs spawns /bin/bash');
   const f = fixture({ after: onTestFinished });
   const ghPath = join(f.env.PATH.split(':')[0], 'gh');
   const mock = readFileSync(ghPath, 'utf8');

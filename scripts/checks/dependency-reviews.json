@@ -408,7 +408,7 @@
       ]
     },
     "@isaacs/nonrecursive-glob-match@1.1.13": {
-      "parent": "minimatch@11.0.25",
+      "parent": "minimatch@11.0.26",
       "integrity": "sha512-ap2HdFYRGVOtvlEWco4U6rroKG8eFIjVCZPggbCBzctGQ/b/U6AFpfYiQazEkpo7aHxf6e7rJjjuRttbcgCylQ==",
       "reviewedAt": "2026-12-30T11:05:22.163Z",
       "expires": "2027-01-02T17:59:00.000Z",
@@ -418,7 +418,7 @@
         "tag": "v1.1.13",
         "comparisonSha256": "d1d6a0191622f4620754158e05215609bcc468e7838a6a9cc304f615aa15bba0"
       },
-      "evidence": "Required by minimatch 11.0.25 (^1.1.13), with no mature compatible release. The npm tarball SHA-512 matches its npm provenance, which names upstream tag v1.1.13 at the npm gitHead; this covers the whole tarball, including the default minified entry points. All six unminified CommonJS and ESM runtime modules match upstream via TypeScript 6.0.3 AST comparison; the minified files are outside that comparison. No runtime dependencies or install hooks.",
+      "evidence": "Required by minimatch 11.0.26 (^1.1.13), with no mature compatible release. The npm tarball SHA-512 matches its npm provenance, which names upstream tag v1.1.13 at the npm gitHead; this covers the whole tarball, including the default minified entry points. All six unminified CommonJS and ESM runtime modules match upstream via TypeScript 6.0.3 AST comparison; the minified files are outside that comparison. No runtime dependencies or install hooks.",
       "comparison": [
         {
           "file": "dist/commonjs/index.js",
@@ -466,6 +466,85 @@
           "source": "src/parse-class.ts",
           "sourceSha256": "022190610c8ef408fa601861fee7044469256403bad7bc1b602f0a6faebc6f93",
           "sourceBlob": "451a0ff1618db69a1861b67068d3aa433aa097ba",
+          "method": "typescript-6.0.3-ast-parity"
+        }
+      ]
+    },
+    "minimatch@11.0.26": {
+      "parent": "glob@15.0.14",
+      "integrity": "sha512-WI2868MTC3bkfoY/6xWsokxhcQe6vELiVHGqdC2u2d1trdIbSk3+fX9gVBkY84RXBP1zVntpcqySanCH9LzhJA==",
+      "reviewedAt": "2026-12-31T04:40:00.000Z",
+      "expires": "2027-01-02T21:37:00.000Z",
+      "source": {
+        "repository": "isaacs/minimatch",
+        "commit": "4b83cf063904554f0f55f5b4861987efdf7af95d",
+        "tag": "v11.0.26",
+        "comparisonSha256": "5d41490dab2a6c11f4ad48974b6a63f815ebbde97086f7ee964663c4b199fe72"
+      },
+      "evidence": "Required by glob 15.0.14 (^11.0.26), with no earlier mature compatible release. Verified the npm tarball SHA-512, annotated tag v11.0.26 and npm gitHead; all eight unminified CommonJS/ESM runtime modules match upstream using TypeScript 6.0.3 AST comparison. Default minified outputs are outside AST comparison; npm provenance binds the complete tarball. The v11.0.25..v11.0.26 source diff changes Windows brace escaping and normalized literal case handling; no new runtime imports or install hooks. Does not exempt vulnerabilities or Socket findings.",
+      "comparison": [
+        {
+          "file": "dist/commonjs/assert-valid-pattern.js",
+          "publishedSha256": "f448d3e9db5dc574350bd2516e7bff9f607f6b9889a192115edf4b91226c5afe",
+          "source": "src/assert-valid-pattern.ts",
+          "sourceSha256": "0962b23ac592c079b60567dea007e9b3172c527b6f2f28558813df959c7b2f6b",
+          "sourceBlob": "7fa8f5dd3084dd1ca773b87c0f0c8cfd42e158c3",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/commonjs/escape.js",
+          "publishedSha256": "4bc31aa5c1cd101f6355d41c8280868d1dbe7c8630bfee1f7c52d9f777bf6bc3",
+          "source": "src/escape.ts",
+          "sourceSha256": "f1ac73fc182a369344b4be596fdb8afe9b2b634d3c8edbcf977f59b568b30c97",
+          "sourceBlob": "84dcde073b65fa19f4462c31b6c9036a1150cefc",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/commonjs/index.js",
+          "publishedSha256": "48cc86c6b461a027dbb9e58b2f9d198dceca31c41d79a9e3ef31cc66496433e6",
+          "source": "src/index.ts",
+          "sourceSha256": "01a9cfa21bb9d83813e0f5342941df3772969fd2d3fdfebc68c772d858cfa15b",
+          "sourceBlob": "c7dccbabefed05e4ae1eac930062ac2045f979eb",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/commonjs/unescape.js",
+          "publishedSha256": "1fb19f9e439c62f0e6dee70b6c9f24e0a2fd629c3616f8fc237be0d791c549de",
+          "source": "src/unescape.ts",
+          "sourceSha256": "06bb52a5747c269b64376a4035a4517bee38cde253d6d71362655d19cf802809",
+          "sourceBlob": "6a41fcf67166993acc5f43e7353f0864d575e8ce",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/assert-valid-pattern.js",
+          "publishedSha256": "ea875c9dae10f57f1c88686f8ff4a297eaa254eb64f3be68cb607810c32ab4e9",
+          "source": "src/assert-valid-pattern.ts",
+          "sourceSha256": "0962b23ac592c079b60567dea007e9b3172c527b6f2f28558813df959c7b2f6b",
+          "sourceBlob": "7fa8f5dd3084dd1ca773b87c0f0c8cfd42e158c3",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/escape.js",
+          "publishedSha256": "a2dcc4392a45f80c36192c3c42fb165159227e63b7de8edcf45eec09aba8cc9d",
+          "source": "src/escape.ts",
+          "sourceSha256": "f1ac73fc182a369344b4be596fdb8afe9b2b634d3c8edbcf977f59b568b30c97",
+          "sourceBlob": "84dcde073b65fa19f4462c31b6c9036a1150cefc",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/index.js",
+          "publishedSha256": "a34ce663f4f0a066795c00f32dcdc9de83f060e20d4e33be8c57b87c8a0a14e7",
+          "source": "src/index.ts",
+          "sourceSha256": "01a9cfa21bb9d83813e0f5342941df3772969fd2d3fdfebc68c772d858cfa15b",
+          "sourceBlob": "c7dccbabefed05e4ae1eac930062ac2045f979eb",
+          "method": "typescript-6.0.3-ast-parity"
+        },
+        {
+          "file": "dist/esm/unescape.js",
+          "publishedSha256": "6b524b58078c7d99c928e8654e04900c687ccb9216613d85798c9fe6a742b7bf",
+          "source": "src/unescape.ts",
+          "sourceSha256": "06bb52a5747c269b64376a4035a4517bee38cde253d6d71362655d19cf802809",
+          "sourceBlob": "6a41fcf67166993acc5f43e7353f0864d575e8ce",
           "method": "typescript-6.0.3-ast-parity"
         }
       ]

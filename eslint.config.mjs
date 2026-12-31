@@ -176,7 +176,6 @@ export default withNuxt(
       'scripts/workflow-tests/actionlint-queue.mjs',
       'scripts/workflow-tests/merge-queue-policy.mjs',
       'scripts/workflow-tests/merge-queue.mjs',
-      'scripts/workflow-tests/preview-retention.mjs',
       'scripts/workflow-tests/workflows.mjs',
       'scripts/workflow-tests/helpers/automation-fixture.mjs',
     ],

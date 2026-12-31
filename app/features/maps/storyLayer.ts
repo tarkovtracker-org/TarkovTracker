@@ -1,3 +1,4 @@
+import { useStorage } from '@vueuse/core';
 import { storyMapProgress } from '@/features/storyline/mapProgress';
 import { MAP_MARKER_COLORS } from '@/utils/theme-colors';
 import type { InjectionKey, Ref, ComputedRef } from '#imports';
@@ -122,7 +123,8 @@ export function storySpawnAt(locations: MapMarkLocation[] = [], cursor: number) 
 }
 /**
  * Story pins for the selected raid map. They follow the effective Tasks status (including the
- * search override) and the debounced search, and the toggle hides only story pins.
+ * search override) and the debounced search. The toggle affects only story pins; it starts off and
+ * remembers the user's choice.
  */
 export function useStoryMapLayer(options: {
   chapters: Ref<StorylineNormalizedChapterView[]>;
@@ -132,7 +134,8 @@ export function useStoryMapLayer(options: {
   maps: Ref<readonly { id: string; name: string }[]>;
   baseMarks: Ref<MapMark[]>;
 }) {
-  const enabled = ref(true);
+  // Off until switched on: storyline steps are extra markers most players do not plan a raid around.
+  const enabled = useStorage('map_show_storyline', false);
   const progress = computed(() => storyMapProgress(options.chapters.value));
   const candidates = computed(() =>
     options.mapId.value

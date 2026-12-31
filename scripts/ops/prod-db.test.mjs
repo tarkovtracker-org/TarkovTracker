@@ -12,8 +12,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+const isWindows = process.platform === 'win32';
 const root = process.cwd();
 const script = join(root, 'scripts/ops/prod-db');
 const directory = mkdtempSync(join(tmpdir(), 'prod-db-'));
@@ -26,6 +28,7 @@ const unsafeMigration = join(directory, 'unsafe-migration.sql');
 const literalMigration = join(directory, 'literal-migration.sql');
 const malformedMigration = join(directory, 'malformed-migration.sql');
 const fakeSupabase = join(directory, 'supabase');
+const shebangPreload = join(directory, 'shebang-preload.mjs');
 writeFileSync(
   migration,
   `-- comments should not affect classification\nalter table public.events add column created_at timestamptz;\ncreate index concurrently idx_events_created_at on public.events(created_at);\n`
@@ -130,6 +133,21 @@ process.stdout.write(JSON.stringify({ rows: data }));
 `
 );
 chmodSync(fakeSupabase, 0o755);
+// Windows cannot spawn a shebang script. Preloading this into the observer there makes its
+// `execFile(fakeSupabase, args)` start `node fakeSupabase args`, as the shebang does elsewhere.
+writeFileSync(
+  shebangPreload,
+  `import childProcess from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+import { promisify } from 'node:util';
+const execFile = promisify(childProcess.execFile);
+childProcess.execFile = Object.assign(() => { throw new Error('expected promisified execFile'); }, {
+  [promisify.custom]: (file, args, options) => execFile(process.execPath, [file, ...args], options),
+});
+syncBuiltinESMExports();
+`
+);
+const observerNodeOptions = isWindows ? ['--import', pathToFileURL(shebangPreload).href] : [];
 afterAll(() => {
   rmSync(directory, { recursive: true, force: true });
 });
@@ -145,8 +163,17 @@ function testEnvironment(extraEnv = {}) {
     ...extraEnv,
   };
 }
+/**
+ * The Bash wrapper only execs Node on its sibling `.mjs`, so Windows starts that target directly.
+ * The observer resolves `--migration` as a URL, where a drive letter needs a leading slash.
+ */
+function observerCommand(executable, args) {
+  if (!isWindows) return [executable, args];
+  const urlPaths = args.map((arg) => (isAbsolute(arg) ? pathToFileURL(arg).pathname : arg));
+  return [process.execPath, [...observerNodeOptions, `${executable}.mjs`, ...urlPaths]];
+}
 function run(args, extraEnv = {}, executable = script) {
-  return execFileSync(executable, args, {
+  return execFileSync(...observerCommand(executable, args), {
     cwd: root,
     env: testEnvironment(extraEnv),
     encoding: 'utf8',
@@ -159,7 +186,8 @@ function writeFixture(source) {
   return path;
 }
 describe('prod-db observer', () => {
-  it('keeps the tracked wrapper executable', () => {
+  // Windows filesystems have no POSIX executable bit to inspect.
+  it.skipIf(isWindows)('keeps the tracked wrapper executable', () => {
     expect(statSync(script).mode & 0o111).not.toBe(0);
   });
   it('returns normalized JSON for health', () => {
@@ -665,7 +693,11 @@ describe('prod-db canary', () => {
         expect(() =>
           execFileSync(
             process.execPath,
-            [join(isolated, 'scripts/ops/prod-db.mjs'), 'migration-history'],
+            [
+              ...observerNodeOptions,
+              join(isolated, 'scripts/ops/prod-db.mjs'),
+              'migration-history',
+            ],
             {
               env: testEnvironment({ FAKE_SUPABASE_REMOTE_VERSIONS: '20260101000000' }),
               encoding: 'utf8',
@@ -726,9 +758,11 @@ describe('prod-db environment file', () => {
     expect(result.observation.observer_application_name).toBe('env-loaded-observer');
   });
   it('preserves literal passwords and absolute certificate paths', () => {
+    // Forward slashes keep parseEnv from reading `\n` in a quoted Windows path as a newline.
+    const certificatePath = certificate.replaceAll('\\', '/');
     writeFileSync(
       observerEnvFile,
-      `PROD_DB_URL="postgresql://pi_prod_observer:literal$HOME@example.test:5432/postgres?sslmode=verify-full&sslrootcert=${certificate}"\n`
+      `PROD_DB_URL="postgresql://pi_prod_observer:literal$HOME@example.test:5432/postgres?sslmode=verify-full&sslrootcert=${certificatePath}"\n`
     );
     const result = JSON.parse(
       run(['health'], { PROD_DB_ENV_FILE: observerEnvFile, PROD_DB_TARGET: 'primary' })
@@ -737,7 +771,7 @@ describe('prod-db environment file', () => {
     expect(row.literal_password_received).toBe(true);
     expect(row.prod_db_url_received).toBe(false);
     expect(row.arguments[row.arguments.indexOf('--db-url') + 1]).toContain(
-      `sslrootcert=${certificate}`
+      `sslrootcert=${encodeURI(certificatePath)}`
     );
     expect(row.arguments.join(' ')).not.toContain('literal$HOME');
   });

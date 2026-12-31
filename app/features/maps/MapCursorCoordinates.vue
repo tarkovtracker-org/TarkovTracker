@@ -2,7 +2,7 @@
   <p
     v-if="position"
     data-testid="map-cursor-coordinates"
-    class="text-surface-200 flex items-center gap-2 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] leading-snug whitespace-nowrap tabular-nums"
+    class="text-surface-200 bg-surface-900/85 flex items-center gap-2 rounded px-1.5 py-0.5 font-mono text-[10px] leading-snug whitespace-nowrap tabular-nums"
   >
     <span data-testid="map-cursor-coordinates-value">{{ formatPosition(position) }}</span>
     <i18n-t

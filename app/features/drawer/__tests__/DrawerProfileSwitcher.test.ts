@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ref } from 'vue';
+import FactionWordmark from '@/components/FactionWordmark.vue';
 import DrawerProfileSwitcher from '@/features/drawer/DrawerProfileSwitcher.vue';
 import DrawerSeasonCountdown from '@/features/drawer/DrawerSeasonCountdown.vue';
 import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
@@ -50,6 +51,7 @@ vi.mock('@/stores/useTarkov', () => ({
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({
+    locale: ref('de'),
     t: (
       key: string,
       paramsOrFallback?: Record<string, string | number> | string,
@@ -95,7 +97,8 @@ describe('DrawerProfileSwitcher', () => {
   });
   it('shows only the active mode and faction until opened', async () => {
     const wrapper = mountSwitcher();
-    expect(wrapper.get('button').text()).toBe('PvPUSEC');
+    expect(wrapper.get('button').text()).toBe('PvP');
+    expect(wrapper.getComponent(FactionWordmark).props('faction')).toBe('USEC');
     expect(wrapper.get('button').attributes('aria-label')).toBe(
       'PvP, USEC. Change game mode or faction'
     );
@@ -145,16 +148,17 @@ describe('DrawerProfileSwitcher', () => {
     season.live = true;
     const wrapper = await mountOpen();
     const seasonal = wrapper.get(MODES).findAll('button')[2]!;
-    expect(seasonal.text()).toContain(`S${ACTIVE_SEASON_NUMBER} · Untarnished`);
+    expect(seasonal.text()).toContain(`S${ACTIVE_SEASON_NUMBER} · UNTAR Control`);
     expect(seasonal.attributes('aria-label')).toBe('Seasonal');
     expect(seasonal.element.disabled).toBe(false);
     expect(wrapper.get(`[id="${seasonal.attributes('aria-describedby')}"]`).text()).toContain(
-      'Untarnished'
+      'UNTAR Control'
     );
     expect(wrapper.text()).not.toContain('Seasonal unlocks');
     await seasonal.trigger('click');
     await vi.waitFor(() => expect(switchGameModeMock).toHaveBeenCalledWith(GAME_MODES.SEASONAL));
-    expect(wrapper.get('button').text()).toContain(`S${ACTIVE_SEASON_NUMBER} · Untarnished`);
+    expect(wrapper.get('button').text()).toContain(`Season ${ACTIVE_SEASON_NUMBER}`);
+    expect(wrapper.get('button').text()).toContain('UNTAR Control');
     expect(wrapper.get('button img').classes()).toContain('drop-shadow-sm');
     wrapper.unmount();
   });
@@ -169,7 +173,7 @@ describe('DrawerProfileSwitcher', () => {
     await buttons[0]!.trigger('click');
     expect(setPMCFactionMock).toHaveBeenCalledWith('BEAR');
     expect(wrapper.find(MODES).exists()).toBe(false);
-    expect(wrapper.get('button').text()).toContain('BEAR');
+    expect(wrapper.getComponent(FactionWordmark).props('faction')).toBe('BEAR');
     wrapper.unmount();
   });
   it('names the mode and faction and opens the same menu in the collapsed drawer', async () => {
@@ -197,6 +201,10 @@ describe('DrawerSeasonCountdown', () => {
     const countdown = wrapper.get('time');
     expect(countdown.text()).toBe(`Season ${ACTIVE_SEASON_NUMBER} ends in 0d 3h 0m`);
     expect(countdown.attributes('datetime')).toBe('2026-12-07T12:00:00.000Z');
+    // The tooltip uses the app language (German here), not the browser's.
+    expect(countdown.attributes('title')).toBe(
+      new Date('2026-12-07T12:00:00.000Z').toLocaleString('de')
+    );
     wrapper.unmount();
   });
   it('leaves out minutes while days remain', () => {
