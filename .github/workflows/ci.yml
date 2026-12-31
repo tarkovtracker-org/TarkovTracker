@@ -253,6 +253,9 @@ jobs:
       - name: Run shard ${{ matrix.shard }}/${{ matrix.total }}
         run: pnpm exec vitest run --coverage --shard="$VITEST_SHARD"
       - name: Upload blob report
+        # PR coverage and annotations use Codecov and the Vitest reporter. Retain queue blobs
+        # for verified reuse and main/dispatch blobs for the enforced coverage threshold.
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vitest-blob-${{ matrix.shard }}
