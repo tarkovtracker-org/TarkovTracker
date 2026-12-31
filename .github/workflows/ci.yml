@@ -27,6 +27,8 @@ jobs:
       statuses: read
     outputs:
       main_evidence: ${{ steps.main.outputs.evidence }}
+      main_reports: ${{ steps.main.outputs.reports }}
+      main_reports_run_id: ${{ steps.main.outputs.run_id }}
       plan: ${{ steps.plan.outputs.plan }}
       full: ${{ steps.plan.outputs.full }}
       supabase_db: ${{ steps.plan.outputs.supabase_db }}
@@ -229,7 +231,7 @@ jobs:
         run: pnpm run typecheck
   test:
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.main_reports == ''
     name: Test (shard ${{ matrix.shard }}/${{ matrix.total }})
     permissions:
       contents: read
@@ -253,9 +255,12 @@ jobs:
       - name: Run shard ${{ matrix.shard }}/${{ matrix.total }}
         run: pnpm exec vitest run --coverage --shard="$VITEST_SHARD"
       - name: Upload blob report
+        # PR coverage and annotations use Codecov and the Vitest reporter. Retain queue blobs
+        # for verified reuse and main/dispatch blobs for the enforced coverage threshold.
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: vitest-blob-${{ matrix.shard }}
+          name: ${{ github.event_name == 'merge_group' && format('vitest-blob-{0}-{1}', github.run_attempt, matrix.shard) || format('vitest-blob-{0}', matrix.shard) }}
           path: .vitest-reports
           if-no-files-found: error
           include-hidden-files: true
@@ -284,8 +289,15 @@ jobs:
   # releases) instead of every pull request and queue entry.
   coverage:
     needs: [changes, test]
-    if: needs.changes.outputs.full == 'true' && github.event_name != 'pull_request' && github.event_name != 'merge_group'
+    if: >-
+      !cancelled() && needs.changes.result == 'success' &&
+      needs.changes.outputs.full == 'true' &&
+      github.event_name != 'pull_request' && github.event_name != 'merge_group' &&
+      (needs.test.result == 'success' || needs.changes.outputs.main_reports != '')
     name: Coverage thresholds
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -293,7 +305,18 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-project
+      - name: Download verified queue blob reports
+        if: needs.changes.outputs.main_reports != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.changes.outputs.main_reports }}
+          run-id: ${{ needs.changes.outputs.main_reports_run_id }}
+          github-token: ${{ github.token }}
+          path: .vitest-reports
+          merge-multiple: true
+          digest-mismatch: error
       - name: Download blob reports
+        if: needs.changes.outputs.main_reports == ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: vitest-blob-*
@@ -447,15 +470,25 @@ jobs:
       actions: read
       contents: read
       security-events: write
+  signed-in:
+    name: Signed-in browser validation
+    if: github.event_name == 'merge_group'
+    uses: ./.github/workflows/signed-in-browser.yml
+    permissions:
+      contents: read
   confirmation:
     name: Confirm main queue evidence
     needs: [changes, test]
-    if: github.event_name == 'push' && needs.changes.outputs.main_evidence != ''
+    if: >-
+      !cancelled() && needs.changes.result == 'success' && github.event_name == 'push' &&
+      needs.changes.outputs.main_evidence != '' &&
+      (needs.test.result == 'success' || needs.changes.outputs.main_reports != '')
     permissions:
       actions: read
       contents: read
     outputs:
       evidence: ${{ steps.confirm.outputs.evidence }}
+      reports: ${{ steps.confirm.outputs.reports }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -469,10 +502,11 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           EXPECTED_QUEUE_RUN: ${{ needs.changes.outputs.main_evidence }}
+          EXPECTED_QUEUE_REPORTS: ${{ needs.changes.outputs.main_reports }}
         with:
           script: |
             const { confirmEvidence } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/preview/main-reuse.mjs`);
-            await confirmEvidence({ github, context, core }, process.env.EXPECTED_QUEUE_RUN);
+            await confirmEvidence({ github, context, core }, process.env.EXPECTED_QUEUE_RUN, process.env.EXPECTED_QUEUE_REPORTS);
   ci-result:
     concurrency:
       group: ci-result-${{ github.event_name == 'workflow_dispatch' && 'publication' || github.run_id }}
@@ -498,6 +532,7 @@ jobs:
         systems-drift,
         workers,
         security,
+        signed-in,
       ]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -512,19 +547,24 @@ jobs:
         with:
           node-version-file: .nvmrc
       # Keep the validation job inventory compatible with the current trusted aggregator.
-      # Only the proof job is separate. Unknown validation dependencies still fail closed.
-      - name: Verify confirmation outcome and separate validation jobs
+      # Verified queue prerequisites are checked separately. Unknown dependencies still fail closed.
+      - name: Verify queue prerequisites and separate validation jobs
         id: checks
         env:
           ALL_NEEDS: ${{ toJSON(needs) }}
+          EXPECTED_SIGNED_IN: ${{ github.event_name == 'merge_group' && 'success' || 'skipped' }}
           EXPECTED_CONFIRMATION: ${{ github.event_name == 'push' && needs.changes.outputs.main_evidence != '' && 'success' || 'skipped' }}
         run: |
-          jobs=$(jq -ce 'select(.confirmation.result == env.EXPECTED_CONFIRMATION) | del(.confirmation)' <<< "$ALL_NEEDS")
+          jobs=$(jq -ce 'select(
+            .confirmation.result == env.EXPECTED_CONFIRMATION and
+            ."signed-in".result == env.EXPECTED_SIGNED_IN
+          ) | del(.confirmation, ."signed-in")' <<< "$ALL_NEEDS")
           echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
       - name: Require all selected jobs to succeed
         id: validation
         env:
           MAIN_EVIDENCE: ${{ needs.confirmation.outputs.evidence }}
+          MAIN_QUEUE_REPORTS: ${{ needs.confirmation.outputs.reports }}
           VALIDATION_PLAN: ${{ needs.changes.outputs.plan }}
           CI_NEEDS: ${{ steps.checks.outputs.jobs }}
         run: node scripts/ci/check-ci-result.mjs

@@ -186,11 +186,8 @@ describe('useProgressStore hideout module completions', () => {
     expect(store.moduleCompletions['stash-1']).toEqual({ self: true, 'teammate-a': true });
     expect(store.moduleCompletions['cultist-2']).toEqual({ self: true, 'teammate-a': false });
   });
-  it('skips the calculation without stations or visible players', () => {
+  it('skips the calculation without stations', () => {
     expect(setup().moduleCompletions).toEqual({});
-    setActivePinia(createPinia());
-    fixtures.hiddenTeams.add('self');
-    expect(setup({ hideoutStations: stations }).moduleCompletions).toEqual({});
   });
 });
 describe('useProgressStore hideout part completions', () => {
@@ -225,11 +222,8 @@ describe('useProgressStore hideout part completions', () => {
     });
     expect(Object.keys(store.modulePartCompletions)).toEqual(['part-1', 'part-2', 'part-3']);
   });
-  it('skips the calculation without stations or visible players', () => {
+  it('skips the calculation without stations', () => {
     expect(setup().modulePartCompletions).toEqual({});
-    setActivePinia(createPinia());
-    fixtures.hiddenTeams.add('self');
-    expect(setup({ hideoutStations: stations }).modulePartCompletions).toEqual({});
   });
 });
 describe('useProgressStore objective and faction maps', () => {
@@ -251,11 +245,8 @@ describe('useProgressStore objective and faction maps', () => {
       'obj-3': { self: false, 'teammate-a': false },
     });
   });
-  it('skips objective completion without objectives or visible players', () => {
+  it('skips objective completion without objectives', () => {
     expect(setup().objectiveCompletions).toEqual({});
-    setActivePinia(createPinia());
-    fixtures.hiddenTeams.add('self');
-    expect(setup({ objectives: [{ id: 'obj-1' }] }).objectiveCompletions).toEqual({});
   });
   it('defaults missing factions to USEC for every visible player', () => {
     const store = setup({
@@ -267,9 +258,9 @@ describe('useProgressStore objective and faction maps', () => {
     expect(store.playerFaction).toEqual({ self: 'USEC', bear: 'BEAR', unknown: 'USEC' });
     expect(Object.keys(store.playerFaction)).toEqual(['self', 'bear', 'unknown']);
   });
-  it('skips factions without visible players', () => {
+  it('keeps your own progress when you hide yourself from the task view', () => {
     fixtures.hiddenTeams.add('self');
-    expect(setup().playerFaction).toEqual({});
+    expect(setup().playerFaction).toEqual({ self: 'USEC' });
   });
 });
 describe('useProgressStore invalid tasks', () => {
@@ -293,11 +284,8 @@ describe('useProgressStore invalid tasks', () => {
       'usec-task': { self: false, bear: true, 'usec-done': false },
     });
   });
-  it('skips invalid tasks without tasks or visible players', () => {
+  it('skips invalid tasks without tasks', () => {
     expect(setup().invalidTasks).toEqual({});
-    setActivePinia(createPinia());
-    fixtures.hiddenTeams.add('self');
-    expect(setup({ tasks }).invalidTasks).toEqual({});
   });
 });
 describe('useProgressStore display names', () => {

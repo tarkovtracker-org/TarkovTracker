@@ -13,7 +13,7 @@ const TARKOV_JSON_BASE_URL = 'https://json.tarkov.dev';
 export const DEFAULT_TIMEOUT_MS = 12000;
 export const DEFAULT_MAX_RETRIES = 2;
 export type TarkovJsonEndpoint =
-  'crafts' | 'hideout' | 'items' | 'maps' | 'season' | 'tasks' | 'traders';
+  'barters' | 'crafts' | 'hideout' | 'items' | 'maps' | 'season' | 'tasks' | 'traders';
 export type TarkovJsonEnvelope<T = unknown> = {
   data: T;
   translations?: string[];

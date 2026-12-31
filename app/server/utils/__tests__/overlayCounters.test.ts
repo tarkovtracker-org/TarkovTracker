@@ -7,6 +7,7 @@ import {
   SUPPORTED_COUNTER_REVISIONS,
   usableCounterDerivations,
 } from '@/server/utils/overlayCounters';
+import { adaptTasksCoreResponse } from '@/server/utils/tarkov-json';
 import { buildTaskEvaluations, type TaskAvailabilityTeamData } from '@/utils/tasks/availability';
 import type { Task, TaskCounterDerivation } from '@/types/tarkov';
 const entry = (overrides: Record<string, unknown> = {}) => ({
@@ -335,6 +336,43 @@ describe('progression pool metadata', () => {
     const input = [{ id: 'target', otherRequirements: [injected] }, { id: 'a' }];
     expect(attachCounterDerivations(input, new Map(), pools)[0]!.otherRequirements).toEqual([
       gate(),
+    ]);
+  });
+});
+describe('counters on upstream questPool gates', () => {
+  it('attaches the registry derivation, not the upstream quest list', () => {
+    const upstream = {
+      type: 'questPool',
+      id: 'condition',
+      variableId: 'tier',
+      compareMethod: '>=',
+      value: 2,
+      quests: ['c', 'unreviewed'],
+    };
+    const { tasks } = adaptTasksCoreResponse(
+      {
+        tasks: [
+          { id: 'target', otherRequirements: [upstream] },
+          ...['a', 'b', 'c'].map((id) => ({ id })),
+        ],
+      },
+      { maps: [] },
+      []
+    ).data;
+    const derivation: TaskCounterDerivation = {
+      type: 'distinctTaskCompletions',
+      taskIds: ['a', 'b', 'c'],
+    };
+    const [target] = attachCounterDerivations(tasks, new Map([['tier', derivation]]));
+    expect(target!.otherRequirements).toEqual([
+      {
+        type: 'globalVariable',
+        id: 'condition',
+        variableId: 'tier',
+        compareMethod: '>=',
+        value: 2,
+        counter: derivation,
+      },
     ]);
   });
 });

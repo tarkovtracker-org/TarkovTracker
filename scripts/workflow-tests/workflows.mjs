@@ -2,21 +2,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, matchesGlob, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { aggregateResults, classifyPaths, fullJobs } from '../ci/validation-plan.mjs';
 import { FULL_VALIDATION_JOBS } from '../preview/queue-reuse.mjs';
 import { fixture } from './helpers/automation-fixture.mjs';
 import { jobBlock, workflowEvent, workflowStep } from './helpers/workflow-blocks.mjs';
 const read = (path) => readFileSync(path, 'utf8');
-const prChecks = '.github/workflows/pr-checks.yml';
-const uiTestFiles = [
-  'app/components/__tests__/TarkovAccessGate.test.ts',
-  'app/features/maps/utils/__tests__/fixtures/map.json',
-  'app/features/team/TeamCard.test.ts',
-  'app/components/GameModeBadge.spec.ts',
-];
-const uiFiles = ['app/components/GameModeBadge.vue', 'app/features/team/TeamCard.vue'];
 test('Lighthouse audits main weekly or on dispatch and never runs on pull requests', () => {
   const workflow = read('.github/workflows/lighthouse.yml');
   const triggers = workflow.slice(workflow.indexOf('\non:\n'), workflow.indexOf('\nconcurrency:'));
@@ -24,35 +16,41 @@ test('Lighthouse audits main weekly or on dispatch and never runs on pull reques
   assert.match(triggers, /^ {4}- cron: '\d+ \d+ \* \* [0-6]'/m);
   assert.doesNotMatch(triggers, /pull_request|push|merge_group/);
   assert.match(jobBlock(workflow, 'lighthouse'), /configPath: \.github\/lighthouserc\.json/);
-  assert.doesNotMatch(read(prChecks), /lighthouse/i);
+});
+test('full PR test jobs keep Codecov reporting without uploading unused merge blobs', () => {
+  const shards = jobBlock(read('.github/workflows/ci.yml'), 'test');
+  const blob = workflowStep(shards, 'Upload blob report');
+  assert.match(blob, /^ {8}if: github\.event_name != 'pull_request'$/m);
+  assert.match(blob, /if-no-files-found: error/);
+  for (const step of ['Upload coverage to Codecov', 'Upload test results to Codecov']) {
+    assert.match(workflowStep(shards, step), /head\.repo\.fork != true/);
+  }
 });
 test('coverage thresholds run on main pushes and dispatches, not on pull requests or the queue', () => {
   const coverage = jobBlock(read('.github/workflows/ci.yml'), 'coverage');
-  const condition = coverage.match(/^ {4}if: (.*)$/m)?.[1];
-  const runs = (event, full = 'true') =>
-    new Function('needs', 'github', `return ${condition}`)(
-      { changes: { outputs: { full } } },
-      { event_name: event }
+  const condition = coverage.match(/^ {4}if: >-\n((?: {6}[^\n]+\n)+)/m)?.[1];
+  assert.ok(condition);
+  const runs = (
+    event,
+    { full = 'true', testResult = 'success', reports = '', cancelled = false } = {}
+  ) =>
+    new Function('needs', 'github', 'cancelled', 'return (' + condition + ')')(
+      {
+        changes: { result: 'success', outputs: { full, main_reports: reports } },
+        test: { result: testResult },
+      },
+      { event_name: event },
+      () => cancelled
     );
   assert.equal(runs('push'), true);
   assert.equal(runs('workflow_dispatch'), true);
   assert.equal(runs('pull_request'), false);
   assert.equal(runs('merge_group'), false);
-  assert.equal(runs('push', 'false'), false);
-});
-test('automatic ui labeling ignores test-only component and feature changes', () => {
-  const config = read('.github/labeler.yml').match(/^ui:\n([\s\S]*?)(?=^\S)/m)?.[1];
-  assert.ok(config?.includes('all-globs-to-any-file:'), 'require a UI match on a single file');
-  const globs = [...config.matchAll(/^ {10}- '(.+)'$/gm)].map(([, glob]) => glob);
-  assert.ok(globs.length > 0, 'missing automated UI label globs');
-  const labelsUi = (files) =>
-    files.some((file) =>
-      globs.every((glob) =>
-        glob.startsWith('!') ? !matchesGlob(file, glob.slice(1)) : matchesGlob(file, glob)
-      )
-    );
-  assert.equal(labelsUi([...uiTestFiles, 'docs/systems/tasks.md']), false);
-  for (const file of uiFiles) assert.equal(labelsUi([...uiTestFiles, file]), true, file);
+  assert.equal(runs('push', { full: 'false' }), false);
+  assert.equal(runs('push', { cancelled: true }), false);
+  assert.equal(runs('push', { testResult: 'failure' }), false);
+  assert.equal(runs('push', { testResult: 'skipped', reports: '100,101,102,103,104,105' }), true);
+  assert.equal(runs('push', { testResult: 'skipped' }), false);
 });
 const unconditionalOverrideNames = (overrides) =>
   [...overrides.matchAll(/^ {2}(.+?):[ \t]/gm)]
@@ -87,16 +85,12 @@ test('Dependabot waits only for the authoritative aggregates supplied by reposit
   const statuses = [
     ...wait.match(/expected_statuses=\(([\s\S]*?)\)/)[1].matchAll(/"([^"]+)"/g),
   ].map((match) => match[1]);
-  assert.deepEqual(expected, [
-    'CI Result|15368',
-    'PR Meta|15368',
-    'Socket Security: Pull Request Alerts|156372',
-  ]);
+  assert.deepEqual(expected, ['CI Result|15368', 'Socket Security: Pull Request Alerts|156372']);
   assert.deepEqual(statuses, ['Preview Result']);
   // Individual CI and security job names are no longer a dependency of the merge gate.
   for (const name of ['Security Scan', 'CodeQL', 'Type Check', 'Validate', 'Fallow audit'])
     assert.ok(!expected.includes(name), name);
-  const workflows = ['ci', 'pr-checks'].map((name) => read(`.github/workflows/${name}.yml`));
+  const workflows = ['ci'].map((name) => read(`.github/workflows/${name}.yml`));
   for (const name of expected
     .filter((entry) => entry.endsWith('|15368'))
     .map((e) => e.split('|')[0]))
@@ -119,11 +113,17 @@ test('Dependabot waits only for the authoritative aggregates supplied by reposit
     assert.ok(wait.includes(`.name != "${job}"`));
   assert.match(gate, /^ {2}actions: write$/m);
   assert.match(wait, /preview_requested=false/);
+  const bind = wait.indexOf('node scripts/preview/dependabot-input.mjs');
+  assert.ok(bind > wait.indexOf('if [ "$preview_requested" = false ]'), 'bind only after waiting');
+  assert.ok(bind < wait.indexOf('gh workflow run preview.yml'), 'bind before dispatch');
   assert.match(wait, /commits\/\$HEAD_SHA\/status/);
   assert.doesNotMatch(wait, /merge_commit_sha|merge_sha/);
   assert.match(wait, /select\(\.context == "Preview Result"\)/);
   assert.match(wait, /preview_status_contexts/);
-  assert.match(wait, /gh workflow run preview\.yml.*--ref main -f "run_id=\$bound_run_id"/);
+  assert.match(
+    wait,
+    /gh workflow run preview\.yml.*--ref main -f "run_id=\$bound_run_id".*"\$preview_input".*ci_attempt=\$CI_RUN_ATTEMPT"/
+  );
   assert.match(wait, /\.path == "\.github\/workflows\/ci\.yml"/);
   assert.match(wait, /deadline=\$\(\(SECONDS \+ 3600\)\)/);
   assert.match(jobBlock(gate, 'auto-merge'), /timeout-minutes: 90/);
@@ -241,7 +241,7 @@ test('path selection applies to pull requests only; pushes, forks and Deno check
     /if:[^\n]*fork != true/
   );
   assert.match(ci, /ci-result:[\s\S]*if: always\(\)/);
-  for (const name of ['ci', 'pr-checks', 'security', 'preview'])
+  for (const name of ['ci', 'security', 'preview'])
     assert.ok(!read(`.github/workflows/${name}.yml`).includes('paths-ignore:'));
 });
 test('metrics rejects an explicitly empty follow-up boundary before contacting GitHub', () => {
@@ -336,7 +336,7 @@ test('CI job-level full gates match the classifier manifest', () => {
   ];
   const gated = jobs
     .filter((match) =>
-      /^ {4}if: needs.changes.outputs.full == 'true'(?: && needs\.changes\.outputs\.main_evidence == '')?$/m.test(
+      /^ {4}if: needs.changes.outputs.full == 'true'(?: && needs\.changes\.outputs\.(?:main_evidence|main_reports) == '')?$/m.test(
         match[2]
       )
     )
@@ -397,7 +397,6 @@ function dependabotChecks(state) {
   return {
     WAIT_CHECK_RUNS: JSON.stringify([
       { name: 'CI Result', app: { id: 15368 }, status: 'completed', conclusion: 'success' },
-      { name: 'PR Meta', app: { id: 15368 }, status: 'completed', conclusion: 'success' },
       {
         name: 'Review admission controller',
         app: { id: 15368 },
@@ -767,9 +766,10 @@ function mainPushFixture() {
       actions: {
         listWorkflowRuns: async () => ({ data: { total_count: 1, workflow_runs: [run] } }),
         listJobsForWorkflowRunAttempt: 'jobs',
+        listWorkflowRunArtifacts: 'artifacts',
       },
     },
-    paginate: async () => jobs,
+    paginate: async (endpoint) => (endpoint === 'jobs' ? jobs : []),
   };
   return { github, context, run, jobs };
 }
@@ -822,4 +822,174 @@ test('the aggregate rejects a superseded attempt and lookup errors select a full
   await selectEvidence(f);
   assert.equal(outputs.length, 2);
   await assert.rejects(confirmEvidence(f, '42:2'), /quota/);
+});
+test('main reuses only six unique digest-bearing reports from the successful queue attempt', async () => {
+  const { queueReports } = await import('../preview/main-reuse.mjs');
+  const valid = Array.from({ length: 6 }, (_, i) => ({
+    id: 100 + i,
+    name: 'vitest-blob-1-' + (i + 1),
+    expired: false,
+    size_in_bytes: 4096,
+    digest: 'sha256:' + 'a'.repeat(64),
+  }));
+  const evaluate = async (artifacts) => {
+    const f = mainPushFixture();
+    f.github.rest.actions.listWorkflowRunArtifacts = 'artifacts';
+    f.github.paginate = async (endpoint, params) => {
+      if (endpoint === 'jobs') return f.jobs;
+      assert.equal(params.run_id, 42);
+      return artifacts;
+    };
+    return queueReports(f, '42:1');
+  };
+  assert.equal(await evaluate(valid), '100,101,102,103,104,105');
+  assert.equal(await evaluate(valid.slice(1)), '');
+  assert.equal(await evaluate([...valid, { ...valid[0], id: 109 }]), '');
+  for (const patch of [
+    { expired: true },
+    { digest: null },
+    { size_in_bytes: 0 },
+    { id: 101 },
+    { name: 'vitest-blob-2-1' },
+  ]) {
+    assert.equal(await evaluate([{ ...valid[0], ...patch }, ...valid.slice(1)]), '');
+  }
+});
+test('main cannot skip test shards unless trusted queue reports accompany confirmed evidence', () => {
+  const needs = Object.fromEntries(plan.jobs.map((job) => [job, { result: 'success' }]));
+  needs.changes = { result: 'success' };
+  for (const job of [...skipped, 'test']) needs[job] = { result: 'skipped' };
+  assert.deepEqual(aggregateResults(plan, needs, 'push', undefined, true, true), []);
+  assert.ok(
+    aggregateResults(plan, needs, 'push', undefined, true, false).includes(
+      'test: expected success, received skipped'
+    )
+  );
+  needs.coverage = { result: 'skipped' };
+  assert.ok(
+    aggregateResults(plan, needs, 'push', undefined, true, true).includes(
+      'coverage: expected success, received skipped'
+    )
+  );
+});
+test('Dependabot preview dispatches only the successful bot attempt that triggered it', (t) => {
+  const workflow = read('.github/workflows/dependabot-auto-merge.yml');
+  const wait = workflowStep(jobBlock(workflow, 'auto-merge'), 'Wait for checks');
+  const dispatch = wait.slice(
+    wait.indexOf('ci_details_url="$('),
+    wait.indexOf('preview_requested=true')
+  );
+  assert.match(workflow, /CI_RUN_ATTEMPT: \$\{\{ github\.event\.workflow_run\.run_attempt \}\}/);
+  const dir = mkdtempSync(join(tmpdir(), 'dependabot-dispatch-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const stub = (name, body) =>
+    writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  stub('gh', 'if [ "$1" = api ]; then printf "%s" "$CI_JSON"; else printf "%s\\n" "$*"; fi');
+  stub('node', 'printf authorization=readiness');
+  const bot = { id: 49699333 };
+  const run = {
+    path: '.github/workflows/ci.yml',
+    event: 'pull_request',
+    head_sha: 'a'.repeat(40),
+    status: 'completed',
+    conclusion: 'success',
+    run_attempt: 1,
+    actor: bot,
+    triggering_actor: bot,
+  };
+  const attempt = (change, env = {}) =>
+    spawnSync('bash', ['--noprofile', '--norc', '-c', `set -euo pipefail\n${dispatch}`], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${dir}:${process.env.PATH}`,
+        CI_JSON: JSON.stringify({ ...run, ...change }),
+        CI_RUN_ID: '900',
+        CI_RUN_ATTEMPT: '1',
+        GITHUB_REPOSITORY: 'owner/repo',
+        HEAD_SHA: run.head_sha,
+        check_runs: JSON.stringify([
+          {
+            id: 1,
+            name: 'CI Result',
+            app: { id: 15368 },
+            details_url: 'https://github.com/owner/repo/actions/runs/900/job/1',
+          },
+        ]),
+        ...env,
+      },
+    });
+  const bound = attempt({});
+  assert.equal(bound.status, 0, bound.stderr);
+  assert.match(bound.stdout, /run_id=900 -f authorization=readiness -f ci_attempt=1$/m);
+  for (const change of [
+    { run_attempt: 2 },
+    { run_attempt: 2, triggering_actor: { id: 7 } },
+    { actor: { id: 7 } },
+    { triggering_actor: { id: 7 } },
+    { conclusion: 'failure' },
+    { status: 'in_progress', conclusion: null },
+    { head_sha: 'b'.repeat(40) },
+    { event: 'workflow_dispatch' },
+  ]) {
+    const result = attempt(change);
+    assert.notEqual(result.status, 0, JSON.stringify(change));
+    assert.doesNotMatch(result.stdout, /workflow run/, JSON.stringify(change));
+  }
+  assert.notEqual(attempt({}, { CI_RUN_ATTEMPT: '' }).status, 0);
+});
+test('Dependabot preview input reads every comment page through the real gh adapter', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'dependabot-input-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(
+    join(dir, 'gh'),
+    `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const pages = JSON.parse(process.env.PAGES);
+if (args[1] === 'graphql') {
+  const { variables } = JSON.parse(fs.readFileSync(0, 'utf8'));
+  const page = Number(variables.cursor ?? 0);
+  console.log(JSON.stringify({ data: { repository: { pullRequest: { comments: {
+    nodes: pages[page].map((c) => ({ fullDatabaseId: String(c.id), lastEditedAt: null })),
+    pageInfo: { hasNextPage: page + 1 < pages.length, endCursor: String(page + 1) },
+  } } } } }));
+} else if (args[1].includes('/comments?')) {
+  if (!args.includes('--paginate') || !args.includes('--slurp')) process.exit(3);
+  console.log(JSON.stringify(pages));
+} else if (process.env.PERMISSION_STATUS) {
+  process.stderr.write('gh: denied (HTTP ' + process.env.PERMISSION_STATUS + ')');
+  process.exit(1);
+} else console.log(JSON.stringify({ role_name: 'admin' }));
+`,
+    { mode: 0o755 }
+  );
+  const comment = (id, body) => ({
+    id,
+    body,
+    author_association: 'MEMBER',
+    created_at: '2026-10-01T00:00:00Z',
+    user: { login: 'maintainer', type: 'User' },
+  });
+  const input = (pages, env = {}) =>
+    spawnSync(process.execPath, ['scripts/preview/dependabot-input.mjs'], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${dir}:${process.env.PATH}`,
+        PAGES: JSON.stringify(pages),
+        GITHUB_REPOSITORY: 'owner/repo',
+        PR_NUMBER: '42',
+        ...env,
+      },
+    });
+  const enabled = [[comment(1, '/preview')], [comment(2, 'looks good')]];
+  assert.equal(input([[comment(1, 'hello')]]).stdout, 'authorization=readiness');
+  assert.equal(input(enabled).stdout, 'request_comment_id=1');
+  for (const result of [
+    input([[comment(1, '/preview')], [comment(2, '/preview stop')]]),
+    input(enabled, { PERMISSION_STATUS: '500' }),
+    input(enabled, { PR_NUMBER: '' }),
+  ]) {
+    assert.notEqual(result.status, 0);
+    assert.equal(result.stdout, '');
+  }
 });

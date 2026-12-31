@@ -119,6 +119,14 @@ describe('weapon build collection on task cards', () => {
     await wrapper.get('input').trigger('change');
     expect(store.setObjectiveCount).not.toHaveBeenCalled();
   });
+  it('moves only the wide counter below a long name, never the checkbox', () => {
+    metadata.neededItemTaskObjectives = [{ ...needs[0]!, count: 2 }, needs[1]!];
+    const rows = render().get('[data-weapon-build-items]').element.children;
+    const reservesRoom = [...rows].map((row) =>
+      row.firstElementChild?.classList.contains('basis-68')
+    );
+    expect(reservesRoom).toEqual([true, false]);
+  });
   it('keeps multi-item collection bounded and separate from objective completion', async () => {
     metadata.neededItemTaskObjectives = [{ ...needs[0]!, count: 2 }, needs[1]!];
     const wrapper = render();

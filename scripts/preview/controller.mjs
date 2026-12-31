@@ -1000,8 +1000,9 @@ function isAutomaticDeploy(context, decision) {
   return context.eventName !== 'workflow_dispatch' && decision.action === 'deploy';
 }
 /**
- * Enabling auto-merge is the maintainer's merge-intent signal (GitHub restricts it to users with
- * write access). Only pull-request CI candidates qualify; release and Crowdin automation dispatch
+ * Enabling auto-merge is a same-repository merge-intent signal. Forks require explicit
+ * preview intent rather than creating an approval-waiting deployment automatically. Only
+ * pull-request CI candidates qualify; release and Crowdin automation dispatch
  * their own previews. The upload itself still happens only in the dispatched run.
  */
 function isMergeRequestEvent(context) {
@@ -1011,6 +1012,7 @@ function hasMergeIntent(context, state) {
   return [
     optional(state.candidate, 'runEvent') === 'pull_request',
     Boolean(state.pull?.auto_merge),
+    state.fork === false,
     state.pull?.user?.id !== 49699333, // Dependabot owns its request through its merge workflow.
     isMergeRequestEvent(context),
   ].every(Boolean);
@@ -1291,8 +1293,13 @@ async function verifyReadinessRequest(github, context, decision) {
     run,
   });
   checkRunState(run, candidate);
-  await resolvePullRun(github, context, candidate);
+  await requirePlannedAttempt(github, context, candidate, decision);
   await checkCiResult(github, context, candidate);
+}
+/** The last run read before upload: a rerun since planning supersedes the planned attempt. */
+async function requirePlannedAttempt(github, context, candidate, decision) {
+  const latest = await resolvePullRun(github, context, candidate);
+  if (latest.run_attempt !== decision.runAttempt) throw new Error(RUN_ATTEMPT_SUPERSEDED);
 }
 async function requireFreshDecision(github, context, decision) {
   const errors = await freshnessErrors(github, context, decision);

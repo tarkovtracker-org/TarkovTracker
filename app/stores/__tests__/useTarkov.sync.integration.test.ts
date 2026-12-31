@@ -199,6 +199,7 @@ const {
     error: null,
   };
   const modeProgressQuery = {
+    or: vi.fn(() => modeProgressQuery),
     in: vi.fn(),
     then: <TResult1 = typeof modeProgressResult, TResult2 = never>(
       onfulfilled?: ((value: typeof modeProgressResult) => TResult1 | PromiseLike<TResult1>) | null,
@@ -1212,12 +1213,28 @@ describe('useTarkov sync integration', () => {
     await nextTick();
     await flushActiveProgressWrites();
     expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.progress)!).data.tarkovUid).toBeNull();
-    await syncProgressState(
-      supabaseContext.client as unknown as ProgressRpcClient,
-      'user-1',
-      store.$state
-    );
-    expect(getLastSyncPayload().p_tarkov_uid).toBeNull();
+    await syncProgressState(supabaseContext.client as unknown as ProgressRpcClient, 'user-1', {
+      ...store.$state,
+      gameEdition: 4,
+    });
+    expect(getLastSyncPayload()).toMatchObject({ p_game_edition: 4, p_tarkov_uid: null });
+  });
+  it('uploads nothing after startup until the loaded progress is edited', async () => {
+    single.mockResolvedValue({ data: createRemoteRow(), error: null });
+    modeProgressResult.data = [
+      { game_mode: 'pvp', season_number: 0, progress_data: progressWithLevel(8) },
+    ];
+    await initializeTarkovSync();
+    const store = useTarkovStore();
+    const client = supabaseContext.client as unknown as ProgressRpcClient;
+    rpc.mockClear();
+    expect((await syncProgressState(client, 'user-1', store.$state)).error).toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
+    store.$patch((state) => {
+      state.pvp.level = 9;
+    });
+    await syncProgressState(client, 'user-1', store.$state);
+    expect(getLastSyncPayload().p_modes).toEqual({ pvp: expect.objectContaining({ level: 9 }) });
   });
   it('captures guest hydration bytes before a later shared-slot change when persisting a correction', async () => {
     const { progressSaveStatus } = await import('@/stores/tarkov/progressSaveStatus');

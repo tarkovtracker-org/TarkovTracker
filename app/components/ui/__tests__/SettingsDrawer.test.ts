@@ -35,6 +35,24 @@ describe('SettingsDrawer', () => {
     expect(aside.attributes('role')).toBe('complementary');
     expect(aside.attributes('aria-modal')).toBeUndefined();
   });
+  it('stays open when a nested control handles Escape', () => {
+    const drawer = usePageSettingsDrawer('hideout');
+    drawer.open();
+    const control = mountDrawer('overlay').get('button').element;
+    control.addEventListener('keydown', (event) => event.preventDefault());
+    control.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    );
+    expect(drawer.isOpen.value).toBe(true);
+  });
+  it('stays open when Escape cancels IME composition', async () => {
+    const drawer = usePageSettingsDrawer('hideout');
+    drawer.open();
+    await mountDrawer('overlay')
+      .get('aside')
+      .trigger('keydown', { key: 'Escape', isComposing: true });
+    expect(drawer.isOpen.value).toBe(true);
+  });
   it('closes from the close button and from Escape', async () => {
     const drawer = usePageSettingsDrawer('hideout');
     drawer.open();

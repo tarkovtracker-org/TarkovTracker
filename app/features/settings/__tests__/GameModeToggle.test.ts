@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import GameModeToggle from '@/features/settings/GameModeToggle.vue';
-import { GAME_MODES } from '@/utils/constants';
+import { ACTIVE_SEASON_NUMBER, GAME_MODES } from '@/utils/constants';
 const tracking = vi.hoisted(() => ({ seasonalOpen: true }));
 vi.mock('@/utils/constants', async (importOriginal) => {
   const constants = await importOriginal<typeof import('@/utils/constants')>();
@@ -37,7 +37,11 @@ describe('GameModeToggle', () => {
     });
     const buttons = wrapper.findAll('button');
     expect(buttons.map((button) => button.get('img').attributes('src'))).toEqual(
-      modes.map((mode) => `/img/game-modes/${mode}.png`)
+      modes.map((mode) =>
+        mode === 'seasonal'
+          ? `/img/game-modes/seasonal.png?v=${ACTIVE_SEASON_NUMBER}`
+          : `/img/game-modes/${mode}.png`
+      )
     );
     expect(buttons.every((button) => button.get('img').attributes('alt') === '')).toBe(true);
     const pvpBtn = buttons[0]!;

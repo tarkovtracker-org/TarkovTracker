@@ -215,3 +215,54 @@ test('Recovery files parse in a worker and remain preview-only until confirmatio
   });
   await expect(panel).toContainText('Backup file is too large (max 5 MB)');
 });
+test('mode badges stay visible at compact and profile sizes in both themes', async ({ page }) => {
+  await page.goto(`${origin}/settings#task-display`);
+  const trigger = page.getByRole('button', { name: /change game mode or faction/i });
+  const menu = page.getByRole('group', { name: 'Select game mode' });
+  for (const theme of ['dark', 'light']) {
+    await page
+      .locator(`input[name="theme-mode-selection"][value="${theme}"]`)
+      .locator('..')
+      .click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await trigger.click();
+    for (const mode of ['pvp', 'pve', 'seasonal']) {
+      const badge = menu.locator(`img[src*="/game-modes/${mode}.png"]`);
+      await expect(badge).toBeVisible();
+      await expect(badge).toHaveCSS('width', '28px');
+      const samples = await badge.evaluate(async (image) => {
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        // Composite the real texture on its menu surface and measure visible ink.
+        let surface = image.parentElement;
+        while (
+          surface.parentElement &&
+          getComputedStyle(surface).backgroundColor === 'rgba(0, 0, 0, 0)'
+        ) {
+          surface = surface.parentElement;
+        }
+        return [24, 28, 36, 64].map((size) => {
+          canvas.width = canvas.height = size;
+          ctx.fillStyle = getComputedStyle(surface).backgroundColor;
+          ctx.fillRect(0, 0, size, size);
+          const background = ctx.getImageData(0, 0, 1, 1).data;
+          ctx.drawImage(image, 0, 0, size, size);
+          const pixels = ctx.getImageData(0, 0, size, size).data;
+          let visible = 0;
+          for (let i = 0; i < pixels.length; i += 4) {
+            if ([0, 1, 2].some((c) => Math.abs(pixels[i + c] - background[c]) > 40)) visible++;
+          }
+          return { size, coverage: visible / (size * size) };
+        });
+      });
+      for (const { size, coverage } of samples) {
+        const label = `${theme} ${mode} at ${size}px`;
+        expect(coverage, label).toBeGreaterThan(0.08);
+        expect(coverage, label).toBeLessThan(0.65);
+      }
+    }
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+  }
+});

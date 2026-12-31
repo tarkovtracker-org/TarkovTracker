@@ -88,9 +88,14 @@ function adaptCraftQuestItem(raw: JsonRecord, context: AdapterContext) {
     context
   );
 }
+/** The catalog lists an unreadable list as empty or shorter. These flags keep that visible. */
+const unreadableList = (value: unknown): true | undefined =>
+  Array.isArray(value) && value.every(isJsonRecord) ? undefined : true;
 function adaptHideoutCraft(craft: JsonRecord, context: AdapterContext) {
   return compactObject({
     ...craft,
+    inputsUnreadable: unreadableList(craft.requiredItems),
+    questInputsUnreadable: unreadableList(craft.requiredQuestItems),
     requiredItems: Array.isArray(craft.requiredItems)
       ? craft.requiredItems.map((item) => adaptHideoutRequirement(item, context))
       : [],

@@ -20,7 +20,7 @@
       class="flex min-w-0 flex-1 flex-wrap gap-2"
       :class="{ 'items-center': isWeaponBuild, 'items-start': !isWeaponBuild }"
     >
-      <div class="min-w-0 flex-1 basis-48">
+      <div class="@container min-w-0 flex-1 basis-48">
         <div class="text-surface-100 text-sm leading-5">
           {{ props.objective?.description }}
           <AppTooltip v-if="objectiveModeCountDifference" :text="objectiveModeCountDifferenceText">
@@ -151,7 +151,7 @@
     objective: TaskObjective;
   }>();
   const metadataStore = useMetadataStore();
-  const { canEditMapTask, isTeamMap, needsTask } = useTaskAccountScope();
+  const { canEditMapTask, isTeamMap, needsTask, shownMemberIds } = useTaskAccountScope();
   const isWeaponBuild = computed(() => props.objective.type === 'buildWeapon');
   const objectives = computed(() => metadataStore.objectives);
   const tarkovStore = useTarkovStore();
@@ -302,14 +302,12 @@
     if (isTeamMap.value) {
       const task = metadataStore.getTaskById(taskId);
       if (!task) return [];
-      return Object.keys(progressStore.visibleTeamStores).filter(
+      return shownMemberIds().filter(
         (teamId) => needsTask(task, teamId) && completions?.[teamId] !== true
       );
     }
     const unlocked = progressStore.unlockedTasks[taskId] ?? {};
-    return Object.keys(unlocked).filter(
-      (teamId) => unlocked[teamId] && completions?.[teamId] === false
-    );
+    return shownMemberIds().filter((teamId) => unlocked[teamId] && completions?.[teamId] === false);
   });
   const showTeamNeeds = computed(
     () => userHasTeam.value && activeUserView.value === 'all' && userNeeds.value.length > 0

@@ -7,7 +7,10 @@ This document covers ordering, acknowledgement and recovery across those stores.
 ## Payload size and rejected saves
 
 `sendProgressSync` compares changes with the acknowledged per-account mode baseline. Unknown
-modes remain pending. Split multi-mode wire JSON above 256 KiB, or after a combined size
+modes remain pending. When every mode matches that baseline and the server is known to hold the
+same game mode, edition and UID, the save succeeds without a request. The metadata baseline comes
+only from the startup row or an acknowledged save. Any dispatched account write, failed save or
+differing remote update withdraws it, so the next save is sent. Split multi-mode wire JSON above 256 KiB, or after a combined size
 rejection, into whole-mode requests. Account and profile RPCs cap incoming `p_modes` at
 1 MiB of JSONB before sanitization. Never truncate progress or split a single mode into fields.
 `supabase/tests/database/progress_payload_boundary.test.sql` covers exact-boundary, one-byte-over,
@@ -161,7 +164,9 @@ record fresh pre/post-release aggregate rejection windows and deployed RPC/app r
 Run `pnpm run test:signed-in` from Linux or WSL with a local Docker engine and Chromium
 (`pnpm exec playwright install --with-deps --only-shell chromium`). The
 [Signed-in browser workflow](../../.github/workflows/signed-in-browser.yml) runs the same
-suite on relevant PRs. It creates a disposable Supabase stack from the repository migrations,
+suite on relevant PRs. Queue CI requires the suite for changes to application, database, shared
+code or browser test inputs. A queue diff outside those paths skips browser and database setup.
+The suite creates a disposable Supabase stack from the repository migrations,
 with a synthetic account per test. No cloud project, OAuth account, repository secret, or
 production data is needed. Sign-in uses real local Supabase sessions; the provider UI is not
 covered. The browser only connects to the loopback app and Supabase. Run one suite at a time
@@ -173,6 +178,15 @@ a clean browser. It holds the initial cloud load open to verify that an edit mad
 existing accounts. It also verifies local save while offline and automatic cloud save after
 reconnect, without clicking Retry. A backup round trip exports real PvP progress, confirms
 its restore through Settings, and verifies the restored level in Supabase and a clean browser.
+
+`snapshot-reads.signed-in.mjs` drops and restores Realtime, then checks what PostgREST returns for
+each reconnect read: nothing when unchanged, or only the modes saved elsewhere. It also checks that
+an unsaved edit and a change to another mode both survive, and that version filters omit only exact
+matches in all three modes.
+
+`task-item-names.signed-in.mjs` shares the suite's app and Chromium but stays signed out. With a
+fixture catalog it checks, in seven languages from 320 to 768px, that task rows show whole item
+names and keep their controls inside the row.
 
 ### Invariants
 
@@ -216,7 +230,14 @@ its restore through Settings, and verifies the restored level in Supabase and a 
   warning after 15 seconds, behind unsaved work. Foreground online fallback polls at
   30–45 seconds using a single-flight read and 15-second snapshot deadline. Join/rejoin
   requests a fresh snapshot, even when an older read is pending. Clear the warning only
-  after the catch-up succeeds. Pause when hidden/offline, refresh on return and cancel on teardown.
+  after the catch-up succeeds. Pause when hidden/offline and cancel on teardown.
+- On return, skip the read if the channel stayed joined, the page was hidden for under
+  60 seconds without a connectivity change, and the last snapshot is under 10 minutes old.
+  After a normal suspension, allow 3 seconds for the rejoin so that its one read covers the
+  return. If live updates are degraded, read immediately. These reads leave out a mode row only
+  when its `updated_at` matches a previously merged committed snapshot. Live events invalidate
+  that cached version because multiple writes in one transaction can share the same timestamp.
+  Reads before a save retry and stash import always fetch every mode.
 - After 60 seconds hidden, the shared transport disconnects without removing its channels.
   Wait for the pending disconnect and access token when visible. Gate new subscriptions on
   that token. Retry a thrown session read/connect once. The SDK owns socket retry; auth,

@@ -49,6 +49,27 @@ it('ranks positive net rewards from other traders and omits hidden and negative 
     ['small', 0.01],
   ]);
 });
+it.each([
+  [0.005, 0.01],
+  [0.015, 0.02],
+  [0.145, 0.15],
+])('rounds gains and losses of %s away from zero and omits smaller losses', (standing, rounded) => {
+  const other = { id: 'b', name: 'B' };
+  const task: Task = {
+    id: 'reward',
+    name: 'Reward',
+    finishRewards: {
+      traderStanding: [
+        { trader, standing },
+        { trader: other, standing: -standing },
+        { trader: { id: 'c', name: 'C' }, standing: -0.004 },
+      ],
+    },
+  };
+  const [reward] = reputationTasks([task], 'a', []);
+  expect(reward?.change).toBe(rounded);
+  expect(reward?.tradeoffs).toEqual([{ trader: other, standing: -rounded }]);
+});
 it('omits catalog entries without a task assignment', () => {
   expect(
     tradersWithTasks(

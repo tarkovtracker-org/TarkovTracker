@@ -215,13 +215,36 @@ Stage and verify each rollover during the no-write gap between seasons:
 
 ### Correcting an end time within the active season
 
-When correcting the end of the current season, update the application timestamp and replace only
-`private.active_season_ends_at()` in a forward migration. The app reads its bundled timestamp for the
-countdown and log import. The database selects writable Seasonal rows by season number, so either
-artifact can deploy first. After both deploy, verify the displayed cutoff, the database end timestamp,
-and the active season number. If the same season is still active and the correction must be reverted,
-restore the prior app timestamp and use a separately reviewed forward migration to restore the prior
-database timestamp. Repeat those checks after both reversions deploy.
+The end of the current season lives in three places. Change all of them for one correction:
+
+1. `ACTIVE_SEASON.endsAt` in `app/utils/constants.ts`, which drives the countdown and log import.
+2. `private.active_season_ends_at()`, replaced in a forward migration.
+3. `ends_at` for that season in `public.season_supporter_pass_windows`, when the season sells a pass.
+   Set it to `private.active_season_ends_at()` in the same or a later migration. Match the prior
+   value in the `WHERE` clause so a rerun or a date that an operator already changed is left alone.
+
+The database selects writable Seasonal rows by season number, so the app and database changes can
+deploy in either order. The pass end is different: it closes new sales and changes when existing
+passes expire, subject to the 90-day minimum and any 365-day ceiling. Changing it notifies buyers'
+open tabs and queues a Discord role sync for linked accounts.
+
+After both deploy, verify the displayed cutoff, the active season number, and the two database
+timestamps. This query should return equal timestamps:
+
+```sql
+SELECT private.active_season_ends_at() AS season_end, w.starts_at, w.ends_at
+FROM public.season_supporter_pass_windows w
+WHERE w.season = private.active_season_number();
+```
+
+After a pass end changes, also confirm that overdue jobs in `private.season_pass_discord_jobs` do
+not grow.
+
+If the same season is still active and the correction must be reverted, restore the prior app
+timestamp and use a separately reviewed forward migration to restore the prior database timestamp
+and pass end. Restore `NULL` only when no end was recorded before. That reopens sales with no closing
+time, and capped passes fall back to their 365-day ceiling. Repeat those checks after both reversions
+deploy.
 
 ## Deployment
 
@@ -887,7 +910,7 @@ first edit. See [browser progress authority](systems/progress-storage.md#browser
 
 ### Language-neutral catalog verification
 
-The production release contains 49 neutral objects across 33 mode catalogs, 3 counts views, and 13 language bundles,
+The production release contains 52 neutral objects across 36 mode catalogs, 3 counts views, and 13 language bundles,
 plus three independently validated whole English import snapshots. Follow the
 [producer-before-consumer order](./systems/overlay-and-precompute.md#release-order).
 
@@ -899,14 +922,14 @@ plus three independently validated whole English import snapshots. Follow the
    `lang` and `gameMode` empty. The production-precompute environment owns the KV
    edit and private overlay read credentials. A changed published SHA requires a
    new approved full run before promotion.
-4. Require successful storage/readback for every immutable object, the exact 49
+4. Require successful storage/readback for every immutable object, the exact 52
    scopes in `catalogRelease`, its matching `overlaySha`, and successful results
    for all three English imports. Retain the workflow run and diagnostic artifact.
    A filtered run, preview namespace, or older localized manifest cannot satisfy
    this gate.
 5. Promote the consumer after the complete production manifest is available.
    Supply the private overlay read token through the `OVERLAY_TOKEN` process
-   environment or a secret store. `pnpm run verify:overlay` must report all 49 scopes current and three current
+   environment or a secret store. `pnpm run verify:overlay` must report all 52 scopes current and three current
    imports. It checks raw response digest/length, release timestamp, precompute
    source, cache policy, and overlay identity, retrying one concurrent release
    change. A `STALE` fallback does not certify the active release.
@@ -935,7 +958,7 @@ the consumer. Verify all three target envelopes in the selected namespace, their
 expected overlay SHA, fresh storage time, and whole catalog shape. A current
 neutral manifest alone cannot establish import readiness. An English-only
 maintenance refresh can update imports, but leaves the neutral manifest unchanged.
-Use the unfiltered run for the combined language-neutral release so the 49 neutral
+Use the unfiltered run for the combined language-neutral release so the 52 neutral
 scopes and all imports carry the intended source-overlay identity.
 
 After deployment, all three `tasks-import?gameMode=` requests must return 200 and
@@ -961,7 +984,9 @@ The $20.00 USD pass does not create a subscription, modify a current plan, or ad
 donation credit. Access starts at confirmed payment. The original Stripe price
 and open checkouts keep the later of 90 days and the official season end, including
 open coverage while that end is unknown. New offers have a 365-day ceiling,
-even with no known end. Record the confirmed UTC end promptly and disable sales at wipe end.
+even with no known end. Record the confirmed UTC end promptly, following
+[the season end correction](#correcting-an-end-time-within-the-active-season), and disable sales at
+wipe end.
 The pass grants no in-game items or Battle Pass access.
 
 Create a separate one-time $20 Stripe product and price with the new wording.
@@ -1000,7 +1025,8 @@ verify cross-tab checkout reuse, successful and delayed payment, a refund, and
 expiry with and without an underlying subscription.
 
 For early sales, use the actual checkout opening time as starts_at. Access begins
-on payment. Leave ends_at null until the official end is confirmed. Create
+on payment. Leave ends_at null until the official end is confirmed. Checkout refuses new purchases
+once ends_at passes, but a session that is already open can still settle. Create
 a separate active one-time USD Price of 2,000 cents in live Stripe and configure its live
 ID as NUXT_STRIPE_CAPPED_PASS_PRICE. Never use the sandbox Price in production.
 Deploy `season-pass-discord-reconcile` and configure an authenticated runner to

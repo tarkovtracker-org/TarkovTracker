@@ -339,7 +339,7 @@ retirement, and a future retirement needs the overlay to declare the replacement
 The GitHub Actions producer performs upstream fetch, adaptation, overlay merging,
 reference collection, and language fallback off the Pages request path. It runs
 on the 12-hour schedule and through the existing manual dispatch. A full release
-contains eleven neutral datasets and an objective count view per mode, plus one bundle for each
+contains twelve neutral datasets and an objective count view per mode, plus one bundle for each
 of the 13 selectable API languages. The three whole English import snapshots are
 produced and validated separately by the same trusted runner.
 
@@ -353,10 +353,13 @@ produced and validated separately by the same trusted runner.
   bytes, enforces the KV object-size limit, and reads the compressed object back
   byte-for-byte before including it in the release.
 - `neutral-catalog-v1-manifest` records `completedAt`, `overlaySha`, and exactly
-  49 entries, including three objective count views. Each entry records its
+  52 entries, including three objective count views. Each entry records its
   immutable key, uncompressed byte length, and overlay response headers.
 - The manifest is replaced only after all required objects and references pass.
-  Failed staging preserves the previous manifest. Readers use one complete release
+  Failed staging preserves the previous manifest. The exception is `market`: no page
+  depends on it, so a mode whose market catalog cannot be built is left out of the
+  new manifest, the run fails, and `verify:overlay` reports the incomplete release.
+  The preview mirror does not run for that release. Readers use one complete release
   pointer, with the usual KV replication behavior. Old immutable objects remain
   readable within their seven-day retention.
 - Whole English imports keep `tasks-import-json-v1-en-<mode>` keys and their
@@ -364,7 +367,7 @@ produced and validated separately by the same trusted runner.
   that all three import snapshots are ready.
 - Filtered maintenance runs do not activate a neutral manifest. Initial migration
   releases also refreshed the earlier localized fleet while old readers were live.
-  Those 48 legacy entries are outside the neutral release's 49-scope contract.
+  Those 48 legacy entries are outside the neutral release's 52-scope contract.
 
 ### Reader behavior
 
@@ -374,7 +377,8 @@ or strings/language scope, and streams the referenced object. Responses use
 timestamp. A compressed per-colo Cache API copy can
 be reused after the active manifest confirms its immutable key and release. KV
 failure may serve that last-good copy with `X-Cache-Status: STALE`. Without an
-eligible copy, a missing entry or body returns 503. A stale fallback keeps the UI
+eligible copy, a missing entry or body returns 503. The optional `market` instead
+returns 404 when a healthy release does not contain it. A stale fallback keeps the UI
 available and cannot pass release verification.
 
 Direct Pages GET requests for strings, item summaries, full items, task objectives,
@@ -407,11 +411,11 @@ catalog cache and does not read these Pages catalog objects.
    the intended legacy-overlay digest and both filters empty. Production
    credentials remain inside the `production-precompute` environment.
 4. Inspect `precompute-manifest.json` from the run. Require the intended
-   `catalogRelease.overlaySha`, all 49 scopes (33 mode catalogs, 3 counts views, and 13 language bundles),
+   `catalogRelease.overlaySha`, all 52 scopes (36 mode catalogs, 3 counts views, and 13 language bundles),
    successful immutable-object readbacks, and all three successful English imports.
 5. Promote the Tracker reader only after those objects are available in the
    production namespace. Run `pnpm run verify:overlay` against production and
-   require all 49 scopes and three imports to be current.
+   require all 52 scopes and three imports to be current.
 6. Allow at least 90 seconds after the producer confirms the active pointer write
    before purging browser metadata. This covers the default 60-second KV read cache
    in other colos. Recheck the intended manifest immediately before the Tarkov data
@@ -422,6 +426,17 @@ catalog cache and does not read these Pages catalog objects.
 7. Retire the legacy localized producer after consumer promotion and verification.
    Retain the English import snapshot producer and the legacy overlay artifact it
    consumes. Close the issue with the exact release, precompute, and browser evidence.
+
+A change to the scope set, such as adding the optional `market`, has a gap between the
+automatic Pages deployment and the next complete run. Existing catalogs keep serving the
+active release throughout. The market route answers 404 because the release does not
+contain it yet. `verify:overlay` reports it incomplete, while the preview mirror accepts a
+release that lacks only the optional scope. The Supabase integration deploys
+`admin-cache-purge` on merge; it keeps its own copy of the dataset list, which decides the
+last-good copies a purge can remove. Dispatch a full run after the merge, and release a page
+that reads the market only after that run is verified. On a revert, older readers ignore the extra manifest entries and keep serving,
+but the older verifier and mirror refuse the release until a full run completes on the
+reverted code. The extra objects expire with their seven-day retention.
 
 New incompatible snapshot contracts follow the same producer-before-consumer
 order. Production Pages deploys `main` automatically. Hold a consumer PR in draft
@@ -471,8 +486,10 @@ live building is limited to development and does not establish production
 precompute readiness.
 
 Production and preview namespaces are separate. A complete scheduled precompute
-mirrors the published production release into preview after production succeeds.
-The trusted mirror checks all 49 immutable objects and three English imports,
+mirrors the published production release into preview. The mirror also runs after a failed
+publish step, so a release that lacks only `market` still reaches preview.
+The trusted mirror checks all 52 immutable objects (less any omitted optional `market`
+scope) and three English imports,
 verifies the preview readbacks, and publishes the preview manifest last. The
 production writer and the mirror both upload up to four objects at once. The mirror
 writes the in-place import keys only after every catalog object is staged. The
