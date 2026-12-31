@@ -18,6 +18,7 @@ import {
 } from '../preview/controller.mjs';
 import { deploymentRecordErrors, parseWranglerOutput } from '../preview/deployment.mjs';
 import { buildManifest, digestDirectory, manifestShapeErrors } from '../preview/manifest.mjs';
+import { dependabotPreviewInput, readinessEligible } from '../preview/ready-policy.mjs';
 import { mergeRecordName } from '../preview/merge-record.mjs';
 import {
   ARTIFACT_NAME,
@@ -1030,6 +1031,65 @@ test('automatic readiness pins the tested merge through upload and smoke after m
   assert.equal(f.core.outputs.smoke_ref, BASE);
   assert.equal(await lateResult(f, context, fakeCore()), 'success');
 });
+test('Dependabot readiness requires the bot, its branch, and an uncontrolled same-repo PR', () => {
+  const repo = workflowDispatchContext().repo;
+  const user = { id: 49699333, type: 'Bot' };
+  const head = { sha: HEAD, ref: 'dependabot/npm_and_yarn/group', repo: { full_name: REPO_NAME } };
+  const pull = pullFixture({ user, head });
+  assert.equal(readinessEligible(pull, repo), true);
+  for (const change of [
+    { user: { ...user, id: 99 } },
+    { user: { ...user, type: 'User' } },
+    { head: { ...head, ref: 'dependabot-lookalike/group' } },
+    { head: { ...head, repo: { full_name: FORK_NAME } } },
+    { draft: true },
+  ]) {
+    assert.equal(readinessEligible({ ...pull, ...change }, repo), false);
+  }
+  assert.equal(readinessEligible(pull, repo, { enabled: false }), false);
+});
+test('Dependabot binds a live enable and cannot cross a stop or borrow a later enable', async (t) => {
+  const context = workflowDispatchContext();
+  const comments = [previewRequestComment(1), previewRequestComment(2)];
+  const fake = fakeGithub(t, { comments });
+  const binding = () => dependabotPreviewInput(fake.github, context.repo, 42);
+  const field = await binding();
+  assert.equal(field, 'request_comment_id=1');
+  const inputs = { run_id: '900', ci_attempt: '1', ...Object.fromEntries([field.split('=')]) };
+  const pull = { user: { id: 49699333, type: 'Bot' } };
+  const f = await plan(t, context, { inputs, comments, pull });
+  assert.equal(f.decision.previewAuthorization, 'request');
+  assert.equal(f.decision.action, 'deploy');
+  f.state.comments.push(previewRequestComment(3, '/preview stop'));
+  await assert.rejects(verifyForDeploy({ ...f, context, destination: tempDir(t) }), /revoked/);
+  fake.state.comments = [...comments.slice(0, 2), previewRequestComment(3, '/preview stop')];
+  await assert.rejects(binding(), /stopped/);
+  fake.state.comments.push(previewRequestComment(4));
+  assert.equal(await binding(), 'request_comment_id=4');
+  const stale = await plan(t, context, { inputs, comments: fake.state.comments, pull });
+  assert.equal(stale.decision.action, 'fail');
+  assert.match(stale.decision.description, /revoked or superseded/);
+  fake.state.comments = [];
+  assert.equal(await binding(), 'authorization=readiness');
+});
+test('Dependabot pins verified PR CI across main movement without a second dispatcher', async (t) => {
+  const branch = 'dependabot/npm_and_yarn/nuxt-ecosystem-123';
+  const pull = {
+    user: { id: 49699333, type: 'Bot' },
+    head: { sha: HEAD, ref: branch, repo: { full_name: REPO_NAME } },
+  };
+  const run = { head_branch: branch };
+  const context = workflowDispatchContext();
+  const f = await plan(t, context, { pull, run, inputs: readyInputs });
+  assert.equal(f.decision.action, 'deploy');
+  assert.equal(f.decision.previewAuthorization, 'readiness');
+  await verifyForDeploy({ ...f, context, destination: tempDir(t) });
+  f.state.previewStatuses = [interimStatus(context.runId, 20)];
+  advanceMain(f.state);
+  assert.equal(await lateResult(f, context, fakeCore()), 'success');
+  const refresh = await plan(t, workflowRunContext(runFixture(run)), { pull, run });
+  assert.deepEqual(refresh.state.dispatches, []);
+});
 test('automatic readiness publishes a successful smoke when main advances after upload', async (t) => {
   const context = workflowDispatchContext();
   const f = await plan(t, context, { inputs: readyInputs });
@@ -1334,6 +1394,36 @@ test('fork candidates wait for a manual request and route through the protected 
   assert.equal(decision.fork, true);
   assert.match(state.statuses[0].description, /Comment \/preview/);
   assert.ok(state.statuses[0].description.includes(HEAD.slice(0, 12)));
+});
+test('fork auto-merge waits for explicit preview intent on CI completion and enable', async (t) => {
+  const run = runFixture({ head_repository: { full_name: FORK_NAME }, pull_requests: [] });
+  const pull = pullFixture({
+    head: { sha: HEAD, ref: 'feature', repo: { full_name: FORK_NAME } },
+    auto_merge: { enabled_by: { login: 'maintainer' } },
+  });
+  for (const context of [workflowRunContext(run), pullTargetContext(pull, 'auto_merge_enabled')]) {
+    const result = await plan(t, context, { pull, run, associated: [] });
+    assert.equal(result.decision.action, 'wait');
+    assert.equal(result.decision.state, 'pending');
+    assert.match(result.decision.description, /Comment \/preview/);
+    assert.deepEqual(result.state.dispatches, []);
+  }
+  const approved = await plan(t, workflowRunContext(run), {
+    pull,
+    run,
+    associated: [],
+    comments: [previewRequestComment()],
+  });
+  assert.equal(approved.decision.action, 'request');
+  assert.equal(approved.state.dispatches[0].inputs.request_comment_id, '1');
+  const manual = await plan(t, workflowDispatchContext(), {
+    pull,
+    run,
+    associated: [],
+    inputs: { run_id: '900' },
+  });
+  assert.equal(manual.decision.action, 'deploy');
+  assert.equal(manual.decision.environment, ENVIRONMENTS.fork);
 });
 test('one maintainer command requests previews after later CI runs and when a draft becomes ready', async (t) => {
   const comments = [previewRequestComment()];
@@ -3171,4 +3261,34 @@ test('a reused queue CI run without a build fails clearly when the reuse proof l
   assert.equal(decision.action, 'fail');
   assert.match(decision.description, /no longer reusable \(Queue tree differs.*re-enqueue/);
   assert.equal(f.state.dispatches.length, 0);
+});
+test('a rerun that lands during the final readiness check blocks the upload', async (t) => {
+  const context = workflowDispatchContext();
+  const inputs = { run_id: '900', ci_attempt: '1', authorization: 'readiness' };
+  const pull = {
+    user: { id: 49699333, type: 'Bot' },
+    head: { sha: HEAD, ref: 'dependabot/npm_and_yarn/group', repo: { full_name: REPO_NAME } },
+  };
+  const f = await plan(t, context, { inputs, pull });
+  assert.equal(f.decision.action, 'deploy');
+  const { getWorkflowRun } = f.github.rest.actions;
+  let reads = 0;
+  let rerunFrom = Infinity;
+  f.github.rest.actions.getWorkflowRun = async (params) => {
+    const response = await getWorkflowRun(params);
+    reads += 1;
+    return reads < rerunFrom ? response : { data: { ...response.data, run_attempt: 2 } };
+  };
+  await verifyForDeploy({ ...f, context, destination: tempDir(t) });
+  const total = reads;
+  assert.ok(total > 1);
+  for (let call = 1; call <= total; call += 1) {
+    reads = 0;
+    rerunFrom = call;
+    await assert.rejects(
+      verifyForDeploy({ ...f, context, destination: tempDir(t) }),
+      /attempt|expected/,
+      `rerun visible from read ${call} of ${total}`
+    );
+  }
 });
