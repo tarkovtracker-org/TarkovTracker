@@ -64,7 +64,9 @@ class SyncCycleTests(unittest.TestCase):
                     echo "$5" >> calls
                     case "$5" in
                       backfill) if [[ ${EXPIRE_DURING_BACKFILL:-0} == 1 ]]; then echo 110000 > now; fi ;;
-                      publish) exit "${PUBLISH_STATUS:-19}" ;;
+                      publish)
+                        if [[ -n ${PUBLISH_END_TIME:-} ]]; then echo "$PUBLISH_END_TIME" > now; fi
+                        exit "${PUBLISH_STATUS:-19}" ;;
                     esac
                 fi
             ''',
@@ -86,7 +88,8 @@ class SyncCycleTests(unittest.TestCase):
         self.assertEqual(failure.returncode, 19, failure.stderr)
         self.assertIn("event=publish_failed status=19", failure.stderr)
         self.assertIn("event=backup_uploaded", failure.stdout)
-        self.assertEqual((self.directory / "publish-time").read_text().strip(), "105000")
+        self.assertEqual((self.directory / "publish-pending").read_text().strip(), "105000")
+        self.assertFalse((self.directory / "publish-time").exists())
         (self.directory / "now").write_text("105900\n")
         retry = self.run_cycle()
         self.assertEqual(retry.returncode, 0, retry.stderr)
@@ -107,6 +110,33 @@ class SyncCycleTests(unittest.TestCase):
         self.assertEqual(self.publications_at(105000), 1)
         self.assertEqual(self.publications_at(126599), 1)
         self.assertEqual(self.publications_at(126600), 2)
+
+    def test_long_publication_waits_six_hours_from_completion(self):
+        self.env.update(PUBLISH_STATUS="0", PUBLISH_END_TIME="106800",
+                        LEADERBOARD_CREDENTIALS_EXPIRE_AT="200000")
+        self.assertEqual(self.publications_at(105000), 1)
+        self.assertEqual((self.directory / "publish-time").read_text().strip(), "106800")
+        self.assertFalse((self.directory / "publish-pending").exists())
+        del self.env["PUBLISH_END_TIME"]
+        self.assertEqual(self.publications_at(126600), 1)
+        self.assertEqual(self.publications_at(128399), 1)
+        self.assertEqual(self.publications_at(128400), 2)
+
+    def test_legacy_empty_pending_marker_uses_previous_attempt_timestamp(self):
+        self.env.update(PUBLISH_STATUS="0", LEADERBOARD_CREDENTIALS_EXPIRE_AT="200000")
+        (self.directory / "publish-time").write_text("105000\n")
+        (self.directory / "publish-pending").touch()
+        (self.directory / "calls").write_text("")
+        self.assertEqual(self.publications_at(108599), 0)
+        self.assertEqual(self.publications_at(108600), 1)
+
+    def test_durable_completion_takes_precedence_over_leftover_marker(self):
+        self.env.update(PUBLISH_STATUS="0", LEADERBOARD_CREDENTIALS_EXPIRE_AT="200000")
+        (self.directory / "publish-time").write_text("106800\n")
+        (self.directory / "publish-pending").write_text("105000\n")
+        (self.directory / "calls").write_text("")
+        self.assertEqual(self.publications_at(108600), 0)
+        self.assertEqual(self.publications_at(128400), 1)
 
     def test_success_after_a_retry_restores_the_six_hour_wait(self):
         self.env["LEADERBOARD_CREDENTIALS_EXPIRE_AT"] = "200000"
