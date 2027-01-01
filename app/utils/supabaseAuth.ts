@@ -153,6 +153,7 @@ export const createOwnerFencedAuthStorage = (
 ) => {
   let fencedOwner: string | null = null;
   let fenceDepth = 0;
+  let storedSessionHidden = false;
   const assertFencedOwner = (): void => {
     if (!fencedOwner) return;
     const owner = storedSessionOwner(base.getItem(storageKey));
@@ -160,10 +161,14 @@ export const createOwnerFencedAuthStorage = (
   };
   const storage: AuthStorage = {
     getItem: (key) => {
-      if (key === storageKey) assertFencedOwner();
-      return base.getItem(key);
+      if (key !== storageKey) return base.getItem(key);
+      assertFencedOwner();
+      return storedSessionHidden ? null : base.getItem(key);
     },
-    setItem: (key, value) => base.setItem(key, value),
+    setItem: (key, value) => {
+      if (key === storageKey) storedSessionHidden = false;
+      base.setItem(key, value);
+    },
     removeItem: (key) => {
       if (key === storageKey) assertFencedOwner();
       base.removeItem(key);
@@ -186,12 +191,32 @@ export const createOwnerFencedAuthStorage = (
     if (!fencedOwner) throw new Error('Auth session removal requires an owner fence');
     storage.removeItem(storageKey);
   };
-  return { storage, withOwnerFence, removeFencedSession };
+  /**
+   * Keeps the stored session from the SDK until a new one is saved or it is revealed. The SDK
+   * refreshes an expired stored session before it exchanges an OAuth code, so a stalled refresh
+   * would block the sign-in, and a rejected one would delete the code's PKCE verifier.
+   */
+  const hideStoredSession = (): void => {
+    storedSessionHidden = true;
+  };
+  const revealStoredSession = (): void => {
+    storedSessionHidden = false;
+  };
+  return {
+    storage,
+    withOwnerFence,
+    removeFencedSession,
+    hideStoredSession,
+    revealStoredSession,
+  };
 };
+export type SupabaseCallbackPendingPhase = 'client_init' | 'code_exchange';
 export class SupabaseCallbackPendingError extends Error {
-  constructor() {
+  readonly phase?: SupabaseCallbackPendingPhase;
+  constructor(phase?: SupabaseCallbackPendingPhase) {
     super('OAuth callback is still pending');
     this.name = 'SupabaseCallbackPendingError';
+    this.phase = phase;
   }
 }
 type SupabaseGuardContext = {

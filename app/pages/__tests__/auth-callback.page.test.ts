@@ -72,6 +72,14 @@ describe('auth callback page', () => {
     mount(AuthCallbackPage, {
       global: { stubs: { UCard: { template: '<div><slot /></div>' }, UIcon: true } },
     });
+  const installPopup = () => {
+    const postMessage = vi.fn();
+    Object.defineProperty(window, 'opener', {
+      configurable: true,
+      value: { closed: false, postMessage },
+    });
+    return postMessage;
+  };
   beforeEach(() => {
     mockState.isLoggedIn = false;
     mockState.redirect = '/dashboard';
@@ -95,13 +103,24 @@ describe('auth callback page', () => {
     vi.useRealTimers();
     window.history.replaceState(null, '', '/');
   });
+  it('starts code exchange immediately on mount', async () => {
+    window.history.replaceState(null, '', '/auth/callback?code=oauth-code');
+    mockState.isLoggedIn = true;
+    const wrapper = mountPage();
+    expect(readyMock).toHaveBeenCalledTimes(1);
+    await flushPromises();
+    expect(trackLoginSucceededMock).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
   it.each(['/supporter', '/dashboard'])(
     'tracks a completed supporter login when returning to %s',
     async (redirect) => {
       mockState.isLoggedIn = true;
       mockState.redirect = redirect;
       const wrapper = mountPage();
-      await vi.advanceTimersByTimeAsync(500);
+      await vi.advanceTimersByTimeAsync(499);
+      expect(readyMock).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
       await flushPromises();
       expect(navigateToMock).toHaveBeenCalledWith(redirect, { replace: true });
       if (redirect === '/supporter') {
@@ -177,6 +196,64 @@ describe('auth callback page', () => {
     await flushPromises();
     expect(navigateToMock).toHaveBeenCalledTimes(1);
     expect(trackLoginSucceededMock).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['code_exchange', 'code_exchange'],
+    [undefined, 'client_init'],
+  ] as const)(
+    'reports the latest phase after the grace period when the retry phase is %s',
+    async (retryPhase, expectedPhase) => {
+      window.history.replaceState(
+        null,
+        '',
+        '/auth/callback?code=private-code&sb_flow_id=private-id'
+      );
+      const postMessage = installPopup();
+      readyMock
+        .mockRejectedValueOnce(new SupabaseCallbackPendingError('client_init'))
+        .mockRejectedValueOnce(new SupabaseCallbackPendingError(retryPhase));
+      const wrapper = mountPage();
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(readyMock).toHaveBeenCalledTimes(2);
+      expect(postMessage).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(trackCallbackMock.mock.calls).toEqual([['arrived'], ['session_timeout']]);
+      expect(postMessage).toHaveBeenCalledTimes(1);
+      const { report } = postMessage.mock.calls[0]![0];
+      expect(report.split('\n')).toEqual(
+        expect.arrayContaining([
+          'Code: OAUTH_SESSION_TIMEOUT',
+          'stage: oauth_callback_timeout',
+          `pendingPhase: ${expectedPhase}`,
+          'isPopup: true',
+          `online: ${navigator.onLine}`,
+          'hasCodeParam: true',
+          'hasFlowIdParam: true',
+          'elapsedMs: 5000',
+        ])
+      );
+      expect(report).not.toContain('private-code');
+      expect(report).not.toContain('private-id');
+      wrapper.unmount();
+    }
+  );
+  it('reports session settle when readiness recovers without a logged-in user', async () => {
+    window.history.replaceState(null, '', '/auth/callback?code=oauth-code');
+    const postMessage = installPopup();
+    readyMock.mockRejectedValueOnce(new SupabaseCallbackPendingError('code_exchange'));
+    const wrapper = mountPage();
+    await flushPromises();
+    expect(readyMock).toHaveBeenCalledTimes(2);
+    expect(trackCallbackMock.mock.calls).toEqual([['arrived'], ['session_timeout']]);
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        report: expect.stringContaining('pendingPhase: session_settle'),
+      }),
+      window.location.origin
+    );
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
   });
   it('reports an actual exchange failure during the pending grace period', async () => {
     const completion = createDeferred<undefined>();
@@ -280,7 +357,7 @@ describe('auth callback page', () => {
         type: 'OAUTH_ERROR',
         callbackStages: ['arrived', 'session_timeout'],
         description: 'OAUTH_SESSION_TIMEOUT · Session was not established after OAuth callback.',
-        report: expect.stringContaining('Code: OAUTH_SESSION_TIMEOUT'),
+        report: expect.stringContaining('pendingPhase: session_settle'),
       }),
       window.location.origin
     );

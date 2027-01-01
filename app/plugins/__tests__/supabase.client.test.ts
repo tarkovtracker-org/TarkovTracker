@@ -321,8 +321,10 @@ describe('supabase plugin', () => {
   it('recovers a pending callback after delayed client creation', async () => {
     vi.useFakeTimers();
     const moduleReady = createDeferred<undefined>();
+    const session = createSession('linked-user');
+    const getSession = vi.fn().mockResolvedValue({ data: { session }, error: null });
     const exchangeCodeForSession = vi.fn().mockResolvedValue({
-      data: { session: createSession('linked-user') },
+      data: { session },
       error: null,
     });
     vi.doMock('@supabase/supabase-js', async () => {
@@ -331,10 +333,7 @@ describe('supabase plugin', () => {
     });
     try {
       window.history.replaceState(null, '', '/settings?discord_linked=1&code=delayed-code');
-      mockAuthClient({
-        getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
-        exchangeCodeForSession,
-      });
+      mockAuthClient({ getSession, exchangeCodeForSession });
       const plugin = (await import('@/plugins/supabase.client')).default;
       const result = (await plugin.setup?.(
         {} as Parameters<NonNullable<typeof plugin.setup>>[0]
@@ -345,11 +344,17 @@ describe('supabase plugin', () => {
         (error: unknown) => error
       );
       await vi.advanceTimersByTimeAsync(8000);
-      expect(await timedOut).toBeInstanceOf(Error);
+      expect(await timedOut).toMatchObject({
+        name: 'SupabaseCallbackPendingError',
+        phase: 'client_init',
+      });
       expect(window.location.search).toBe('?discord_linked=1&code=delayed-code');
       moduleReady.resolve(undefined);
       await flushPlugin();
+      expect(getSession).not.toHaveBeenCalled();
+      expect(result.provide.supabase.user.id).toBe('linked-user');
       await result.provide.supabase.ready();
+      expect(getSession).toHaveBeenCalledTimes(1);
       expect(exchangeCodeForSession).toHaveBeenCalledTimes(1);
       expect(result.provide.supabase.user.id).toBe('linked-user');
       expect(window.location.search).toBe('?discord_linked=1');
@@ -360,6 +365,34 @@ describe('supabase plugin', () => {
       vi.useRealTimers();
     }
   });
+  it.each(['/auth/callback?code=oauth-code', '/settings?discord_linked=1&code=oauth-code'])(
+    'authenticates without waiting for a stalled stored session on %s',
+    async (path) => {
+      vi.useFakeTimers();
+      try {
+        window.history.replaceState(null, '', path);
+        const getSession = vi.fn(() => new Promise(() => {}));
+        const session = createSession('callback-user');
+        const exchangeCodeForSession = vi
+          .fn()
+          .mockResolvedValue({ data: { session }, error: null });
+        mockAuthClient({ getSession, exchangeCodeForSession });
+        const plugin = (await import('@/plugins/supabase.client')).default;
+        const result = (await plugin.setup?.(
+          {} as Parameters<NonNullable<typeof plugin.setup>>[0]
+        )) as unknown as SupabasePluginProvide;
+        const ready = result.provide.supabase.ready();
+        await flushPlugin();
+        expect(exchangeCodeForSession).toHaveBeenCalledTimes(1);
+        expect(getSession).not.toHaveBeenCalled();
+        expect(result.provide.supabase.user.id).toBe('callback-user');
+        await expect(ready).resolves.toEqual(session);
+      } finally {
+        window.history.replaceState(null, '', '/');
+        vi.useRealTimers();
+      }
+    }
+  );
   it.each([
     ['/auth/callback', '?redirect=%2Ftasks', ''],
     ['/settings', '?discord_linked=1', '#account'],
@@ -378,16 +411,10 @@ describe('supabase plugin', () => {
         data: { session: createSession('user-code') },
         error: null,
       });
-      const getSession = vi
-        .fn()
-        .mockResolvedValueOnce({
-          data: { session: null },
-          error: null,
-        })
-        .mockResolvedValue({
-          data: { session: createSession('user-refreshed') },
-          error: null,
-        });
+      const getSession = vi.fn().mockResolvedValue({
+        data: { session: createSession('user-refreshed') },
+        error: null,
+      });
       mockAuthClient({
         exchangeCodeForSession,
         getSession,
@@ -408,7 +435,7 @@ describe('supabase plugin', () => {
       expect(window.location.search).toBe(query);
       expect(window.location.hash).toBe(hash);
       await result?.provide.supabase.ready();
-      expect(getSession).toHaveBeenCalledTimes(2);
+      expect(getSession).toHaveBeenCalledTimes(1);
       expect(result?.provide.supabase.user.id).toBe('user-refreshed');
       vi.resetModules();
       const reloadedPlugin = (await import('@/plugins/supabase.client')).default;
@@ -448,16 +475,18 @@ describe('supabase plugin', () => {
           data: { session: null },
           error: exchangeError,
         });
+        const staleSession = createSession('stale-user');
         const getSession = vi
           .fn()
-          .mockResolvedValueOnce({ data: { session: null }, error: null })
-          .mockResolvedValue({
-            data: { session: createSession('user-after-retry') },
-            error: null,
-          });
+          .mockResolvedValue({ data: { session: staleSession }, error: null });
         mockAuthClient({
           exchangeCodeForSession,
           getSession,
+          onAuthStateChange: (callback: MockAuthStateChangeCallback) => {
+            callback('SIGNED_IN', staleSession);
+            callback('INITIAL_SESSION', staleSession);
+            return stubAuthSubscription();
+          },
         });
         const plugin = (await import('@/plugins/supabase.client')).default;
         const result = (await plugin.setup?.(
@@ -469,7 +498,7 @@ describe('supabase plugin', () => {
         expect(result?.provide.supabase.user.loggedIn).toBe(false);
         await expect(result?.provide.supabase.ready()).rejects.toBe(exchangeError);
         expect(readLastUsedSignIn()).toBeNull();
-        expect(getSession).toHaveBeenCalledTimes(1);
+        expect(getSession).not.toHaveBeenCalled();
         expect(exchangeCodeForSession).toHaveBeenCalledTimes(1);
         expect(result?.provide.supabase.user.loggedIn).toBe(false);
       } finally {
@@ -486,9 +515,10 @@ describe('supabase plugin', () => {
     }>();
     try {
       window.history.replaceState(null, '', '/settings?discord_linked=1&code=pending-code#account');
+      const exchangeCodeForSession = vi.fn(() => exchange.promise);
       mockAuthClient({
         getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
-        exchangeCodeForSession: vi.fn(() => exchange.promise),
+        exchangeCodeForSession,
       });
       const plugin = (await import('@/plugins/supabase.client')).default;
       const result = (await plugin.setup?.(
@@ -503,11 +533,13 @@ describe('supabase plugin', () => {
       expect(await timedOut).toMatchObject({
         name: 'SupabaseCallbackPendingError',
         message: 'OAuth callback is still pending',
+        phase: 'code_exchange',
       });
       expect(window.location.search).toBe('?discord_linked=1&code=pending-code');
       const retry = result.provide.supabase.ready();
       exchange.resolve({ data: { session: createSession('linked-user') }, error: null });
       await retry;
+      expect(exchangeCodeForSession).toHaveBeenCalledTimes(1);
       expect(result.provide.supabase.user.id).toBe('linked-user');
       expect(window.location.search).toBe('?discord_linked=1');
       expect(window.location.hash).toBe('#account');
