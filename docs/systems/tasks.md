@@ -854,7 +854,8 @@ refit via ResizeObserver with Leaflet native resize disabled.
 The two live map clocks estimate game time from UTC at seven game seconds per real second,
 with a 12-hour alternate clock. Do not add the historical UTC+3 offset: the [December 19
 clock correction in Tarkov.dev](https://github.com/the-hideout/tarkov-dev/commit/78484c9589985c11268a823b521b7c5f77945dfe)
-matches the in-game Jan 1 comparison. Fixed-time maps and extract countdown hints are separate.
+matches the in-game Jan 1 comparison. Fixed-time Factory (including its merged night variant)
+and Lab readings stay fixed down to the seconds; extract countdown hints are separate.
 
 ## Recommended maps
 
