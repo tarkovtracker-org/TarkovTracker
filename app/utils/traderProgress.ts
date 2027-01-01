@@ -1,7 +1,7 @@
 import { TRADERS_WITHOUT_LOYALTY_LEVELS, type GameMode } from '@/utils/constants';
 import { isTaskComplete } from '@/utils/taskStatus';
 import type { TaskCompletion, TraderProgress, UserProgressData } from '@/types/progress';
-import type { Task, Trader } from '@/types/tarkov';
+import type { GameEdition, Task, Trader } from '@/types/tarkov';
 type StandingCatalog = { tasks: Task[]; traders: Trader[] };
 type StandingMetadata = StandingCatalog & {
   tasksCoreGameMode: GameMode | null;
@@ -121,9 +121,24 @@ const effectiveLoyalty = (
   if (saved?.resumeOnEligibility) return Math.max(manual, earnedLoyalty(trader, level, reputation));
   return usesAutomaticTraderLoyalty(saved) ? earnedLoyalty(trader, level, reputation) : manual;
 };
+/** A loyalty choice stores a placeholder balance; any other saved reputation is absolute. */
+export const hasOnlyLoyaltyEdit = ({ reputationCheckpoint }: TraderProgress) =>
+  reputationCheckpoint?.timestamp === 0 &&
+  !reputationCheckpoint.manual &&
+  reputationCheckpoint.completedTaskIds.length === 0;
+/** The edition's starting reputation when calculated standing counts it, otherwise 0. */
+export const includedEditionBonus = (
+  saved: TraderProgress | undefined,
+  trader: Trader,
+  edition: GameEdition | undefined
+) =>
+  !saved || hasOnlyLoyaltyEdit(saved)
+    ? (edition?.traderRepBonus?.[trader.normalizedName ?? ''] ?? 0)
+    : 0;
 export function effectiveTraderStanding(
   progress: UserProgressData,
-  catalog?: StandingCatalog
+  catalog?: StandingCatalog,
+  edition?: GameEdition
 ): UserProgressData['traders'] {
   if (!catalog) return progress.traders;
   const deltas = rewardDeltas(progress, catalog.tasks);
@@ -131,7 +146,8 @@ export function effectiveTraderStanding(
   for (const trader of catalog.traders) {
     const saved = progress.traders[trader.id];
     const delta = hasQuestBaseline(saved) ? (deltas.get(trader.id) ?? 0) : 0;
-    const reputation = Number(((saved?.reputation ?? 0) + delta).toFixed(6));
+    const base = (saved?.reputation ?? 0) + includedEditionBonus(saved, trader, edition);
+    const reputation = Number((base + delta).toFixed(6));
     result[trader.id] = {
       reputation,
       level: effectiveLoyalty(saved, trader, progress.level, reputation),

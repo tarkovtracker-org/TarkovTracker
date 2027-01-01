@@ -1544,6 +1544,7 @@
         "override": "Set LL{level}",
         "hideout_reset": "This will reset completed hideout upgrades and their parts ({count} upgrades).",
         "reputation": "Reputation",
+        "edition_bonus": "Includes +{value} from your game edition.",
         "track_quest_reputation": "Track reputation from completed tasks",
         "reputation_short": "{value} rep",
         "rep_invalid": "Enter a valid reputation value.",

@@ -15,6 +15,7 @@ import {
   sanitizePrestigeStartedAt,
 } from '@/utils/progressSanitizers';
 import { mergeTaskAvailability } from '@/utils/taskAvailabilityConfirmation';
+import { hasOnlyLoyaltyEdit } from '@/utils/traderProgress';
 import type {
   ApiTaskUpdate,
   ApiUpdateMeta,
@@ -453,10 +454,6 @@ const mergeTraderObservations = (local: TraderProgress, remote: TraderProgress) 
     ? traderReputationFields(chosen)
     : { reputation: legacyTraderReputation(local, remote) };
 };
-const hasOnlyLoyaltyEdit = ({ reputationCheckpoint }: TraderProgress) =>
-  reputationCheckpoint?.timestamp === 0 &&
-  !reputationCheckpoint.manual &&
-  reputationCheckpoint.completedTaskIds.length === 0;
 const mergeTraderReputation = (local: TraderProgress, remote: TraderProgress) => {
   if (hasOnlyLoyaltyEdit(local)) return traderReputationFields(remote);
   if (hasOnlyLoyaltyEdit(remote)) return traderReputationFields(local);

@@ -15,7 +15,7 @@ import {
   traderCatalogForMode,
 } from '@/utils/traderProgress';
 import type { UserProgressData } from '@/types/progress';
-import type { Task, Trader } from '@/types/tarkov';
+import type { GameEdition, Task, Trader } from '@/types/tarkov';
 const prapor: Trader = {
   id: 'prapor',
   name: 'Prapor',
@@ -239,6 +239,71 @@ describe('trader standing properties', () => {
     for (const quest of questIds) {
       for (const offset of [-1, 0, 1, undefined]) checkCheckpointHistory(mode, quest, offset);
     }
+  });
+});
+describe('edition starting reputation', () => {
+  // Live trader IDs are hashes, while the overlay keys bonuses by normalized name.
+  const liveTrader: Trader = { ...prapor, id: '54cb50c76803fa8b248b4571' };
+  const unlisted: Trader = { ...prapor, id: 'ref-id', normalizedName: 'ref' };
+  const liveCatalog = {
+    traders: [liveTrader, unlisted],
+    tasks: [
+      {
+        id: 'quest-a',
+        finishRewards: { traderStanding: [{ trader: liveTrader, standing: 0.1 }] },
+      },
+    ] satisfies Task[],
+  };
+  const edition: GameEdition = {
+    id: 'edge_of_darkness_unheard',
+    value: 6,
+    title: 'Edge of Darkness + Unheard',
+    defaultStashLevel: 5,
+    defaultCultistCircleLevel: 1,
+    traderRepBonus: { prapor: 0.2 },
+  };
+  const standingFor = (state: UserState, owned: GameEdition | undefined = edition) =>
+    effectiveTraderStanding(state.pvp, liveCatalog, owned);
+  it('starts listed traders at the bonus and adds quest rewards toward automatic loyalty', () => {
+    const state = structuredClone(defaultState);
+    state.pvp.level = 10;
+    expect(standingFor(state)[liveTrader.id]).toEqual({ level: 1, reputation: 0.2 });
+    expect(standingFor(state)[unlisted.id]?.reputation).toBe(0);
+    actions.setTaskComplete.call(state, 'quest-a');
+    expect(standingFor(state)[liveTrader.id]).toEqual({ level: 2, reputation: 0.3 });
+    expect(standingFor(state, { ...edition, traderRepBonus: {} })[liveTrader.id]?.reputation).toBe(
+      0.1
+    );
+    expect(state.pvp.traders).toEqual({});
+  });
+  it('keeps the bonus when only loyalty was chosen', () => {
+    const state = structuredClone(defaultState);
+    actions.setTraderLevel.call(state, liveTrader.id, 3);
+    state.pvp.traders = sanitizeTraderMap(state.pvp.traders);
+    expect(standingFor(state)[liveTrader.id]).toEqual({ level: 3, reputation: 0.2 });
+  });
+  it.each([0, 0.5])('does not add the bonus to an entered reputation of %s', (reputation) => {
+    const state = structuredClone(defaultState);
+    actions.correctTraderReputation.call(state, liveTrader.id, reputation);
+    state.pvp.traders = sanitizeTraderMap(state.pvp.traders);
+    expect(standingFor(state)[liveTrader.id]?.reputation).toBe(reputation);
+  });
+  it('does not add the bonus to a saved balance with recorded quest IDs', () => {
+    const state = structuredClone(defaultState);
+    state.pvp.traders[liveTrader.id] = {
+      level: 1,
+      reputation: 0.5,
+      reputationCheckpoint: { completedTaskIds: ['quest-a'], timestamp: 1 },
+    };
+    state.pvp.taskCompletions['quest-a'] = { complete: true, failed: false };
+    expect(standingFor(state)[liveTrader.id]?.reputation).toBe(0.5);
+  });
+  it('leaves legacy saved reputation unchanged before and after it is checkpointed', () => {
+    const state = structuredClone(defaultState);
+    state.pvp.traders[liveTrader.id] = { level: 1, reputation: 0 };
+    expect(standingFor(state)[liveTrader.id]?.reputation).toBe(0);
+    checkpointLegacyTraderStanding(state.pvp);
+    expect(standingFor(state)[liveTrader.id]?.reputation).toBe(0);
   });
 });
 describe('effective trader standing', () => {

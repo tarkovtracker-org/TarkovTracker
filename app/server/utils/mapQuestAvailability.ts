@@ -59,7 +59,11 @@ export function mapAvailableQuestIds(
           completions,
           confirmations: progress.taskAvailability,
           faction: progress.pmcFaction,
-          traders: effectiveTraderStanding(progress, catalog),
+          traders: effectiveTraderStanding(
+            progress,
+            catalog,
+            catalog.editions.find(({ value }) => value === gameEdition)
+          ),
           prestigeLevel: progress.prestigeLevel,
           storyCatalog: catalog.storyChapters,
           storyChapters: effectiveStoryProgress(progress.storyChapters, catalog.storyChapters),

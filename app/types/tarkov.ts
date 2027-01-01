@@ -23,8 +23,8 @@ export interface GameEdition {
   defaultStashLevel: number;
   /** Default Cultist Circle hideout level granted by this edition */
   defaultCultistCircleLevel: number;
-  /** Bonus reputation values per trader granted by this edition */
-  traderRepBonus: Record<Trader['id'], number>;
+  /** Starting reputation granted by this edition, keyed by the trader's normalized name */
+  traderRepBonus: Record<string, number>;
   /** Task IDs that are exclusive to this edition (only available to this edition) */
   exclusiveTaskIds?: string[];
   /** Task IDs that are excluded from this edition (not available to this edition) */

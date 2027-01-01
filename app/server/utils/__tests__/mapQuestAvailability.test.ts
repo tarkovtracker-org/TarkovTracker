@@ -39,6 +39,33 @@ const progress = (level: number, loyalty: number) =>
     },
   });
 describe('Tracker map availability', () => {
+  it('counts the edition starting reputation toward reputation gates', () => {
+    const trader = { id: '54cb50c76803fa8b248b4571', name: 'Prapor', normalizedName: 'prapor' };
+    const standard = {
+      id: 'standard',
+      value: 1,
+      title: 'Standard',
+      defaultStashLevel: 1,
+      defaultCultistCircleLevel: 0,
+      traderRepBonus: {},
+    };
+    const repCatalog = {
+      ...catalog,
+      traders: [trader],
+      tasks: [
+        {
+          id: 'reputation-gated',
+          normalizedTraderRequirements: normalizeTraderRequirements([
+            { id: 'rep', requirementType: 'reputation', value: 0.2, compareMethod: '>=', trader },
+          ]),
+        },
+      ] as Task[],
+      editions: [standard, { ...standard, id: 'both', value: 6, traderRepBonus: { prapor: 0.2 } }],
+    };
+    const saved = sanitizeOwnedProgressData({ level: 10, pmcFaction: 'USEC' });
+    expect(mapAvailableQuestIds(saved, repCatalog, 'pvp', 1, true)).toEqual([]);
+    expect(mapAvailableQuestIds(saved, repCatalog, 'pvp', 6, true)).toEqual(['reputation-gated']);
+  });
   it.each(['pvp', 'pve', 'seasonal'] as const)(
     'includes eligible unsaved tasks and honors level and loyalty in %s',
     (mode) => {

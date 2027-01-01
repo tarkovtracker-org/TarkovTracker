@@ -421,7 +421,11 @@ profile import has no quest-completion backfill.
 
 Personal quest gates and trader cards use standing derived from successful task IDs
 in the selected run. Finish rewards add signed reputation to each named recipient. Repeated
-completions contribute once, and undo removes the contribution. A manual reputation edit
+completions contribute once, and undo removes the contribution. Standing starts from the owned
+edition's `traderRepBonus`, which the overlay keys by normalized trader name. Manual and legacy
+balances are absolute: they are used as saved and the bonus is not added. A loyalty-only choice
+keeps the bonus. While the owned edition's data is unavailable, hideout reconciliation keeps built
+upgrades that depend on reputation or automatic loyalty. A manual reputation edit
 captures the completed IDs already included in that standing. Existing saved standing is
 captured at account startup or before the next local quest change. Dated EFT completions earlier
 than an explicit standing correction are treated as already included, including when the log
@@ -437,9 +441,9 @@ offers a correction to the minimum or a manual override without changing PMC lev
 previews any hideout resets before applying a manual change. An override above calculated
 loyalty resumes automatic calculation once the selected tier is earned, including after sync.
 Lower and legacy manual choices stay manual until the player resumes automatic loyalty.
-Quest reward tracking remains independent. Specialized traders keep their existing rules. Hideout reconciliation
-and public API reads use saved standing, so a change to the quest-derived estimate cannot
-revoke an existing build or change the public response contract.
+Quest reward tracking remains independent. Specialized traders keep their existing rules. Hideout
+reconciliation uses calculated standing. Public API reads use saved standing, so quest rewards and
+edition bonuses do not change the public response contract.
 
 ### Presentation and ordering
 

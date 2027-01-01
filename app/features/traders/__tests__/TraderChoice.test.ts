@@ -14,6 +14,7 @@ import type { Trader, TraderLoyaltyLevel } from '@/types/tarkov';
 const mockState = reactive({
   traderLevel: 1,
   reputation: 0,
+  editionBonus: 0,
   automaticLoyalty: false,
   trackQuestReputation: true,
   locale: 'en',
@@ -71,6 +72,7 @@ vi.mock('@/stores/useTarkov', () => ({
     playerLevel: () => 20,
     getTraderLevel: () => mockState.traderLevel,
     getTraderReputation: () => mockState.reputation,
+    getTraderEditionBonus: () => mockState.editionBonus,
     getCurrentProgressData: () => ({
       traders: {
         prapor: {
@@ -105,6 +107,7 @@ describe('TraderChoice', () => {
   beforeEach(() => {
     mockState.traderLevel = 1;
     mockState.reputation = 0;
+    mockState.editionBonus = 0;
     mockState.automaticLoyalty = false;
     mockState.trackQuestReputation = true;
     mockState.locale = 'en';
@@ -268,6 +271,15 @@ describe('TraderChoice', () => {
         stubs: { UButton: true },
       },
     });
+  it('says when reputation includes the edition bonus and hides it otherwise', async () => {
+    const wrapper = createEditor();
+    expect(wrapper.find('[data-edition-bonus]').exists()).toBe(false);
+    mockState.editionBonus = 0.2;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('[data-edition-bonus]').text()).toBe(
+      'page.dashboard.traders.edition_bonus 0.20'
+    );
+  });
   const mountPlan = () =>
     mount(TraderOverview, {
       props: {

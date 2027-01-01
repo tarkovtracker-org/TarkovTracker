@@ -128,6 +128,7 @@ import {
 import {
   checkpointLegacyTraderStanding,
   effectiveTraderStanding,
+  includedEditionBonus,
   traderCatalogForMode,
 } from '@/utils/traderProgress';
 import { getCurrentSupabaseUserId, parseUserScopedStorage } from '@/utils/userScopedStorage';
@@ -291,13 +292,25 @@ const archivePrestigeRun = async (
 // ============================================================================
 // Store Definition
 // ============================================================================
+const ownedEdition = (state: UserState) =>
+  useMetadataStore().editions.find(({ value }) => value === state.gameEdition);
 const tarkovGetters = {
   ...getters,
   effectiveTraders: (state: UserState) =>
     effectiveTraderStanding(
       state[state.currentGameMode],
-      traderCatalogForMode(useMetadataStore(), state.currentGameMode)
+      traderCatalogForMode(useMetadataStore(), state.currentGameMode),
+      ownedEdition(state)
     ),
+  /** Edition starting reputation already counted in `getTraderReputation`. */
+  getTraderEditionBonus: (state: UserState) => (traderId: string) => {
+    const mode = state.currentGameMode;
+    const catalog = traderCatalogForMode(useMetadataStore(), mode);
+    const trader = catalog?.traders.find(({ id }) => id === traderId);
+    return trader
+      ? includedEditionBonus(state[mode].traders[traderId], trader, ownedEdition(state))
+      : 0;
+  },
   getTraderLevel(this: {
     effectiveTraders: UserProgressData['traders'];
   }): (traderId: string) => number {

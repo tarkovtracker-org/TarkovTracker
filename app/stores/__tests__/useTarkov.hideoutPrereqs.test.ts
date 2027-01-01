@@ -57,6 +57,102 @@ describe('useTarkovStore hideout skill prerequisites', () => {
       },
     ] as GameEdition[];
   });
+  describe('edition starting reputation', () => {
+    const setupReputationGate = () => {
+      const metadata = useMetadataStore();
+      const level = metadata.hideoutStations[0]!.levels[0]!;
+      level.skillRequirements = [];
+      level.traderRequirements = [
+        {
+          id: 'rep-req',
+          trader: { id: 'prapor-id' },
+          requirementType: 'reputation',
+          compareMethod: '>=',
+          value: 0.2,
+        },
+      ] as typeof level.traderRequirements;
+      metadata.traders = [
+        { id: 'prapor-id', name: 'Prapor', normalizedName: 'prapor' },
+      ] as Trader[];
+      metadata.tasksCoreGameMode = 'pvp';
+      metadata.tasksRewardsGameMode = 'pvp';
+      metadata.editions = [
+        ...metadata.editions,
+        { ...metadata.editions[0]!, id: 'both', value: 6, traderRepBonus: { prapor: 0.2 } },
+      ];
+      return { level, metadata, store: useTarkovStore() };
+    };
+    it('applies to displayed standing and hideout requirements for the owned edition', () => {
+      const { level, store } = setupReputationGate();
+      const draft = { moduleIds: [level.id], questIds: [] };
+      store.setGameEdition(1);
+      expect(store.getTraderReputation('prapor-id')).toBe(0);
+      expect(previewBlockedHideoutTiers(store, draft)).toEqual([level.id]);
+      store.setGameEdition(6);
+      expect(store.getTraderReputation('prapor-id')).toBe(0.2);
+      expect(previewBlockedHideoutTiers(store, draft)).toEqual([]);
+    });
+    it('reports the bonus only while it is counted in the displayed reputation', () => {
+      const { metadata, store } = setupReputationGate();
+      store.setGameEdition(1);
+      expect(store.getTraderEditionBonus('prapor-id')).toBe(0);
+      store.setGameEdition(6);
+      expect(store.getTraderEditionBonus('prapor-id')).toBe(0.2);
+      metadata.tasksRewardsGameMode = null;
+      expect(store.getTraderEditionBonus('prapor-id')).toBe(0);
+      metadata.tasksRewardsGameMode = 'pvp';
+      store.correctTraderReputation('prapor-id', 0.9);
+      expect(store.getTraderEditionBonus('prapor-id')).toBe(0);
+      expect(store.getTraderReputation('prapor-id')).toBe(0.9);
+    });
+    const requireLoyalty = ({ level, metadata }: ReturnType<typeof setupReputationGate>) => {
+      level.traderRequirements = [
+        { id: 'll-req', trader: { id: 'prapor-id' }, compareMethod: '>=', value: 2 },
+      ] as typeof level.traderRequirements;
+      metadata.traders[0]!.levels = [
+        { id: 'll1', level: 1, requiredPlayerLevel: 1, requiredReputation: 0, requiredCommerce: 0 },
+        {
+          id: 'll2',
+          level: 2,
+          requiredPlayerLevel: 1,
+          requiredReputation: 0.2,
+          requiredCommerce: 0,
+        },
+      ];
+    };
+    it.each([
+      ['reputation', 'empty'],
+      ['reputation', 'missing the owned edition'],
+      ['automatic loyalty', 'empty'],
+      ['automatic loyalty', 'missing the owned edition'],
+    ])('keeps an upgrade gated by %s while the edition catalog is %s', (gate, catalogState) => {
+      const setup = setupReputationGate();
+      const { level, metadata, store } = setup;
+      if (gate === 'automatic loyalty') requireLoyalty(setup);
+      store.setGameEdition(6);
+      store.setHideoutModuleComplete(level.id);
+      expect(store.enforceHideoutPrereqsNow()).toBe(0);
+      const loaded = metadata.editions;
+      metadata.editions = catalogState === 'empty' ? [] : loaded.filter(({ value }) => value !== 6);
+      expect(store.enforceHideoutPrereqsNow()).toBe(0);
+      expect(store.isHideoutModuleComplete(level.id)).toBe(true);
+      metadata.editions = loaded;
+      store.setGameEdition(1);
+      store.enforceHideoutPrereqsNow();
+      expect(store.isHideoutModuleComplete(level.id)).toBe(false);
+    });
+    it('still revokes an unmet manual loyalty choice while the edition catalog is empty', () => {
+      const setup = setupReputationGate();
+      const { level, metadata, store } = setup;
+      requireLoyalty(setup);
+      store.setGameEdition(6);
+      store.setHideoutModuleComplete(level.id);
+      metadata.editions = [];
+      store.setTraderLevel('prapor-id', 1);
+      store.enforceHideoutPrereqsNow();
+      expect(store.isHideoutModuleComplete(level.id)).toBe(false);
+    });
+  });
   it('previews blocked tiers and planned quest rewards without changing saved progress', () => {
     const metadata = useMetadataStore();
     const quest = metadata.tasks[0]!;
