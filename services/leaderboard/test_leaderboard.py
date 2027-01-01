@@ -222,6 +222,9 @@ class LeaderboardTests(unittest.TestCase):
                 self.assertEqual(json.loads(page.read_bytes())[0]["id"], 1)
 
     def setUp(self):
+        clock = patch.object(lb.time, "time", return_value=1000)
+        clock.start()
+        self.addCleanup(clock.stop)
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
         lb.initialize_schema(self.db)
@@ -259,6 +262,19 @@ class LeaderboardTests(unittest.TestCase):
         self.assertEqual(self.db.execute(
             "SELECT source_at, checked_index_at, etag FROM players WHERE id = 1"
         ).fetchone(), (4000, 5001, '"updated"'))
+
+    def test_backfill_only_requests_profiles_indexed_within_one_year(self):
+        now = 2_000_000_000_000
+        cutoff = now - lb.MAX_PROFILE_AGE_MS
+        self.db.executemany(
+            "INSERT OR REPLACE INTO players (mode,id,indexed_at) VALUES ('pvp',?,?)",
+            [(1, cutoff - 1), (2, cutoff), (3, now)],
+        )
+        with patch.object(lb.time, "time", return_value=now / 1000):
+            self.assertEqual([row[1] for row in lb.next_profiles(self.db, 10)], [3, 2])
+            self.db.execute("UPDATE players SET indexed_at=? WHERE id=1", (now+1,))
+            self.assertEqual([row[1] for row in lb.next_profiles(self.db, 10)], [1, 3, 2])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM players").fetchone()[0], 3)
 
     def test_legacy_schema_migration_preserves_data_and_pending_index(self):
         with closing(sqlite3.connect(":memory:")) as db:

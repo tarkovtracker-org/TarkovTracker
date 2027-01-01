@@ -53,6 +53,7 @@ MAX_PROFILE_BYTES = 2 * 1024 * 1024
 BACKFILL_BATCH = 200
 BACKFILL_RATE = 2
 INDEX_TIMESTAMP_TOLERANCE_MS = 2000
+MAX_PROFILE_AGE_MS = 365 * 86_400_000
 RETRY_LATER = 75
 
 SCHEMA = """
@@ -311,12 +312,14 @@ def store_profile(db, mode, player_id, expected, profile, etag):
 
 
 def next_profiles(db, limit, mode=None):
+    now = time.time()
+    cutoff = max(0, int(now * 1000) - MAX_PROFILE_AGE_MS)
     return db.execute(
         f"""SELECT mode, id, indexed_at, etag FROM players
            WHERE retry_at <= ? AND {PENDING_PROFILE_CONDITION}
-           AND (? IS NULL OR mode = ?)
+           AND indexed_at >= ? AND (? IS NULL OR mode = ?)
            ORDER BY indexed_at DESC, mode, id LIMIT ?""",
-        (int(time.time()), mode, mode, limit),
+        (int(now), cutoff, mode, mode, limit),
     ).fetchall()
 
 
