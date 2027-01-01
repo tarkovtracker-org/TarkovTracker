@@ -614,7 +614,7 @@ async function runSetupRealtimeListener(
   const client = $supabase.client;
   const topic = progressTopic(currentUserId);
   const createProgressChannel = () => {
-    const channel = client.channel(topic);
+    const channel = client.channel(topic, { config: { private: true } });
     const acceptsPayload = () =>
       channel === owned.channel && !replacing && !isRealtimeSuspended(client.realtime);
     return channel

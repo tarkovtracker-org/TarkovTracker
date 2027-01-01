@@ -398,6 +398,7 @@ describe('useSupabaseListener cleanup', () => {
       table: 'test_table',
     });
     expect(client.channel).toHaveBeenCalledTimes(1);
+    expect(client.channel).toHaveBeenCalledWith(expect.any(String), { config: { private: true } });
     // Same topic again: the rejoin must not happen while the leave is in flight.
     filter.value = undefined;
     await nextTick();

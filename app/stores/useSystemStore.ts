@@ -288,7 +288,7 @@ export function useSystemStoreWithSupabase(): SystemStoreInstance {
     // leave keeps it occupied and `subscribe()` would never rejoin, so decline
     // this attempt and let the next auth change retry.
     if (!(await canJoinMembershipTopic(topic, sessionId, userId))) return;
-    const channel = client.channel(topic).on(
+    const channel = client.channel(topic, { config: { private: true } }).on(
       'postgres_changes',
       {
         event: '*',

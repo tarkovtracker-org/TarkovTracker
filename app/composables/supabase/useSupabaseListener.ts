@@ -287,26 +287,28 @@ export function useSupabaseListener<
     const client = $supabase.client;
     const suspended = () => Boolean(client.realtime && isRealtimeSuspended(client.realtime));
     let needsSnapshot = suspended();
-    const nextChannel = client.channel(listenerTopic(currentFilter)).on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: table,
-        filter: currentFilter,
-      },
-      (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
-        if (subscriptionVersion !== cleanupVersion) return;
-        supersedeActiveFetch();
-        syncController?.pause();
-        try {
-          // Pausing can dispose this listener, which must then drop the row.
-          if (subscriptionVersion === cleanupVersion) applyRealtimeChange(payload);
-        } finally {
-          scheduleSyncResume(subscriptionVersion);
+    const nextChannel = client
+      .channel(listenerTopic(currentFilter), { config: { private: true } })
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: table,
+          filter: currentFilter,
+        },
+        (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
+          if (subscriptionVersion !== cleanupVersion) return;
+          supersedeActiveFetch();
+          syncController?.pause();
+          try {
+            // Pausing can dispose this listener, which must then drop the row.
+            if (subscriptionVersion === cleanupVersion) applyRealtimeChange(payload);
+          } finally {
+            scheduleSyncResume(subscriptionVersion);
+          }
         }
-      }
-    );
+      );
     subscribeRealtimeChannel(client.realtime, nextChannel, (status, error) => {
       // Cleanup can start while the join is still pending; a disposed channel
       // must not flip `isSubscribed` back on or log for a listener that is gone.

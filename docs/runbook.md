@@ -292,15 +292,20 @@ order across the three integrations is uncontrolled. After the release, reload o
 a tab still running the previous bundle keeps a channel and write path that no longer exist and will
 stop receiving team updates until it reloads.
 
-Second, keep **Allow public access** enabled under the project's Realtime settings in the Supabase
-dashboard while any app channel is public. Disabling it makes Realtime reject every join without
-`private: true` (`PrivateOnly`), which stops live updates for:
+Second, apply `20270101043000_private_listener_topics.sql` before rolling out the private
+listener bundle. Check both deployments. If the frontend arrives first, private joins can fail
+until the policies are installed. Verify signed-in progress, supporter status, membership and
+system updates after a reload and reconnect. For a signed-in team member, also confirm that
+`public:teams:id=eq.<team-id>` reaches `SUBSCRIBED` after both steps and that the initial
+team metadata loads. Verify the join directly because the Realtime publication omits `teams`,
+so a metadata edit will not send a row event. The new policies allow authenticated callers to
+join their own topics and team members to join the team row topic. Neither grants client writes.
+The `public:` prefix on row listeners names the table schema. All app channels set `private: true`.
 
-- progress: `app/stores/tarkov/realtimeListener.ts`
-- supporter status: `app/composables/useSupporter.ts`
-- the player's own team memberships: `app/stores/useSystemStore.ts`
-- `user_system` rows: `app/composables/supabase/useSupabaseListener.ts`, which also opens a `teams`
-  channel although no migration publishes that table
+Keep **Allow public access** enabled during rollout so older tabs can still join. After those
+clients have refreshed, schedule a separate approved settings change to disable public access.
+Saving Realtime settings disconnects all clients. Verify reconnects and live updates again.
+If older clients still need public joins, restore the setting and reload affected tabs.
 
 With the setting enabled, anyone holding the public API key can join a public topic named
 `team:<id>`. Realtime treats it as a separate channel from the private one and passes no messages
@@ -311,10 +316,7 @@ channel, table RLS decides who receives inserts and updates. `DELETE` events ski
 RLS enabled, as every table the migrations publish has, they carry only the primary key. Without RLS,
 the table's replica identity decides what they carry, and `FULL` sends the whole old row.
 
-Before disabling the setting, make every `client.channel()` call private, add a `realtime.messages`
-SELECT policy for each of those topics, and allow for open tabs, because a tab still running an older
-bundle joins public channels until it reloads. Saving any Realtime setting also disconnects every
-client. References: [settings](https://supabase.com/docs/guides/realtime/settings),
+See [settings](https://supabase.com/docs/guides/realtime/settings),
 [channels](https://supabase.com/docs/guides/realtime/concepts#channels) and
 [authorization](https://supabase.com/docs/guides/realtime/authorization).
 

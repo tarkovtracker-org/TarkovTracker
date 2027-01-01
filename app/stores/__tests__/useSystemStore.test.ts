@@ -158,7 +158,7 @@ describe('useSystemStoreWithSupabase', () => {
     onData: (data: Record<string, unknown> | null) => void;
   };
   type TestSupabase = {
-    client: unknown;
+    client: { channel: ReturnType<typeof vi.fn>; from: unknown; removeChannel: unknown };
     user: { id: string | null; loggedIn: boolean };
   };
   let listener: ListenerConfig;
@@ -203,6 +203,11 @@ describe('useSystemStoreWithSupabase', () => {
   });
   afterEach(() => {
     instance.cleanup();
+  });
+  it('joins a private membership channel', () => {
+    expect(supabase().client.channel).toHaveBeenCalledWith(`system-team-memberships-${userId}`, {
+      config: { private: true },
+    });
   });
   it('maps an owned snapshot in column order and prefers its legacy team id', () => {
     const patchSpy = vi.spyOn(instance.systemStore, '$patch');

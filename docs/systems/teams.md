@@ -109,13 +109,10 @@ path.
 - The team channel is private. Realtime authorizes a private join from `realtime.messages` RLS, and a
   read permission alone is enough to join, so its only policy is a read policy scoped to `team:<id>`
   for members of that team. No client write policy covers that topic: it carries authoritative Postgres
-  Changes, so `authenticated` must not be able to publish payloads to other members. Full enforcement
-  would also need 'Allow public access' disabled in the project's Realtime settings, but keep it
-  enabled for now: progress, supporter, membership and `useSupabaseListener` channels are still
-  public and would be rejected. A public channel named `team:<id>` is separate from the private one
-  and exchanges no messages with it. The [runbook](../runbook.md#deployment) lists what the policies
-  cover and what must change before public access can be disabled. Public access is a dashboard
-  setting no migration can apply.
+  Changes, so `authenticated` must not be able to publish payloads to other members.
+  All app channels use private joins. Older tabs may still use public channels during
+  [rollout](../runbook.md#deployment). A public topic with the same name exchanges no messages
+  with the private topic. The dashboard controls public access separately.
 - Screenshot positions use a separate private topic, `team-map:<team id>:<membership hash>`, which members
   may both read and write. `get_team_map_access` returns it only to a member of a team in which at
   least one member has active support: a subscription including its grace period, an unexpired

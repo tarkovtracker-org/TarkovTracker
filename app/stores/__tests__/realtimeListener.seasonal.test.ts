@@ -783,6 +783,9 @@ describe('seasonal progress realtime synchronization', () => {
     const { setupRealtimeListener } = await import('@/stores/tarkov/realtimeListener');
     await setupRealtimeListener(store);
     expect(supabaseContext.client.channel).toHaveBeenCalledTimes(1);
+    expect(supabaseContext.client.channel).toHaveBeenCalledWith(expect.any(String), {
+      config: { private: true },
+    });
     // The internal cleanup bumps the listener generation, so a naive generation
     // check would abort here and leave the user without a progress listener.
     await setupRealtimeListener(store);
