@@ -299,15 +299,17 @@ dashboard while any app channel is public. Disabling it makes Realtime reject ev
 - progress: `app/stores/tarkov/realtimeListener.ts`
 - supporter status: `app/composables/useSupporter.ts`
 - the player's own team memberships: `app/stores/useSystemStore.ts`
-- `user_system` and `teams` rows: `app/composables/supabase/useSupabaseListener.ts`
+- `user_system` rows: `app/composables/supabase/useSupabaseListener.ts`, which also opens a `teams`
+  channel although no migration publishes that table
 
 With the setting enabled, anyone holding the public API key can join a public topic named
 `team:<id>`. Realtime treats it as a separate channel from the private one and passes no messages
 between them, so that client neither receives the private channel's broadcasts nor reaches its
 members. The `realtime.messages` policies decide only who may join a private topic and use Broadcast
 or Presence on it. They do not cover public topics or Postgres Changes rows: on either kind of
-channel, table RLS decides who receives inserts and updates, while `DELETE` events skip RLS and carry
-only the primary key.
+channel, table RLS decides who receives inserts and updates. `DELETE` events skip RLS. On a table with
+RLS enabled, as every table the migrations publish has, they carry only the primary key. Without RLS,
+the table's replica identity decides what they carry, and `FULL` sends the whole old row.
 
 Before disabling the setting, make every `client.channel()` call private, add a `realtime.messages`
 SELECT policy for each of those topics, and allow for open tabs, because a tab still running an older
