@@ -295,7 +295,10 @@ stop receiving team updates until it reloads.
 Second, apply `20270101043000_private_listener_topics.sql` before rolling out the private
 listener bundle. Check both deployments. If the frontend arrives first, private joins can fail
 until the policies are installed. Verify signed-in progress, supporter status, membership and
-system updates after a reload and reconnect. The new policies allow authenticated callers to
+system updates after a reload and reconnect. For a signed-in team member, also confirm that
+`public:teams:id=eq.<team-id>` reaches `SUBSCRIBED` after both steps and that the initial
+team metadata loads. Verify the join directly because the Realtime publication omits `teams`,
+so a metadata edit will not send a row event. The new policies allow authenticated callers to
 join their own topics and team members to join the team row topic. Neither grants client writes.
 The `public:` prefix on row listeners names the table schema. All app channels set `private: true`.
 
