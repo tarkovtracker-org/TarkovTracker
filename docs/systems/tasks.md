@@ -851,6 +851,11 @@ last height. The raid clock stays above the map either way. Migrate legacy `task
 it equals the old untouched default of 520. Keep panned or zoomed views on resize. Otherwise
 refit via ResizeObserver with Leaflet native resize disabled.
 
+The two live map clocks estimate game time from UTC at seven game seconds per real second,
+with a 12-hour alternate clock. Do not add the historical UTC+3 offset: the [December 19
+clock correction in Tarkov.dev](https://github.com/the-hideout/tarkov-dev/commit/78484c9589985c11268a823b521b7c5f77945dfe)
+matches the in-game Jan 1 comparison. Fixed-time maps and extract countdown hints are separate.
+
 ## Recommended maps
 
 The dashboard and Team page rank up to three maps by incomplete objectives on unlocked
