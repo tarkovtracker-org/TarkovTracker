@@ -50,21 +50,21 @@ class SyncCycleTests(unittest.TestCase):
             LEADERBOARD_R2_ENDPOINT="https://example.com",
             LEADERBOARD_RANKINGS_BUCKET="rankings",
             LEADERBOARD_BACKUP_BUCKET="backups",
-            LEADERBOARD_CREDENTIALS_EXPIRE_AT="10000",
+            LEADERBOARD_CREDENTIALS_EXPIRE_AT="110000",
         )
-        (self.directory / "now").write_text("5000\n")
+        (self.directory / "now").write_text("105000\n")
         programs = {
             "date": 'if [[ $2 == +%s ]]; then cat now; else echo 2026-12-01; fi',
             "python3": '''
                 if [[ $2 == - ]]; then
                     echo backup >> calls
-                    if [[ ${EXPIRE_DURING_BACKUP:-0} == 1 ]]; then echo 10000 > now; fi
+                    if [[ ${EXPIRE_DURING_BACKUP:-0} == 1 ]]; then echo 110000 > now; fi
                     cat >/dev/null
                 else
                     echo "$5" >> calls
                     case "$5" in
-                      backfill) if [[ ${EXPIRE_DURING_BACKFILL:-0} == 1 ]]; then echo 10000 > now; fi ;;
-                      publish) exit 19 ;;
+                      backfill) if [[ ${EXPIRE_DURING_BACKFILL:-0} == 1 ]]; then echo 110000 > now; fi ;;
+                      publish) exit "${PUBLISH_STATUS:-19}" ;;
                     esac
                 fi
             ''',
@@ -86,13 +86,34 @@ class SyncCycleTests(unittest.TestCase):
         self.assertEqual(failure.returncode, 19, failure.stderr)
         self.assertIn("event=publish_failed status=19", failure.stderr)
         self.assertIn("event=backup_uploaded", failure.stdout)
-        self.assertEqual((self.directory / "publish-time").read_text().strip(), "5000")
-        (self.directory / "now").write_text("5900\n")
+        self.assertEqual((self.directory / "publish-time").read_text().strip(), "105000")
+        (self.directory / "now").write_text("105900\n")
         retry = self.run_cycle()
         self.assertEqual(retry.returncode, 0, retry.stderr)
         calls = (self.directory / "calls").read_text().splitlines()
         self.assertEqual(calls.count("publish"), 1)
         self.assertEqual(calls.count("aws"), 1)
+        self.assertEqual(self.publications_at(108599), 1)
+        self.assertEqual(self.publications_at(108600), 2)
+
+    def publications_at(self, now):
+        (self.directory / "now").write_text(f"{now}\n")
+        self.run_cycle()
+        return (self.directory / "calls").read_text().splitlines().count("publish")
+
+    def test_successful_publication_waits_six_hours(self):
+        self.env.update(PUBLISH_STATUS="0", LEADERBOARD_CREDENTIALS_EXPIRE_AT="200000")
+        self.assertEqual(self.publications_at(105000), 1)
+        self.assertEqual(self.publications_at(126599), 1)
+        self.assertEqual(self.publications_at(126600), 2)
+
+    def test_success_after_a_retry_restores_the_six_hour_wait(self):
+        self.env["LEADERBOARD_CREDENTIALS_EXPIRE_AT"] = "200000"
+        self.assertEqual(self.publications_at(105000), 1)
+        self.env["PUBLISH_STATUS"] = "0"
+        self.assertEqual(self.publications_at(108600), 2)
+        self.assertEqual(self.publications_at(112200), 2)
+        self.assertEqual(self.publications_at(130200), 3)
 
     def test_expiry_during_backfill_prevents_r2_operations(self):
         self.env["EXPIRE_DURING_BACKFILL"] = "1"
@@ -105,7 +126,7 @@ class SyncCycleTests(unittest.TestCase):
         self.assertNotIn("aws", calls)
 
     def test_expiry_during_local_backup_prevents_upload(self):
-        (self.directory / "publish-time").write_text("5000\n")
+        (self.directory / "publish-time").write_text("105000\n")
         self.env["EXPIRE_DURING_BACKUP"] = "1"
         result = self.run_cycle()
         self.assertEqual(result.returncode, 0, result.stderr)

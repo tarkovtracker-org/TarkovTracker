@@ -62,12 +62,19 @@ last_publish=0
 if [[ -f publish-time && $(<publish-time) =~ ^[1-9][0-9]{0,11}$ ]]; then
   last_publish=$(<publish-time)
 fi
+publish_interval=21600
+# Left behind by a failed or interrupted publish, which retries sooner.
+if [[ -f publish-pending ]]; then
+  publish_interval=3600
+fi
 cycle_status=0
-if (( now - last_publish >= 3600 )); then
+if (( now - last_publish >= publish_interval )); then
   host_ready || exit 0
   credentials_ready || exit 0
+  : > publish-pending
   date -u +%s > publish-time
   if leaderboard publish --output snapshot --r2-endpoint "$endpoint" --r2-bucket "$rankings_bucket"; then
+    rm -f publish-pending
     echo 'event=publish_checked'
   else
     cycle_status=$?
