@@ -501,10 +501,10 @@ class LeaderboardTests(unittest.TestCase):
             with patch.object(lb.time, "time", return_value=(now + 2000) / 1000):
                 lb.publish_snapshot(self.db, directory)
             second = json.loads((directory / "manifest.json").read_bytes())
-            key = "fresh/30d/pvp/pmc/xp"
+            board = "fresh/30d/pvp/pmc/xp"
             self.assertNotEqual(first["version"], second["version"])
-            self.assertEqual(first["full"]["files"][key][0], 3)
-            self.assertEqual(second["full"]["files"][key][0], 2)
+            self.assertEqual(first["full"]["files"][board][0], 3)
+            self.assertEqual(second["full"]["files"][board][0], 2)
 
     def test_full_rankings_keep_recent_versions_and_survive_a_failed_cleanup(self):
         with tempfile.TemporaryDirectory() as output, patch.object(lb, "FULL_VERSIONS", 2):
