@@ -440,11 +440,14 @@ def write_file(directory, key, payload):
 
 
 def profile_state(db):
-    """Changes with any stored profile, including those ranked below the top pages."""
-    return db.execute(
-        """SELECT mode, count(*), sum(source_at / 1000) FROM players
-           WHERE indexed_at IS NOT NULL AND source_at IS NOT NULL GROUP BY mode ORDER BY mode"""
-    ).fetchall()
+    """Changes with any loaded profile or name, including those outside the top pages."""
+    state = sha256()
+    for row in db.execute(
+        """SELECT mode, id, name, source_at FROM players
+           WHERE indexed_at IS NOT NULL AND source_at IS NOT NULL ORDER BY mode, id"""
+    ):
+        state.update(encode(row))
+    return state.hexdigest()
 
 
 def build_full_rankings(db, root, now_ms):
@@ -462,6 +465,8 @@ def record_full_version(ledger, version):
 
 
 def prune_full_versions(ledger, delete):
+    if not ledger.exists():
+        return
     versions = json.loads(ledger.read_bytes())
     for version in versions[:-FULL_VERSIONS]:
         try:
@@ -479,7 +484,13 @@ def publish_snapshot(db, directory, upload=None, remote_marker=None, delete=None
     version = sha256(encode([boards, totals, profile_state(db)])).hexdigest()[:24]
     manifest_path = directory / "manifest.json"
     marker = remote_marker or manifest_path
+    ledger = directory / (f"{remote_marker.stem}-full.json" if remote_marker else "full-versions.json")
+    if not upload:
+        def delete(prefix):
+            rmtree(directory / prefix, ignore_errors=True)
     if marker.exists() and json.loads(marker.read_bytes())["version"] == version:
+        if delete:
+            prune_full_versions(ledger, delete)
         return
     page_counts = {}
     for name, rows in boards.items():
@@ -491,7 +502,6 @@ def publish_snapshot(db, directory, upload=None, remote_marker=None, delete=None
     full_root = directory / full_prefix
     rmtree(full_root, ignore_errors=True)
     full = build_full_rankings(db, full_root, now_ms)
-    ledger = directory / (f"{remote_marker.stem}-full.json" if remote_marker else "full-versions.json")
     record_full_version(ledger, version)
     manifest = {"schema": 1, "version": version, "published": now_ms,
                 "totals": totals, "pages": page_counts, "full": full}
@@ -512,8 +522,6 @@ def publish_snapshot(db, directory, upload=None, remote_marker=None, delete=None
     write_file(directory, "manifest.json", manifest)
     if delete:
         prune_full_versions(ledger, delete)
-    elif not upload:
-        prune_full_versions(ledger, lambda prefix: rmtree(directory / prefix, ignore_errors=True))
 
 
 def check_r2_target(endpoint, bucket):

@@ -59,14 +59,25 @@ export function createFullRankings(
   fetchRange: PackFetcher
 ) {
   const cache = new Map<string, unknown>();
+  /** Shared only within one signal, so an aborted load never fails its successor. */
+  const pending = new WeakMap<AbortSignal, Map<string, Promise<unknown>>>();
   const rowCount = (key: string): number => manifest.files[key]?.[0] ?? 0;
   async function read<T>(key: string, range: string, signal: AbortSignal): Promise<T> {
     const cacheKey = `${key}:${range}`;
     if (cache.has(cacheKey)) return cache.get(cacheKey) as T;
-    const url = `${baseUrl}/full/${version}/${key}.bin`;
-    const value = await gunzipJson<T>(await fetchRange(url, range, signal));
+    const requests = pending.get(signal) ?? new Map<string, Promise<unknown>>();
+    pending.set(signal, requests);
+    const request =
+      requests.get(cacheKey) ??
+      download(key, range, signal).finally(() => requests.delete(cacheKey));
+    requests.set(cacheKey, request);
+    const value = (await request) as T;
     cache.set(cacheKey, value);
     return value;
+  }
+  async function download(key: string, range: string, signal: AbortSignal): Promise<unknown> {
+    const url = `${baseUrl}/full/${version}/${key}.bin`;
+    return gunzipJson(await fetchRange(url, range, signal));
   }
   async function readIndex(key: string, signal: AbortSignal): Promise<IndexEntry[]> {
     const file = manifest.files[key];
@@ -162,7 +173,7 @@ export function createFullRankings(
     term: string,
     signal: AbortSignal
   ): Promise<FullSearchResult> {
-    const isId = /^\d{1,15}$/.test(term);
+    const isId = /^\d+$/.test(term) && Number.isSafeInteger(Number(term));
     const [exact, named] = await Promise.all([
       isId ? findById(board.mode, Number(term), signal) : [],
       findByName(board.mode, term, signal),

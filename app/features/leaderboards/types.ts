@@ -41,8 +41,10 @@ const hasTotals = (value: unknown): boolean =>
 const hasPages = (value: unknown): boolean =>
   isRecord(value) &&
   Object.values(value).every((count) => isCount(count) && count <= MAX_BOARD_PAGES);
+/** A pack with rows always has a block before its index. */
+const hasIndex = ([rows, indexOffset]: number[]): boolean => rows === 0 || indexOffset! > 0;
 const isPackEntry = (value: unknown): boolean =>
-  Array.isArray(value) && value.length === 2 && value.every(isCount);
+  Array.isArray(value) && value.length === 2 && value.every(isCount) && hasIndex(value);
 const isColumnList = (value: unknown): boolean =>
   Array.isArray(value) && value.every((column) => typeof column === 'string');
 const isFullRankings = (value: unknown): boolean =>

@@ -74,9 +74,11 @@ describe('full rankings', () => {
   });
   it('serves ascending pages by reversing the same pack', async () => {
     const { full } = setup();
-    expect(ranks(await full.page('pvp/pmc/kills', 'asc', 0, 2, signal))).toEqual([
+    expect(ranks(await full.page('pvp/pmc/kills', 'asc', 0, 4, signal))).toEqual([
       [1, 1],
       [9, 2],
+      [5, 3],
+      [3, 4],
     ]);
     expect(ranks(await full.page('pvp/pmc/kills', 'asc', 4, 2, signal))).toEqual([[7, 5]]);
   });
@@ -94,8 +96,10 @@ describe('full rankings', () => {
     expect(ranks((await search('1', 'asc')).rows)).toEqual([[1, 1]]);
   });
   it('matches the start of a name in any case and reports unranked players', async () => {
-    const { search } = setup();
+    const { search, fetchRange } = setup();
     const found = await search('bob');
+    const requests = fetchRange.mock.calls.map((call) => call.join());
+    expect(new Set(requests).size).toBe(requests.length);
     expect(ranks(found.rows)).toEqual([
       [5, 3],
       [9, 4],
@@ -104,6 +108,10 @@ describe('full rankings', () => {
     expect(found.truncated).toBe(false);
     expect(await search('nobody')).toEqual({ rows: [], unranked: [], truncated: false });
     expect(await search('404')).toEqual({ rows: [], unranked: [], truncated: false });
+  });
+  it('finds the largest ID the publisher accepts', async () => {
+    const { search } = setup([[Number.MAX_SAFE_INTEGER, 'Last', null]]);
+    expect((await search(String(Number.MAX_SAFE_INTEGER))).unranked).toEqual(['Last']);
   });
   it('bounds a broad search and reuses fetched blocks', async () => {
     const crowd = Array.from({ length: 60 }, (_, index): Row => [100 + index, `Max${index}`, null]);

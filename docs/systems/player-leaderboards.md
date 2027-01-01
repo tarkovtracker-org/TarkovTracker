@@ -12,13 +12,13 @@ an empty state. The combined PMC + Scav scope remains disabled until the
 manifest lists at least one page for one of its metrics.
 
 The page downloads one ranking page and swaps in skeleton rows, never a collapsed
-layout. Ranks below 1,000 come from the [full rankings](#full-rankings). After a
+layout. Ranks after the top 1,000 come from the [full rankings](#full-rankings). After a
 300 ms pause in typing, player search loads the board's JSON pages and looks the
 player up in the full rankings. It matches any part of a nickname within the top
 1,000, and an exact player ID or the start of a nickname across every loaded
 profile, ignoring case. It resolves at most 20 players from the full rankings and
-keeps the rank for the selected order. A match without a rank on the selected
-board is named in the empty state. Snapshot pages are
+keeps the rank for the selected order. When no match
+has a rank on the selected board, the empty state names the first one. Snapshot pages are
 immutable, so `app/pages/leaderboards.vue` caches them per manifest version and
 only the current request is in flight. The signed-in player's own row is
 highlighted, and **Find my rank** searches the board for their linked Tarkov ID.

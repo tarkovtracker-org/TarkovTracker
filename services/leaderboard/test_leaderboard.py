@@ -382,11 +382,13 @@ class LeaderboardTests(unittest.TestCase):
     def test_full_rankings_cover_players_below_the_page_limit(self):
         now = 2_000_000_000_000
         for player_id, name, days, kills in [(1, "Zed", 1, 10), (2, "alpha", 40, 30), (3, "Álpha", 1, 30),
-                                             (4, None, 1, 20), (5, "Cheat", 1, 10**6)]:
+                                             (4, None, 1, 20), (6, "NoRaids", 1, None), (5, "Cheat", 1, 10**6)]:
             self.db.execute(
                 "INSERT OR REPLACE INTO players (mode,id,name,indexed_at,source_at) VALUES ('pvp',?,?,?,?)",
                 (player_id, name, now, now - days * lb.DAY_MS),
             )
+            if kills is None:
+                continue
             self.db.execute(
                 "INSERT INTO stats (mode,id,side,raids,kills,pmc_kills,deaths) VALUES ('pvp',?,'pmc',100,?,0,10)",
                 (player_id, kills),
@@ -413,7 +415,7 @@ class LeaderboardTests(unittest.TestCase):
             self.assertNotIn("pvp/scav/kills", full["files"])
 
             _, _, names = self.read_pack(root, full["files"], "players/pvp/name")
-            self.assertEqual([row[1] for block in names for row in block], ["4", "alpha", "Zed", "Álpha"])
+            self.assertEqual([row[1] for block in names for row in block], ["4", "alpha", "Cheat", "NoRaids", "Zed", "Álpha"])
             _, _, ids = self.read_pack(root, full["files"], "players/pvp/id")
             values = dict(zip(full["columns"], ids[0][1][2:]))
             self.assertEqual((values["pmc/kills"], values["pmc/pmc_kd"], values["scav/kills"]), (30, 0, None))
@@ -424,18 +426,27 @@ class LeaderboardTests(unittest.TestCase):
             marker = directory / ".r2.json"
             versions = []
             delete = Mock()
+
+            def publish():
+                lb.publish_snapshot(self.db, directory, Mock(), marker, delete)
+                return json.loads((directory / "manifest.json").read_bytes())["version"]
+
             for updated in range(10, 14):
                 lb.store_profile(self.db, "pvp", 1, 10, profile(updated * 1000), None)
                 if updated == 12:
                     delete.side_effect = OSError("denied")
-                lb.publish_snapshot(self.db, directory, Mock(), marker, delete)
-                delete.side_effect = None
-                versions.append(json.loads((directory / "manifest.json").read_bytes())["version"])
+                versions.append(publish())
+                if updated == 12:
+                    delete.side_effect = None
+                    self.assertEqual(publish(), versions[-1])
             self.assertEqual(len(set(versions)), 4)
             self.assertEqual(delete.call_args_list, [
                 call(f"full/{versions[0]}/"), call(f"full/{versions[0]}/"), call(f"full/{versions[1]}/"),
             ])
-            self.assertEqual(json.loads((directory / ".r2-full.json").read_bytes()), versions[2:])
+            self.db.execute("UPDATE players SET name = 'Renamed'")
+            self.assertNotIn(publish(), versions)
+            versions.append(json.loads((directory / "manifest.json").read_bytes())["version"])
+            self.assertEqual(json.loads((directory / ".r2-full.json").read_bytes()), versions[-2:])
             self.assertEqual(list((directory / "full").iterdir()), [])
 
     @staticmethod

@@ -28,6 +28,7 @@ describe('leaderboard manifest', () => {
     { full: { block: 0, columns: [], files: {} } },
     { full: { block: 1000, columns: [1], files: {} } },
     { full: { block: 1000, columns: [], files: { 'pvp/pmc/kd': [1] } } },
+    { full: { block: 1000, columns: [], files: { 'pvp/pmc/kd': [1, 0] } } },
     { pages: undefined },
     { totals: undefined },
     { totals: { pvp: { indexed: 100, ingested: 10 } } },

@@ -72,10 +72,10 @@ def load_players(db, mode, sides, total_source, params):
     db.execute(
         f"""CREATE TEMP TABLE full_players AS
             SELECT players.id AS id, coalesce(players.name, CAST(players.id AS TEXT)) AS name,
-                   coalesce(players.source_at, 0) AS updated, {", ".join(fields)}
+                   players.source_at AS updated, {", ".join(fields)}
             FROM players {" ".join(joins)}
             WHERE players.mode = :mode AND players.indexed_at IS NOT NULL
-                  AND coalesce({", ".join(f"{side}.raid_count" for side in sides)}) IS NOT NULL
+                  AND players.source_at IS NOT NULL
             ORDER BY players.id""",
         {"mode": mode, **params},
     )
