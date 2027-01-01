@@ -321,6 +321,8 @@ export default defineNuxtPlugin({
     // after sign-out cannot re-hydrate the pre-sign-out session.
     let authInvalidationToken = 0;
     let oauthCallbackCode = readOAuthCallbackCode();
+    /** True until the callback code's exchange settles, whether it succeeds or fails. */
+    let oauthExchangePending = oauthCallbackCode !== null;
     const hasCodeQueryParam = currentSearchParams().has('code');
     const readStoredSessionHint = (): boolean | null => {
       try {
@@ -408,6 +410,7 @@ export default defineNuxtPlugin({
         const { createClient } = await import('@supabase/supabase-js');
         const authStorageKey = supabaseAuthStorageKey(supabaseUrl);
         const fencedStorage = createOwnerFencedAuthStorage(authStorageKey);
+        if (oauthExchangePending) fencedStorage.hideStoredSession();
         const client = createClient(supabaseUrl, supabaseKey, {
           auth: {
             detectSessionInUrl: !hasCodeQueryParam,
@@ -426,8 +429,8 @@ export default defineNuxtPlugin({
         supabaseClient = client;
         api.client = client;
         client.auth.onAuthStateChange((event, session) => {
-          // SDK initialization may announce a stored session before the code is exchanged.
-          if (oauthCallbackCode && event !== 'SIGNED_OUT') return;
+          // Another tab may announce the previous session before the code is exchanged.
+          if (oauthExchangePending && event !== 'SIGNED_OUT') return;
           handleAuthStateChange(event, session);
         });
         return client;
@@ -541,9 +544,14 @@ export default defineNuxtPlugin({
     };
     const consumeOAuthCallbackCode = async (): Promise<void> => {
       if (!oauthCallbackCode) return;
-      oauthExchangePromise ??= exchangeOAuthCode(oauthCallbackCode).then(() => {
-        oauthCallbackCode = null;
-      });
+      oauthExchangePromise ??= exchangeOAuthCode(oauthCallbackCode)
+        .then(() => {
+          oauthCallbackCode = null;
+        })
+        .finally(() => {
+          oauthExchangePending = false;
+          authStorage?.revealStoredSession();
+        });
       await oauthExchangePromise;
     };
     const ready = async (): Promise<Session | null> => {

@@ -422,7 +422,9 @@ Discord identity linking returns to `/settings?discord_linked=1#account`. Supaba
 exchanges its PKCE `code` before the card loads the link or synchronizes roles, then removes
 `code` and `sb_flow_id` while preserving the link marker and account tab. Other Settings or team
 invite `code` parameters are not OAuth callbacks.
-OAuth code callbacks skip initial stored-session hydration so the app can exchange the PKCE code immediately.
+While a code is pending, the app hides any stored session from the Supabase client, because the
+client refreshes an expired session before it exchanges a code. A stalled or rejected refresh
+therefore cannot block the sign-in. The stored session becomes readable again if the exchange fails.
 If session readiness fails, the card keeps the complete callback URL for a reload/retry and
 does not load the link or synchronize roles with a stale session.
 Callback readiness rejects after its time budget while the code exchange is still pending.
