@@ -112,7 +112,7 @@ RandomizedDelaySec=1min
 Persistent=true
 ```
 
-The cycle takes one lock and checks the upstream indexes once a day. Each backfill
+The cycle takes one lock and checks the upstream indexes once a day. Only profiles indexed within the last 365 days are eligible for backfill; older cached profiles and index entries remain stored. Explicit manual pulls are unrestricted. Each backfill
 attempts up to 600 cached profiles in batches of at most 200, at two profile
 requests per second across all modes. Each mode gets a pass, then unused
 attempts roll over to PvP first. The host must have at least 30 GiB free and
@@ -139,7 +139,7 @@ journalctl --user -u tarkovtracker-leaderboard-staging.service -f
 ```
 
 `event=profile_pull` includes the mode and counts for attempts, saves, and
-deferred profiles. `event=upstream_cooldown` includes the HTTP status and retry
+deferred profiles, and `near_index` counts accepted profiles whose source timestamp trails the index within the tolerance. `event=upstream_cooldown` includes the HTTP status and retry
 deadline as Unix seconds. `event=host_deferred` records the disk and I/O readings.
 
 ## Snapshot storage
@@ -233,6 +233,6 @@ python3 -B -m unittest discover -s services/leaderboard -v
 ## Invariants
 
 - An index replacement and its ETag commit together. Only currently indexed profiles contribute to coverage and rankings.
-- An older cached profile never advances the stored version.
-- Every referenced page must exist before its manifest is published. Earlier JSON page paths remain readable after publication; packs remain for the latest four versions.
+- A profile up to two seconds behind the timestamp index may be accepted to account for observed upstream timestamp skew. The actual source timestamp is preserved, and the checked index version is stored separately; a newer index version triggers another fetch. A profile older than the already stored source version, or an unchanged source version behind a new index version, is rejected.
+- Every referenced page must exist before its manifest is published. The current and previous snapshots, pages and packs alike, remain readable after publication; older ones last until remote pruning removes them.
 - The public page reads published snapshots and uses the configured CDN origin from both app entry shells.

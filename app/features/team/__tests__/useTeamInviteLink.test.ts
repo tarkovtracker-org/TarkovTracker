@@ -34,6 +34,7 @@ describe('useTeamInviteLink', () => {
     const inviteUrl = new URL(teamUrl.value);
     expect(inviteUrl.searchParams.get('team')).toBe('team-1');
     expect(inviteUrl.searchParams.get('code')).toBe('private-code');
+    expect(inviteUrl.searchParams.get('teamMode')).toBe('pvp');
     expect(inviteUrl.hash).toBe('#members');
     expect(teamUrl.value.indexOf('?')).toBeLessThan(teamUrl.value.indexOf('#'));
     expect(maskedTeamUrl.value).not.toContain('private-code');

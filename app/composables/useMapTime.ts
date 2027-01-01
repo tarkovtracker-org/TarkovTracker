@@ -1,9 +1,4 @@
-import {
-  STATIC_TIME_MAPS,
-  getCultistWindowScope,
-  isCultistWindow,
-  resolveStaticDisplayTime,
-} from '@/utils/mapTime';
+import { STATIC_TIME_MAPS, getCultistWindowScope, isCultistWindow } from '@/utils/mapTime';
 import type { ComputedRef, Ref } from '#imports';
 import type { CultistWindowScope } from '@/utils/mapTime';
 type MapTimePeriod = 'dawn' | 'day' | 'dusk' | 'night' | 'default';
@@ -78,9 +73,7 @@ export function useMapTime(
   const { t } = useI18n({ useScope: 'global' });
   const displayTime = computed(() => {
     if (!mapId.value) return tarkovTime.value;
-    const staticTime = STATIC_TIME_MAPS[mapId.value];
-    if (!staticTime) return tarkovTime.value;
-    return resolveStaticDisplayTime(staticTime, tarkovTime.value);
+    return STATIC_TIME_MAPS[mapId.value] ?? tarkovTime.value;
   });
   const getMapTimeLabel = (period: MapTimePeriod): string => {
     return t(`page.tasks.map.time_period.${period}`);

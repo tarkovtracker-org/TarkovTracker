@@ -38,6 +38,37 @@ const entriesFor = (mapId: string | null | undefined, time: string) =>
     computed(() => mapId),
     ref(time)
   ).mapTimeEntries.value;
+describe('useMapTime fixed and live clocks', () => {
+  it.each(Object.entries(STATIC_TIME_MAPS))(
+    'keeps every time component fixed on %s',
+    (mapId, fixedTime) => {
+      const liveTime = ref('12:34:01 / 00:34:01');
+      const { displayTime, mapTimeEntries } = useMapTime(
+        computed(() => mapId),
+        liveTime
+      );
+      expect(displayTime.value).toBe(fixedTime);
+      expect(mapTimeEntries.value.map((entry) => entry.value)).toEqual(['15:28:00', '03:28:00']);
+      liveTime.value = '12:35:58 / 00:35:58';
+      expect(displayTime.value).toBe(fixedTime);
+      expect(mapTimeEntries.value.map((entry) => entry.value)).toEqual(['15:28:00', '03:28:00']);
+    }
+  );
+  it('resumes the live readings when leaving a fixed-time map', () => {
+    const mapId = ref('55f2d3fd4bdc2d5f408b4567');
+    const liveTime = ref('12:34:01 / 00:34:01');
+    const { displayTime } = useMapTime(
+      computed(() => mapId.value),
+      liveTime
+    );
+    expect(displayTime.value).toBe('15:28:00 / 03:28:00');
+    liveTime.value = '12:35:58 / 00:35:58';
+    mapId.value = CUSTOMS_ID;
+    expect(displayTime.value).toBe('12:35:58 / 00:35:58');
+    liveTime.value = '12:36:05 / 00:36:05';
+    expect(displayTime.value).toBe('12:36:05 / 00:36:05');
+  });
+});
 describe('useMapTime Cultist window', () => {
   it.each([
     ['21:59', false],

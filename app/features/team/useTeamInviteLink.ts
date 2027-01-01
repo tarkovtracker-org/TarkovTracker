@@ -2,9 +2,9 @@ import { useSystemStoreWithSupabase, getTeamIdFromState } from '@/stores/useSyst
 import { useTarkovStore } from '@/stores/useTarkov';
 import { useTeamStoreWithSupabase } from '@/stores/useTeamStore';
 import { GAME_MODES, type GameMode } from '@/utils/constants';
-const buildInviteUrl = (teamId: string, code: string): string => {
+const buildInviteUrl = (teamId: string, code: string, teamMode: GameMode): string => {
   const inviteUrl = new URL(window.location.href);
-  inviteUrl.search = new URLSearchParams({ team: teamId, code }).toString();
+  inviteUrl.search = new URLSearchParams({ team: teamId, code, teamMode }).toString();
   return inviteUrl.toString();
 };
 export const useTeamInviteLink = () => {
@@ -22,12 +22,12 @@ export const useTeamInviteLink = () => {
   const teamUrl = computed(() => {
     const invite = resolveActiveInvite();
     if (!invite || !import.meta.client) return '';
-    return buildInviteUrl(invite.teamId, invite.code);
+    return buildInviteUrl(invite.teamId, invite.code, getCurrentGameMode());
   });
   const maskedTeamUrl = computed(() => {
     if (!teamUrl.value) return '';
     const maskedUrl = new URL(teamUrl.value);
-    return `${maskedUrl.origin}${maskedUrl.pathname}?team=••••••&code=••••••${maskedUrl.hash}`;
+    return `${maskedUrl.origin}${maskedUrl.pathname}?team=••••••&code=••••••&teamMode=${getCurrentGameMode()}${maskedUrl.hash}`;
   });
   return { maskedTeamUrl, teamUrl };
 };

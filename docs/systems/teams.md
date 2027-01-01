@@ -95,6 +95,10 @@ path.
 - Team actions and invite links are unavailable until the active team row has loaded and its ID
   matches the mode-specific system-store team ID; stale owner or join-code state is never combined
   with another team's ID.
+- New invite links include the team's mode as a display hint. When it differs from active tracking,
+  the join action explicitly offers switching to that mode. The server's successful join result
+  remains authoritative; older or mismatched links offer a separate switch after joining. This
+  changes the active tracking mode only, never transfers progress between modes.
 - A login account's provider name or email is never used as a player name. Display names are up to 15
   letters, digits, `-` or `_`: `sanitizeDisplayName` (`app/utils/displayName.ts`), the API gateway,
   and `sanitize_user_progress_mode_data` treat anything else as unset. A player without a name is

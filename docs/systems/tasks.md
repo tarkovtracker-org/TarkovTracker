@@ -401,6 +401,13 @@ progress and ignores superseded requests. Required core/objective failures are f
 edition, prestige and story failures can stay partial. Edition/story validation is independent.
 Profile objective normalization keeps task-qualified IDs authoritative without writes.
 
+Public and private profile trader standings and task gates both use
+`effectiveTraderStanding` from `app/utils/traderProgress.ts`, the same calculation as
+the personal trader pages and map eligibility. Profiles load their viewed mode's quest
+rewards through the existing mode-keyed cache, merge only the reward fields, and compute
+standing once for both consumers. An incomplete reward catalog falls back to recorded
+standing; no progress is saved or copied from the viewer's active mode.
+
 Explicit story-objective trader unlocks apply to all tasks for that trader. Resolve only a
 unique objective placement and a unique same-name chapter trader when no ID is supplied.
 Exact objective completion or the tutorial baseline opens it. Chapter summaries, standing,
@@ -854,7 +861,8 @@ refit via ResizeObserver with Leaflet native resize disabled.
 The two live map clocks estimate game time from UTC at seven game seconds per real second,
 with a 12-hour alternate clock. Do not add the historical UTC+3 offset: the [December 19
 clock correction in Tarkov.dev](https://github.com/the-hideout/tarkov-dev/commit/78484c9589985c11268a823b521b7c5f77945dfe)
-matches the in-game Jan 1 comparison. Fixed-time maps and extract countdown hints are separate.
+matches the in-game Jan 1 comparison. Fixed-time Factory (including its merged night variant)
+and Lab readings stay fixed down to the seconds; extract countdown hints are separate.
 
 ## Recommended maps
 

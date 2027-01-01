@@ -1,3 +1,9 @@
+import { TASK_REWARDS_CACHE_VERSION } from '@/stores/metadata/cache';
+import {
+  indexTaskUpdates,
+  mergeTaskUpdates,
+  withRewardUpdate,
+} from '@/stores/metadata/taskCatalog';
 import { isFetchError, type FetchSuccess } from '@/stores/tarkov/fetchResponse';
 import { getPromiseStore } from '@/stores/tarkov/promiseStore';
 import { useMetadataStore } from '@/stores/useMetadata';
@@ -25,6 +31,7 @@ import type {
   HideoutLevel,
   NeededItemHideoutModule,
   TarkovTasksCoreQueryResult,
+  TarkovTaskRewardsQueryResult,
   StoryChapter,
   PrestigeLevel,
   GameEdition,
@@ -160,6 +167,7 @@ const profileCatalogValidators: Partial<
   'tasks-core': (value) =>
     validCachedProfileTasks(value.tasks) && [value.maps, value.traders].every(Array.isArray),
   'tasks-objectives': (value) => validCachedProfileTasks(value.tasks),
+  'tasks-rewards': (value) => validCachedProfileTasks(value.tasks),
   hideout: (value) => validHideoutStations(value.hideoutStations),
   prestige: (value) => Array.isArray(value.prestige) && value.prestige.every(validProfilePrestige),
   editions: (value) =>
@@ -174,6 +182,7 @@ type MetadataOwner = ReturnType<typeof useMetadataStore>;
 const profileCacheKey = (owner: MetadataOwner, type: CacheType, mode: string) => {
   if (type === 'tasks-objectives') return owner.getObjectiveCatalogCacheKey(mode);
   if (type === 'tasks-core') return taskCoreCacheKey(mode);
+  if (type === 'tasks-rewards') return `${TASK_REWARDS_CACHE_VERSION}-${mode}`;
   return `neutral-v1-${mode}`;
 };
 const fetchProfileCatalog = async <T>(
@@ -191,29 +200,37 @@ const fetchProfileCatalog = async <T>(
   if (isFetchError(response)) throw new Error(`API error: ${String(response.error)}`);
   return response;
 };
-const profileCatalog = async <T>(
+type ProfileCatalogContext<T> = {
+  type: CacheType;
+  mode: string;
+  language: string;
+  signal: AbortSignal;
+  validate?: (data: T) => Promise<void>;
+};
+const readCachedProfileCatalog = async <T>(
   owner: MetadataOwner,
-  type: CacheType,
-  mode: string,
-  language: string,
-  signal: AbortSignal
-): Promise<{ data: T }> => {
-  await getPromiseStore(owner).cachePurgePromise;
-  const cacheGeneration = owner.getCachePurgeGeneration();
+  { type, mode, language, signal, validate }: ProfileCatalogContext<T>
+): Promise<{ data: T } | undefined> => {
+  const generation = owner.getCachePurgeGeneration();
   const key = profileCacheKey(owner, type, mode);
   const cached = await getCachedData<T>(type, key, 'en');
   signal.throwIfAborted();
-  if (cached !== null && cacheGeneration === owner.getCachePurgeGeneration()) {
-    try {
-      if (!cacheableProfileCatalog(type, cached))
-        throw new TypeError('Invalid cached profile catalog');
-      const localized = await localizeMetadata(owner, cached, language, signal);
-      if (cacheGeneration === owner.getCachePurgeGeneration()) return { data: localized };
-    } catch (error) {
-      signal.throwIfAborted();
-      logger.warn('[Profile] Refreshing an incompatible cached catalog:', error);
-    }
+  if (cached === null || generation !== owner.getCachePurgeGeneration()) return;
+  try {
+    if (!cacheableProfileCatalog(type, cached))
+      throw new TypeError('Invalid cached profile catalog');
+    await validate?.(cached);
+    const localized = await localizeMetadata(owner, cached, language, signal);
+    if (generation === owner.getCachePurgeGeneration()) return { data: localized };
+  } catch (error) {
+    signal.throwIfAborted();
+    logger.warn('[Profile] Refreshing an incompatible cached catalog:', error);
   }
+};
+const fetchAndCacheProfileCatalog = async <T>(
+  owner: MetadataOwner,
+  { type, mode, language, signal, validate }: ProfileCatalogContext<T>
+): Promise<{ data: T }> => {
   const requestGeneration = owner.getCachePurgeGeneration();
   const networkKey = profileCacheKey(owner, type, mode);
   const claim = claimMetadataCacheWrite(owner, `${type}/${networkKey}/en`);
@@ -223,6 +240,8 @@ const profileCatalog = async <T>(
     language,
     signal,
   });
+  await validate?.(response.data);
+  signal.throwIfAborted();
   if (cacheableProfileCatalog(type, response.data) && canWrite()) {
     const ttl = ['editions', 'hideout'].includes(type) ? 60 * 60 * 1000 : CACHE_CONFIG.DEFAULT_TTL;
     void setCachedData(type, networkKey, 'en', response.data, ttl, canWrite).catch((error) =>
@@ -230,6 +249,20 @@ const profileCatalog = async <T>(
     );
   }
   return localized;
+};
+const profileCatalog = async <T>(
+  owner: MetadataOwner,
+  type: CacheType,
+  mode: string,
+  language: string,
+  signal: AbortSignal,
+  validate?: (data: T) => Promise<void>
+): Promise<{ data: T }> => {
+  await getPromiseStore(owner).cachePurgePromise;
+  const context: ProfileCatalogContext<T> = { type, mode, language, signal, validate };
+  return (
+    (await readCachedProfileCatalog(owner, context)) ?? fetchAndCacheProfileCatalog(owner, context)
+  );
 };
 const loadProfileCatalogs = async (
   owner: MetadataOwner,
@@ -245,6 +278,30 @@ const loadProfileCatalogs = async (
     lang,
     signal
   );
+  const coreRequest = profileCatalog<TarkovTasksCoreQueryResult>(
+    owner,
+    'tasks-core',
+    mode,
+    lang,
+    signal
+  );
+  // Start the rewards fetch alongside core, but validate coverage before using or caching it.
+  const validateRewards = async (data: TarkovTaskRewardsQueryResult) => {
+    const core = await coreRequest;
+    if (!validCachedProfileTasks(data?.tasks)) throw new Error('Invalid trader reward catalog');
+    const rewards = indexTaskUpdates(data.tasks).byId;
+    if (core.data.tasks.some((task) => !rewards.has(task.id))) {
+      throw new Error('Incomplete trader reward catalog');
+    }
+  };
+  const rewardsRequest = profileCatalog<TarkovTaskRewardsQueryResult>(
+    owner,
+    'tasks-rewards',
+    mode,
+    lang,
+    signal,
+    validateRewards
+  ).then((response) => indexTaskUpdates(response.data.tasks).byId);
   const [
     coreResult,
     objectivesResult,
@@ -252,8 +309,9 @@ const loadProfileCatalogs = async (
     editionsResult,
     prestigeResult,
     hideoutResult,
+    rewardsResult,
   ] = await Promise.allSettled([
-    profileCatalog<TarkovTasksCoreQueryResult>(owner, 'tasks-core', mode, lang, signal),
+    coreRequest,
     profileCatalog<{ tasks: Task[] }>(owner, 'tasks-objectives', mode, lang, signal),
     progressionRequest.then(optionalChapters),
     progressionRequest.then(optionalEditions),
@@ -263,19 +321,32 @@ const loadProfileCatalogs = async (
     profileCatalog<TarkovHideoutQueryResult>(owner, 'hideout', mode, lang, signal).then(
       optionalHideout
     ),
+    rewardsRequest,
   ]);
   const core = requiredResult(coreResult);
   const normalized = mergeProfileTasks(core, requiredResult(objectivesResult));
+  const hasTraders = Boolean(core.data.traders?.length);
+  const rewards = hasTraders ? optionalResult(rewardsResult) : undefined;
+  const tasks = rewards
+    ? mergeTaskUpdates(normalized.tasks, rewards, withRewardUpdate).tasks
+    : normalized.tasks;
   return {
     taskAliases: readTaskAliasesForMode(core.data.taskIdAliases, gameMode),
-    tasks: createGraphBuilder().processTaskData(normalized.tasks).tasks,
+    tasks: createGraphBuilder().processTaskData(tasks).tasks,
+    traderRewardsReady: Boolean(rewards),
     traders: core.data.traders ?? [],
     duplicateObjectiveIds: normalized.duplicateObjectiveIds,
     chapters: optionalResult(chaptersResult) ?? [],
     editions: optionalResult(editionsResult) ?? [],
     prestige: optionalResult(prestigeResult) ?? [],
     ...optionalResult(hideoutResult),
-    failure: partialFailure([chaptersResult, editionsResult, prestigeResult, hideoutResult]),
+    failure: partialFailure([
+      chaptersResult,
+      editionsResult,
+      prestigeResult,
+      hideoutResult,
+      ...(hasTraders ? [rewardsResult] : []),
+    ]),
   };
 };
 const loadCurrentProfileCatalogs = async (
@@ -319,6 +390,7 @@ export function useProfileTaskMetadata(mode: Ref<GameMode>, language: Ref<string
     taskAliases?: TaskIdAliasMapping;
     tasks: Task[];
     traders: Trader[];
+    traderRewardsReady: boolean;
     duplicateObjectiveIds: Map<string, string[]>;
     chapters: StoryChapter[];
     editions: GameEdition[];
@@ -381,6 +453,7 @@ export function useProfileTaskMetadata(mode: Ref<GameMode>, language: Ref<string
     neededItemHideoutModules: computed(() => activeSnapshot.value?.neededItemHideoutModules ?? []),
     tasks: computed(() => activeSnapshot.value?.tasks ?? []),
     traders: computed(() => activeSnapshot.value?.traders ?? []),
+    traderRewardsReady: computed(() => activeSnapshot.value?.traderRewardsReady === true),
     taskAliases: computed(() => activeSnapshot.value?.taskAliases),
     loading: computed(() => !activeSnapshot.value && !error.value),
     error,

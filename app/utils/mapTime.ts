@@ -34,15 +34,3 @@ export function getCultistWindowScope(
   if (!isCultistWindowMap(mapId)) return undefined;
   return GROUND_ZERO_CULTIST_MAP_IDS.has(mapId!) ? 'ground-zero-21' : 'standard';
 }
-export function resolveStaticDisplayTime(staticTime: string, tarkovTime: string): string {
-  const secondsMatch = /^(\d{1,2}):(\d{2}):(\d{2})/.exec(tarkovTime);
-  const currentSeconds = secondsMatch?.[3] ?? '00';
-  return staticTime
-    .split('/')
-    .map((part) => {
-      const partMatch = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(part.trim());
-      if (!partMatch) return part.trim();
-      return `${partMatch[1]}:${partMatch[2]}:${currentSeconds}`;
-    })
-    .join(' / ');
-}
