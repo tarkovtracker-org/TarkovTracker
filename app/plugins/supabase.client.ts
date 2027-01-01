@@ -18,6 +18,7 @@ import {
   SupabaseSessionChangedError,
   supabaseAuthStorageKey,
   SupabaseCallbackPendingError,
+  type SupabaseCallbackPendingPhase,
 } from '@/utils/supabaseAuth';
 import { hydrateUserFromSession, type HydratableUser } from '@/utils/userHydration';
 /**
@@ -310,6 +311,7 @@ export default defineNuxtPlugin({
     const user = createSupabaseUserState();
     const stub = buildStub();
     let authStorage: ReturnType<typeof createOwnerFencedAuthStorage> | null = null;
+    let clientCreationPromise: Promise<SupabaseClient> | null = null;
     let initPromise: Promise<void> | null = null;
     let readySessionPromise: Promise<Session | null> | null = null;
     let supabaseClient: SupabaseClient | null = null;
@@ -423,7 +425,11 @@ export default defineNuxtPlugin({
         }
         supabaseClient = client;
         api.client = client;
-        client.auth.onAuthStateChange(handleAuthStateChange);
+        client.auth.onAuthStateChange((event, session) => {
+          // SDK initialization may announce a stored session before the code is exchanged.
+          if (oauthCallbackCode && event !== 'SIGNED_OUT') return;
+          handleAuthStateChange(event, session);
+        });
         return client;
       } catch (error) {
         logger.error('[Supabase] Failed to initialize client', error);
@@ -452,31 +458,30 @@ export default defineNuxtPlugin({
         throw error;
       }
     };
-    const ensureClientInitialized = async (): Promise<'created' | 'waited' | 'existing'> => {
-      if (initPromise) {
-        await awaitWithSessionBudget(
-          () => initPromise as Promise<void>,
-          () => undefined,
-          '[Supabase] Client initialization exceeded the start-up budget; continuing'
-        );
-        return 'waited';
-      }
-      if (supabaseClient) return 'existing';
-      initPromise = (async () => {
-        const client = await createSupabaseClient();
-        await hydrateInitialSession(client);
-      })().finally(() => {
-        initPromise = null;
+    const ensureClientCreated = (): Promise<SupabaseClient> => {
+      clientCreationPromise ??= createSupabaseClient().catch((error: unknown) => {
+        clientCreationPromise = null;
+        throw error;
       });
+      return clientCreationPromise;
+    };
+    const ensureClientInitialized = async (): Promise<void> => {
+      if (supabaseClient && !initPromise) return;
+      initPromise ??= ensureClientCreated()
+        .then(hydrateInitialSession)
+        .finally(() => {
+          initPromise = null;
+        });
+      const pending = initPromise;
       await awaitWithSessionBudget(
-        () => initPromise as Promise<void>,
+        () => pending,
         () => undefined,
         '[Supabase] Client initialization exceeded the start-up budget; continuing'
       );
-      return 'created';
     };
     const initializeClientInBackground = () => {
-      void ensureClientInitialized().catch(() => {});
+      const startup = oauthCallbackCode ? ensureClientCreated() : ensureClientInitialized();
+      void startup.catch(() => {});
     };
     const readReadySession = async (client: SupabaseClient): Promise<Session | null> => {
       readySessionPromise ??= (async () => {
@@ -524,6 +529,7 @@ export default defineNuxtPlugin({
         throw result.error;
       }
       hydrateFromSession(result.data.session);
+      resumeRealtimeWhenAuthenticated(result.data.session);
       clearOAuthCallbackCode();
       rememberRedirectProvider(result.data.session);
     };
@@ -533,30 +539,30 @@ export default defineNuxtPlugin({
       }
       return readReadySession(supabaseClient);
     };
-    const consumeOAuthCallbackCode = async (): Promise<boolean> => {
-      if (!oauthCallbackCode) {
-        return false;
-      }
-      if (!supabaseClient) throw new Error('Supabase client unavailable');
+    const consumeOAuthCallbackCode = async (): Promise<void> => {
+      if (!oauthCallbackCode) return;
       oauthExchangePromise ??= exchangeOAuthCode(oauthCallbackCode).then(() => {
         oauthCallbackCode = null;
       });
       await oauthExchangePromise;
-      return true;
     };
     const ready = async (): Promise<Session | null> => {
+      let pendingPhase: SupabaseCallbackPendingPhase = 'client_init';
       const session = await awaitWithSessionBudget(
         async () => {
-          await ensureClientInitialized();
-          if (await consumeOAuthCallbackCode()) {
-            return currentSession;
+          if (!oauthCallbackCode) {
+            await ensureClientInitialized();
+            return refreshFromStoredSession();
           }
-          return refreshFromStoredSession();
+          await ensureClientCreated();
+          pendingPhase = 'code_exchange';
+          await consumeOAuthCallbackCode();
+          return currentSession;
         },
         () => currentSession,
         '[Supabase] Session readiness exceeded the start-up budget; continuing'
       );
-      if (oauthCallbackCode) throw new SupabaseCallbackPendingError();
+      if (oauthCallbackCode) throw new SupabaseCallbackPendingError(pendingPhase);
       return session;
     };
     const signInWithOAuth = async (
@@ -668,12 +674,14 @@ export default defineNuxtPlugin({
       signOutThisDevice,
       ready,
     });
-    // OAuth code exchange remains owned by the callback flow and ready().
-    if (!oauthCallbackCode && (isAuthCallback || storedSessionHint === true)) {
-      await awaitSessionWithinBudget(ready);
-    } else {
+    const startClient = async () => {
+      // OAuth code exchange remains owned by the callback flow and ready().
+      if (!oauthCallbackCode && (isAuthCallback || storedSessionHint === true)) {
+        return awaitSessionWithinBudget(ready);
+      }
       initializeClientInBackground();
-    }
+    };
+    await startClient();
     return {
       provide: {
         supabase: api,

@@ -188,10 +188,13 @@ export const createOwnerFencedAuthStorage = (
   };
   return { storage, withOwnerFence, removeFencedSession };
 };
+export type SupabaseCallbackPendingPhase = 'client_init' | 'code_exchange';
 export class SupabaseCallbackPendingError extends Error {
-  constructor() {
+  readonly phase?: SupabaseCallbackPendingPhase;
+  constructor(phase?: SupabaseCallbackPendingPhase) {
     super('OAuth callback is still pending');
     this.name = 'SupabaseCallbackPendingError';
+    this.phase = phase;
   }
 }
 type SupabaseGuardContext = {
