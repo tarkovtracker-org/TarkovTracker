@@ -20,6 +20,10 @@ const { fetchStatus, replace, add, query, user, pass } = vi.hoisted(() => ({
 const { getUser } = vi.hoisted(() => ({
   getUser: vi.fn(async () => ({ data: { user: user.id ? { id: user.id } : null } })),
 }));
+const readPassWindow = async () => ({
+  data: { starts_at: '2026-12-17T00:00:00Z', ends_at: null },
+  error: null,
+});
 const livePage = vi.hoisted(() => vi.fn());
 const currentPass = reactive(pass);
 const currentUser = reactive(user);
@@ -38,7 +42,14 @@ vi.mock('@/composables/useSupporter', () => ({
   }),
 }));
 mockNuxtImport('useNuxtApp', () => () => ({
-  $supabase: { user: currentUser, ready: vi.fn(async () => null), client: { auth: { getUser } } },
+  $supabase: {
+    user: currentUser,
+    ready: vi.fn(async () => null),
+    client: {
+      auth: { getUser },
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: readPassWindow }) }) }),
+    },
+  },
 }));
 mockNuxtImport('useRuntimeConfig', () => () => ({ public: { seasonPassEnabled: pass.enabled } }));
 mockNuxtImport('useRoute', () => () => ({ query }));

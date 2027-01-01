@@ -31,6 +31,12 @@
         :disabled="buyDisabled"
         @click="handleCheckout"
       />
+      <UBadge
+        v-else-if="salesClosed"
+        color="neutral"
+        variant="subtle"
+        :label="t('page.supporter.season_pass_sales_closed')"
+      />
     </div>
     <p v-if="statusMessage" role="status" class="text-surface-400 mt-3 text-sm">
       {{ t(statusMessage) }}
@@ -48,6 +54,7 @@
   import { useNow } from '@vueuse/core';
   import { useSupporter } from '@/composables/useSupporter';
   import { useSupporterFunnelAnalytics } from '@/composables/useSupporterFunnelAnalytics';
+  import { useSeasonPassSales } from '@/features/supporter/useSeasonPassSales';
   import {
     useSupporterActions,
     type SupporterAuthState,
@@ -67,12 +74,16 @@
     hasCurrentStatus,
     seasonPassStatus,
   } = useSupporter();
-  const canBuy = computed(() => {
-    if (!seasonPassEnabled || props.auth !== 'signed_in') return false;
-    return !['processing', 'paid', 'revoked'].includes(seasonPassStatus.value ?? '');
-  });
+  const offersPass = () => seasonPassEnabled && props.auth === 'signed_in';
+  const sales = useSeasonPassSales(offersPass, clock);
+  const needsPass = computed(
+    () => offersPass() && !['processing', 'paid', 'revoked'].includes(seasonPassStatus.value ?? '')
+  );
+  const canBuy = computed(() => needsPass.value && sales.value !== 'closed');
+  const salesClosed = computed(() => needsPass.value && sales.value === 'closed');
+  const checkoutBusy = computed(() => checkoutPending.value || loading.value || props.confirming);
   const buyDisabled = computed(
-    () => checkoutPending.value || loading.value || !hasCurrentStatus.value || props.confirming
+    () => checkoutBusy.value || !hasCurrentStatus.value || sales.value === 'loading'
   );
   const statusMessages = {
     creating: null,
