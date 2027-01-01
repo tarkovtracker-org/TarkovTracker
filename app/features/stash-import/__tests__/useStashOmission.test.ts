@@ -74,6 +74,7 @@ describe('stash omission requirements', () => {
       currentGameMode: 'pvp',
       itemsGameMode: 'regular',
       tasks,
+      items: [],
       hideoutModules: [{ id: 'module', itemRequirements: [] }],
       getItemById: () => undefined,
     });
@@ -126,6 +127,24 @@ describe('stash omission requirements', () => {
     effectScope().run(() => useStashOmission(rows, result, () => new Set()));
     // `killWeapon` has no category data, so it cannot be ruled out.
     expect(rows.value.map((current) => current.omitted)).toEqual([false, true, false]);
+  });
+  it('protects current category members absent from the offline catalog', () => {
+    state.metadata.tasks = [
+      task([
+        objective('build', 'buildWeapon', {
+          item: entry('buildBase') as never,
+          containsCategory: ['scope'],
+        }),
+      ]),
+    ];
+    const liveItem = { id: 'newScope', shortName: 'other', categories: [{ id: 'scope' }] };
+    state.metadata.items = [liveItem];
+    state.metadata.getItemById = (id: string) => (id === liveItem.id ? liveItem : undefined);
+    const rows = ref([row('other'), row('killWeapon')]);
+    const items = catalogItems.map((item) => ({ ...item, categoryIds: ['barter'] }));
+    const result = shallowRef({ catalog: { items } } as unknown as ScanResult);
+    effectScope().run(() => useStashOmission(rows, result, () => new Set()));
+    expect(rows.value.map((current) => current.omitted)).toEqual([false, true]);
   });
   it('never takes back a row the player chose an item for', () => {
     const rows = ref([row('other')]);

@@ -1,5 +1,8 @@
 import { remainingCollectionUses } from '@/features/stash-import/sellAdvice';
-import { useSellCatalogUnavailable } from '@/features/stash-import/useStashSellAdvice';
+import {
+  outsideProtectedCategories,
+  useSellCatalogUnavailable,
+} from '@/features/stash-import/useStashSellAdvice';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { canOmit, printedName } from '@/utils/stashScan/omission';
@@ -43,6 +46,9 @@ export function useStashOmission(
     const ids = new Set([...required.itemIds, ...tracked()]);
     for (const item of catalog.value.values())
       if (categoryRequired(item, required.categoryIds)) ids.add(item.id);
+    // The offline catalog can lag category changes and new items as well as renames.
+    for (const item of metadata.items)
+      if (!outsideProtectedCategories(item, required.categoryIds)) ids.add(item.id);
     // The offline catalog can lag a rename, so protect the live name as well.
     const names = [...ids].map((id) =>
       [catalog.value.get(id)?.shortName, metadata.getItemById(id)?.shortName].filter(
