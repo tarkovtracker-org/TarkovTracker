@@ -13,4 +13,5 @@ WHERE p.oid IN (
 )
 ORDER BY p.proname;
 
+SELECT * FROM finish();
 ROLLBACK;
