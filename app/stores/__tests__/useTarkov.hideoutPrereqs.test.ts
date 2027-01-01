@@ -92,6 +92,19 @@ describe('useTarkovStore hideout skill prerequisites', () => {
       expect(store.getTraderReputation('prapor-id')).toBe(0.2);
       expect(previewBlockedHideoutTiers(store, draft)).toEqual([]);
     });
+    it('reports the bonus only while it is counted in the displayed reputation', () => {
+      const { metadata, store } = setupReputationGate();
+      store.setGameEdition(1);
+      expect(store.getTraderEditionBonus('prapor-id')).toBe(0);
+      store.setGameEdition(6);
+      expect(store.getTraderEditionBonus('prapor-id')).toBe(0.2);
+      metadata.tasksRewardsGameMode = null;
+      expect(store.getTraderEditionBonus('prapor-id')).toBe(0);
+      metadata.tasksRewardsGameMode = 'pvp';
+      store.correctTraderReputation('prapor-id', 0.9);
+      expect(store.getTraderEditionBonus('prapor-id')).toBe(0);
+      expect(store.getTraderReputation('prapor-id')).toBe(0.9);
+    });
     it('keeps a built upgrade while the edition catalog is unavailable', () => {
       const { level, metadata, store } = setupReputationGate();
       store.setGameEdition(6);

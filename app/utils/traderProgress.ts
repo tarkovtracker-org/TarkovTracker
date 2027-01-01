@@ -124,15 +124,13 @@ const effectiveLoyalty = (
 /** Recorded reputation is absolute and already includes the bonus; a loyalty-only edit is not. */
 const hasRecordedReputation = (saved: TraderProgress | undefined) =>
   Boolean(saved && (!saved.reputationCheckpoint || saved.reputationCheckpoint.manual));
-const baseReputation = (
+/** The edition's starting reputation when calculated standing counts it, otherwise 0. */
+export const includedEditionBonus = (
   saved: TraderProgress | undefined,
   trader: Trader,
   edition: GameEdition | undefined
-) => {
-  const reputation = saved?.reputation ?? 0;
-  if (hasRecordedReputation(saved)) return reputation;
-  return reputation + (edition?.traderRepBonus?.[trader.normalizedName ?? ''] ?? 0);
-};
+) =>
+  hasRecordedReputation(saved) ? 0 : (edition?.traderRepBonus?.[trader.normalizedName ?? ''] ?? 0);
 export function effectiveTraderStanding(
   progress: UserProgressData,
   catalog?: StandingCatalog,
@@ -144,7 +142,8 @@ export function effectiveTraderStanding(
   for (const trader of catalog.traders) {
     const saved = progress.traders[trader.id];
     const delta = hasQuestBaseline(saved) ? (deltas.get(trader.id) ?? 0) : 0;
-    const reputation = Number((baseReputation(saved, trader, edition) + delta).toFixed(6));
+    const base = (saved?.reputation ?? 0) + includedEditionBonus(saved, trader, edition);
+    const reputation = Number((base + delta).toFixed(6));
     result[trader.id] = {
       reputation,
       level: effectiveLoyalty(saved, trader, progress.level, reputation),

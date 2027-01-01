@@ -28,6 +28,13 @@
         @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
       />
     </label>
+    <p
+      v-if="hasReputation && editionBonus"
+      data-edition-bonus
+      class="text-surface-300 col-span-full text-xs"
+    >
+      {{ $t('page.dashboard.traders.edition_bonus', { value: editionBonus.toFixed(2) }) }}
+    </p>
     <TraderLoyaltyPrompt
       v-if="pending !== null"
       :pending="pending"
@@ -101,6 +108,7 @@
   );
   const level = computed(() => tarkovStore.getTraderLevel(props.trader.id));
   const reputation = computed(() => tarkovStore.getTraderReputation(props.trader.id) ?? 0);
+  const editionBonus = computed(() => tarkovStore.getTraderEditionBonus(props.trader.id));
   const savedStanding = computed(
     () => tarkovStore.getCurrentProgressData().traders[props.trader.id]
   );
