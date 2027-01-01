@@ -3,3 +3,6 @@ e6cc19ba2825e9d22c7e2dde38569efd509fe715:app/features/settings/__tests__/Discord
 
 # Public EFT quest ID in a Lightkeeper catalog-matching test; not a credential.
 03d6f934c801353e11840ee80bea2ad92fac365b:app/features/tasks/__tests__/lightkeeperPathModel.test.ts:generic-api-key:26
+
+# Leaderboard board path assigned to a variable named `key` in a test; not a credential.
+58b710642d1df14e5f47db9ab72c174e113c6462:services/leaderboard/test_leaderboard.py:generic-api-key:504
