@@ -151,7 +151,8 @@ for a changed snapshot every 12 hours after a successful publication. The publis
 snapshot's immutable pages in one recursive transfer before replacing the
 short-lived manifest. On a shared host, set the AWS CLI S3
 `max_concurrent_requests` to bound simultaneous uploads. The publisher
-keeps the current and previous successful snapshot on the local disk. Older public
+keeps the JSON pages of the current and previous successful snapshots on the local
+disk, and removes local packs after their upload. Older public
 pages and packs stay in R2 unless remote pruning is enabled; it then removes them
 together after the new manifest is committed. Retrying a missing page reloads the
 manifest. Store any SQLite backup in private storage.
