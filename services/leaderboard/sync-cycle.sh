@@ -57,17 +57,37 @@ if "$upstream_ready"; then
     exit 1
   fi
 fi
+read_epoch() {
+  if [[ -f $1 && $(<"$1") =~ ^[1-9][0-9]{0,11}$ ]]; then
+    cat -- "$1"
+  else
+    printf '0\n'
+  fi
+}
+write_epoch() {
+  date -u +%s > "$1.tmp"
+  mv -f -- "$1.tmp" "$1"
+}
 now=$(date -u +%s)
-last_publish=0
-if [[ -f publish-time && $(<publish-time) =~ ^[1-9][0-9]{0,11}$ ]]; then
-  last_publish=$(<publish-time)
+last_publish=$(read_epoch publish-time)
+publish_interval=21600
+# Pending attempts have their own start time. A legacy empty marker uses the old
+# publish-time value. A completion recorded before interruption takes precedence.
+if [[ -f publish-pending ]]; then
+  last_attempt=$(read_epoch publish-pending)
+  if (( last_attempt == 0 || last_attempt > last_publish )); then
+    publish_interval=3600
+    if (( last_attempt > 0 )); then last_publish=$last_attempt; fi
+  fi
 fi
 cycle_status=0
-if (( now - last_publish >= 3600 )); then
+if (( now - last_publish >= publish_interval )); then
   host_ready || exit 0
   credentials_ready || exit 0
-  date -u +%s > publish-time
+  write_epoch publish-pending
   if leaderboard publish --output snapshot --r2-endpoint "$endpoint" --r2-bucket "$rankings_bucket"; then
+    write_epoch publish-time
+    rm -f publish-pending
     echo 'event=publish_checked'
   else
     cycle_status=$?

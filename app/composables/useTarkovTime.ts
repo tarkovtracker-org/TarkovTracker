@@ -4,9 +4,8 @@ import { useDocumentVisibility, useNow } from '@vueuse/core';
  *
  * Logic:
  * - Time flows 7x faster than real life (TARKOV_RATE).
- * - The base calculation is: (RealTimestamp * 7) + FixedOffset.
- * - This result is wrapped to a 24-hour cycle using modulo.
- * - The "Moscow Offset" aligns the calculated time with the game's servers.
+ * - The UTC-based game clock is (RealTimestamp * 7) modulo 24 hours.
+ * - The former UTC+3 offset no longer applies (tarkov.dev fix 78484c9, 2026-12-19).
  * - The secondary time represents the alternate in-game timezone (exactly 12 hours
  *   offset) the game uses to show the opposite cycle or a different map/region.
  * - Secondary time = primary time ± 12 hours; use it for dual-map time displays
@@ -14,7 +13,6 @@ import { useDocumentVisibility, useNow } from '@vueuse/core';
  */
 const ONE_HOUR = 60 * 60 * 1000;
 const TARKOV_RATE = 7;
-const MOSCOW_OFFSET = 3 * ONE_HOUR;
 const SECONDARY_OFFSET = 12;
 const pad = (value: number) => value.toString().padStart(2, '0');
 export function useTarkovTime(intervalMs = 1000) {
@@ -31,7 +29,7 @@ export function useTarkovTime(intervalMs = 1000) {
     { immediate: true }
   );
   const tarkovTime = computed(() => {
-    const tarkovMs = (now.value.getTime() * TARKOV_RATE + MOSCOW_OFFSET) % (24 * ONE_HOUR);
+    const tarkovMs = (now.value.getTime() * TARKOV_RATE) % (24 * ONE_HOUR);
     const tarkovDate = new Date(tarkovMs);
     const hour = tarkovDate.getUTCHours();
     const minute = tarkovDate.getUTCMinutes();
