@@ -1,36 +1,17 @@
 <template>
-  <UAlert
-    v-if="hasInviteInUrl && !inInviteTeam && !declined"
-    color="success"
-    variant="solid"
-    icon="i-mdi-handshake"
-    class="mb-4"
-  >
-    <template #title>
-      <div class="flex w-full flex-row items-center justify-between">
-        <div>
-          {{ $t('page.team.card.teaminvite.description') }}
-        </div>
-        <div class="flex gap-2">
-          <UButton
-            color="neutral"
-            variant="outline"
-            :disabled="accepting"
-            :loading="accepting"
-            @click="acceptInvite"
-          >
-            {{ $t('common.accept') }}
-          </UButton>
-          <UButton color="neutral" variant="outline" :disabled="accepting" @click="declined = true">
-            {{ $t('page.team.card.teaminvite.decline') }}
-          </UButton>
-        </div>
-      </div>
-    </template>
-  </UAlert>
+  <TeamInvitePrompt
+    v-if="hasInviteInUrl && !declined && (!joinedMode || joinedMode !== currentMode)"
+    :mode="joinedMode || inviteMode"
+    :current-mode="currentMode"
+    :joined="Boolean(joinedMode)"
+    :busy="accepting"
+    @accept="acceptInvite"
+    @decline="declined = true"
+  />
 </template>
 <script setup lang="ts">
   import { useEdgeFunctions } from '@/composables/api/useEdgeFunctions';
+  import TeamInvitePrompt from '@/features/team/TeamInvitePrompt.vue';
   import { assertTeamMutationSucceeded, teamMutationErrorMessage } from '@/stores/team/membership';
   import {
     getTeamIdFromState,
@@ -53,17 +34,25 @@
   const hasInviteInUrl = computed(() => {
     return !!(route.query.team && route.query.code);
   });
-  const inInviteTeam = computed(() => {
+  const currentMode = computed(getCurrentGameMode);
+  const inviteMode = computed(() =>
+    isGameMode(route.query.teamMode) ? route.query.teamMode : undefined
+  );
+  const joinedMode = computed(() => {
     const queryTeam = route.query.team;
     const inviteTeamId = Array.isArray(queryTeam) ? queryTeam[0] : queryTeam;
-    if (!inviteTeamId) return false;
-    return GAME_MODE_VALUES.some((mode) => {
+    if (!inviteTeamId) return undefined;
+    return GAME_MODE_VALUES.find((mode) => {
       const currentTeamId = getTeamIdFromState(systemStore.$state, mode);
       return currentTeamId !== null && String(currentTeamId) === String(inviteTeamId);
     });
   });
   const declined = ref(false);
   const accepting = ref(false);
+  let inviteActive = true;
+  onBeforeUnmount(() => {
+    inviteActive = false;
+  });
   const storeJoinedTeam = (teamId: string, joinedMode: unknown) => {
     const gameMode = isGameMode(joinedMode) ? joinedMode : getCurrentGameMode();
     const teamIdColumn = getTeamIdStateKey(gameMode);
@@ -94,13 +83,34 @@
       color: 'error',
     });
   };
+  const joinAndMaybeSwitch = async (teamId: string, code: string) => {
+    const requestedMode = inviteMode.value;
+    const requestedUser = systemStore.$state.user_id;
+    const result = await joinTeam(teamId, code);
+    if (systemStore.$state.user_id !== requestedUser) return;
+    completeJoin(teamId, result);
+    // The URL is a display hint, not an authority for membership or mode.
+    // For legacy or mismatched links, the joined-mode prompt offers an explicit switch.
+    if (!requestedMode) return;
+    const canSwitch = [
+      inviteActive,
+      route.query.team === teamId,
+      route.query.code === code,
+      inviteMode.value === requestedMode,
+      requestedMode === result.team.gameMode,
+      requestedMode !== currentMode.value,
+    ].every(Boolean);
+    if (canSwitch) await tarkovStore.switchGameMode(requestedMode);
+  };
   const acceptInvite = async () => {
-    if (!route.query.team || !route.query.code) return;
+    if (accepting.value || !hasInviteInUrl.value) return;
     accepting.value = true;
     try {
-      const teamId = String(route.query.team);
-      const code = String(route.query.code);
-      completeJoin(teamId, await joinTeam(teamId, code));
+      if (joinedMode.value) {
+        await tarkovStore.switchGameMode(joinedMode.value);
+        return;
+      }
+      await joinAndMaybeSwitch(String(route.query.team), String(route.query.code));
     } catch (err) {
       reportJoinFailure(err);
     } finally {
