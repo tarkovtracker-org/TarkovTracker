@@ -94,11 +94,12 @@ class SyncCycleTests(unittest.TestCase):
         self.assertEqual(calls.count("publish"), 1)
         self.assertEqual(calls.count("aws"), 1)
         self.assertEqual(self.publications_at(108599), 1)
-        self.assertEqual(self.publications_at(108600), 2)
+        self.assertEqual(self.publications_at(108600, status=19), 2)
 
-    def publications_at(self, now):
+    def publications_at(self, now, status=0):
         (self.directory / "now").write_text(f"{now}\n")
-        self.run_cycle()
+        result = self.run_cycle()
+        self.assertEqual(result.returncode, status, result.stderr)
         return (self.directory / "calls").read_text().splitlines().count("publish")
 
     def test_successful_publication_waits_six_hours(self):
@@ -109,7 +110,7 @@ class SyncCycleTests(unittest.TestCase):
 
     def test_success_after_a_retry_restores_the_six_hour_wait(self):
         self.env["LEADERBOARD_CREDENTIALS_EXPIRE_AT"] = "200000"
-        self.assertEqual(self.publications_at(105000), 1)
+        self.assertEqual(self.publications_at(105000, status=19), 1)
         self.env["PUBLISH_STATUS"] = "0"
         self.assertEqual(self.publications_at(108600), 2)
         self.assertEqual(self.publications_at(112200), 2)
