@@ -224,19 +224,66 @@ class LeaderboardTests(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
-        self.db.executescript(lb.SCHEMA)
+        lb.initialize_schema(self.db)
         self.db.execute("INSERT INTO players (mode, id, indexed_at) VALUES ('pvp', 1, 10)")
         self.db.commit()
 
     def test_saved_profile_reopens_only_when_index_advances(self):
         lb.store_profile(self.db, "pvp", 1, 10, profile(), '"version1"')
         self.assertEqual(lb.next_profiles(self.db, 10), [])
-        self.db.execute("UPDATE players SET indexed_at = 20 WHERE id = 1")
-        self.assertEqual(lb.next_profiles(self.db, 10), [("pvp", 1, 20, '"version1"')])
+        self.db.execute("UPDATE players SET indexed_at = 5000 WHERE id = 1")
+        self.assertEqual(lb.next_profiles(self.db, 10), [("pvp", 1, 5000, '"version1"')])
         with self.assertRaisesRegex(ValueError, "not caught up"):
-            lb.store_profile(self.db, "pvp", 1, 20, profile(19), '"stale"')
+            lb.store_profile(self.db, "pvp", 1, 5000, profile(2999), '"stale"')
         self.assertEqual(tuple(lb.leaderboard_rows(self.db, "pvp", "pmc", "kd"))[0][2], 2.15)
-        self.assertEqual(lb.next_profiles(self.db, 10), [("pvp", 1, 20, '"version1"')])
+        self.assertEqual(lb.next_profiles(self.db, 10), [("pvp", 1, 5000, '"version1"')])
+
+    def test_near_index_timestamp_is_saved_and_only_new_versions_reopen(self):
+        self.db.execute("UPDATE players SET indexed_at = 5000 WHERE id = 1")
+        lb.store_profile(self.db, "pvp", 1, 5000, profile(3000), '"near"')
+        self.assertEqual(self.db.execute(
+            "SELECT source_at, checked_index_at FROM players WHERE id = 1"
+        ).fetchone(), (3000, 5000))
+        self.assertEqual(lb.next_profiles(self.db, 10), [])
+        self.db.execute("UPDATE players SET indexed_at = 4999 WHERE id = 1")
+        self.assertEqual(lb.next_profiles(self.db, 10), [("pvp", 1, 4999, '"near"')])
+        self.db.execute("UPDATE players SET indexed_at = 5001 WHERE id = 1")
+        self.assertEqual(lb.next_profiles(self.db, 10), [("pvp", 1, 5001, '"near"')])
+        lb.store_profile(self.db, "pvp", 1, 5001, profile(4000), '"updated"')
+        self.assertEqual(lb.next_profiles(self.db, 10), [])
+        self.db.execute("UPDATE players SET indexed_at = 5100 WHERE id = 1")
+        with self.assertRaisesRegex(ValueError, "not advanced"):
+            lb.store_profile(self.db, "pvp", 1, 5100, profile(4000), '"unchanged"')
+        with self.assertRaisesRegex(ValueError, "older than"):
+            lb.store_profile(self.db, "pvp", 1, 5100, profile(3999), '"regression"')
+        self.assertEqual(self.db.execute(
+            "SELECT source_at, checked_index_at, etag FROM players WHERE id = 1"
+        ).fetchone(), (4000, 5001, '"updated"'))
+
+    def test_legacy_schema_migration_preserves_data_and_pending_index(self):
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.executescript("""
+                CREATE TABLE players (
+                    mode TEXT NOT NULL, id INTEGER NOT NULL, name TEXT, indexed_at INTEGER,
+                    source_at INTEGER, etag TEXT, retry_at INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (mode, id)
+                ) WITHOUT ROWID;
+                CREATE INDEX pending_profiles ON players (indexed_at DESC, mode, id, retry_at)
+                    WHERE indexed_at > coalesce(source_at, 0);
+                INSERT INTO players (mode,id,indexed_at,source_at,etag) VALUES
+                    ('pvp',1,5000,4000,'old'), ('pvp',2,5000,5000,'current');
+            """)
+            lb.initialize_schema(db)
+            lb.initialize_schema(db)
+            self.assertEqual(lb.next_profiles(db, 10), [("pvp", 1, 5000, "old")])
+            self.assertEqual(db.execute(
+                "SELECT source_at, checked_index_at FROM players ORDER BY id"
+            ).fetchall(), [(4000, None), (5000, None)])
+            plan = db.execute(
+                f"EXPLAIN QUERY PLAN SELECT id FROM players WHERE {lb.PENDING_PROFILE_CONDITION}"
+                " ORDER BY indexed_at DESC, mode, id"
+            ).fetchall()
+            self.assertTrue(any("pending_profiles_checked" in row[3] for row in plan))
 
     def test_kd_uses_kia_and_combines_raw_counters_before_applying_the_raid_minimum(self):
         data = profile()
@@ -330,7 +377,7 @@ class LeaderboardTests(unittest.TestCase):
             headers["Retry-After"] = "120"
             limit = HTTPError("https://example.com", 429, "Too Many Requests", headers, None)
             with closing(sqlite3.connect(path)) as db:
-                db.executescript(lb.SCHEMA)
+                lb.initialize_schema(db)
                 db.execute("INSERT INTO players (mode, id, indexed_at) VALUES ('pvp', 1, 10)")
                 db.commit()
                 with patch.object(lb.time, "time", return_value=1000):

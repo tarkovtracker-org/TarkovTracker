@@ -133,7 +133,7 @@ journalctl --user -u tarkovtracker-leaderboard-staging.service -f
 ```
 
 `event=profile_pull` includes the mode and counts for attempts, saves, and
-deferred profiles. `event=upstream_cooldown` includes the HTTP status and retry
+deferred profiles, and `near_index` counts accepted profiles within the timestamp tolerance. `event=upstream_cooldown` includes the HTTP status and retry
 deadline as Unix seconds. `event=host_deferred` records the disk and I/O readings.
 
 ## Snapshot storage
@@ -180,6 +180,6 @@ python3 -B -m unittest discover -s services/leaderboard -v
 ## Invariants
 
 - An index replacement and its ETag commit together. Only currently indexed profiles contribute to coverage and rankings.
-- An older cached profile never advances the stored version.
+- A profile up to two seconds behind the timestamp index may be accepted to account for observed upstream timestamp skew. The actual source timestamp is preserved, and the checked index version is stored separately; a newer index version triggers another fetch. A profile older than the already stored source version, or an unchanged source version behind a new index version, is rejected.
 - Every referenced page must exist before its manifest is published. Earlier snapshot paths remain readable after publication.
 - The public page reads published snapshots and uses the configured CDN origin from both app entry shells.
