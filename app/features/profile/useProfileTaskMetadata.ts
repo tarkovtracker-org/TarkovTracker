@@ -200,31 +200,37 @@ const fetchProfileCatalog = async <T>(
   if (isFetchError(response)) throw new Error(`API error: ${String(response.error)}`);
   return response;
 };
-const profileCatalog = async <T>(
+type ProfileCatalogContext<T> = {
+  type: CacheType;
+  mode: string;
+  language: string;
+  signal: AbortSignal;
+  validate?: (data: T) => Promise<void>;
+};
+const readCachedProfileCatalog = async <T>(
   owner: MetadataOwner,
-  type: CacheType,
-  mode: string,
-  language: string,
-  signal: AbortSignal,
-  validate?: (data: T) => Promise<void>
-): Promise<{ data: T }> => {
-  await getPromiseStore(owner).cachePurgePromise;
-  const cacheGeneration = owner.getCachePurgeGeneration();
+  { type, mode, language, signal, validate }: ProfileCatalogContext<T>
+): Promise<{ data: T } | undefined> => {
+  const generation = owner.getCachePurgeGeneration();
   const key = profileCacheKey(owner, type, mode);
   const cached = await getCachedData<T>(type, key, 'en');
   signal.throwIfAborted();
-  if (cached !== null && cacheGeneration === owner.getCachePurgeGeneration()) {
-    try {
-      if (!cacheableProfileCatalog(type, cached))
-        throw new TypeError('Invalid cached profile catalog');
-      await validate?.(cached);
-      const localized = await localizeMetadata(owner, cached, language, signal);
-      if (cacheGeneration === owner.getCachePurgeGeneration()) return { data: localized };
-    } catch (error) {
-      signal.throwIfAborted();
-      logger.warn('[Profile] Refreshing an incompatible cached catalog:', error);
-    }
+  if (cached === null || generation !== owner.getCachePurgeGeneration()) return;
+  try {
+    if (!cacheableProfileCatalog(type, cached))
+      throw new TypeError('Invalid cached profile catalog');
+    await validate?.(cached);
+    const localized = await localizeMetadata(owner, cached, language, signal);
+    if (generation === owner.getCachePurgeGeneration()) return { data: localized };
+  } catch (error) {
+    signal.throwIfAborted();
+    logger.warn('[Profile] Refreshing an incompatible cached catalog:', error);
   }
+};
+const fetchAndCacheProfileCatalog = async <T>(
+  owner: MetadataOwner,
+  { type, mode, language, signal, validate }: ProfileCatalogContext<T>
+): Promise<{ data: T }> => {
   const requestGeneration = owner.getCachePurgeGeneration();
   const networkKey = profileCacheKey(owner, type, mode);
   const claim = claimMetadataCacheWrite(owner, `${type}/${networkKey}/en`);
@@ -243,6 +249,20 @@ const profileCatalog = async <T>(
     );
   }
   return localized;
+};
+const profileCatalog = async <T>(
+  owner: MetadataOwner,
+  type: CacheType,
+  mode: string,
+  language: string,
+  signal: AbortSignal,
+  validate?: (data: T) => Promise<void>
+): Promise<{ data: T }> => {
+  await getPromiseStore(owner).cachePurgePromise;
+  const context: ProfileCatalogContext<T> = { type, mode, language, signal, validate };
+  return (
+    (await readCachedProfileCatalog(owner, context)) ?? fetchAndCacheProfileCatalog(owner, context)
+  );
 };
 const loadProfileCatalogs = async (
   owner: MetadataOwner,
