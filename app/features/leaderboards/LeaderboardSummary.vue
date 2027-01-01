@@ -22,7 +22,7 @@
             {{ boardLabel }}
           </h2>
           <UBadge color="neutral" variant="subtle" size="sm">
-            {{ t('page.leaderboards.top_cap', { count: cap }) }}
+            {{ cap }}
           </UBadge>
           <UBadge color="neutral" variant="subtle" size="sm">
             {{ freshnessLabel }}
@@ -32,7 +32,7 @@
               <div class="max-w-64 space-y-1 text-left">
                 <p>{{ eligibility }}</p>
                 <p>{{ t('page.leaderboards.freshness_hint') }}</p>
-                <p>{{ t('page.leaderboards.top_cap_hint', { count: cap }) }}</p>
+                <p>{{ capHint }}</p>
               </div>
             </template>
             <UButton
@@ -75,8 +75,9 @@
     defineProps<{
       /** Localized "mode · side · metric" heading for the selected board. */
       boardLabel: string;
-      /** Formatted maximum number of ranked profiles on this board. */
+      /** Localized number of ranked profiles on this board. */
       cap: string;
+      capHint: string;
       coverage: { ingested: string; indexed: string };
       publishedExact: string;
       publishedRelative: string;

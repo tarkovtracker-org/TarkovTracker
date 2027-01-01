@@ -12,10 +12,13 @@ an empty state. The combined PMC + Scav scope remains disabled until the
 manifest lists at least one page for one of its metrics.
 
 The page downloads one ranking page and swaps in skeleton rows, never a collapsed
-layout. Player search loads all published pages of the selected board after a
-300 ms pause in typing, so a single query reuses the cached pages of the current
-snapshot; matching is case-insensitive on the nickname or exact on the player ID,
-and the rank shown for the selected order is preserved. Snapshot pages are
+layout. Ranks below 1,000 come from the [full rankings](#full-rankings). After a
+300 ms pause in typing, player search loads the board's JSON pages and looks the
+player up in the full rankings. It matches any part of a nickname within the top
+1,000, and an exact player ID or the start of a nickname across every loaded
+profile, ignoring case. It resolves at most 20 players from the full rankings and
+keeps the rank for the selected order. A match without a rank on the selected
+board is named in the empty state. Snapshot pages are
 immutable, so `app/pages/leaderboards.vue` caches them per manifest version and
 only the current request is in flight. The signed-in player's own row is
 highlighted, and **Find my rank** searches the board for their linked Tarkov ID.
@@ -91,7 +94,7 @@ coverage, with their saved stats available if the profile reappears.
 
 ## Staging backfill
 
-Keep `sync-cycle.sh` and `leaderboard.py` together and run the script from the
+Keep `sync-cycle.sh`, `leaderboard.py`, and `full_rankings.py` together and run the script from the
 persistent service directory containing `pilot.sqlite`. Supply the AWS CLI environment and
 `LEADERBOARD_R2_ENDPOINT`, `LEADERBOARD_RANKINGS_BUCKET`,
 `LEADERBOARD_BACKUP_BUCKET`, and `LEADERBOARD_CREDENTIALS_EXPIRE_AT` in the
@@ -145,11 +148,13 @@ short-lived manifest. On a shared host, set the AWS CLI S3
 snapshot pages for the one-year immutable cache lifetime so an open tab can still
 request a page from its original version. Store any SQLite backup in private storage.
 
-The pilot publishes up to 1,000 entries per board, 100 per page. Keep the web
-manifest's ten-page limit synchronized with the publisher. Descending boards
+JSON pages hold up to 1,000 entries per board, 100 per page. Keep the web
+manifest's ten-page limit synchronized with the publisher. Lower ranks are in the
+[full rankings](#full-rankings). Descending boards
 start with the highest eligible values. Ascending boards start with the lowest
 eligible values and use an `/asc` suffix in the manifest and page paths. Ranks
-start at 1 for each order, with ties ordered by player ID. The page exposes the
+start at 1 for each order. Ties are ordered by player ID on descending boards and
+in reverse on ascending ones, so each ascending board is an exact reversal. The page exposes the
 new order and K/D options when the manifest includes their boards.
 
 K/D divides all kills by deaths. PMC K/D divides PMC kills by the same deaths.
@@ -160,6 +165,29 @@ New imports use the KIA counter when available. Previously saved stats keep
 their stored death counts until the next profile update. Coverage counts profiles
 whose upstream data has been saved.
 
+### Full rankings
+
+`full_rankings.py` packs every eligible profile into files under
+`full/{version}/`, one per board and freshness range, plus two player indexes per
+mode (by ID and by lowercase nickname). One object per 100 rows would need
+millions of R2 writes per publish; packs need one object per board plus the parts
+of large multipart uploads.
+
+Each pack holds gzip blocks of 1,000 rows, then a gzip index with the first sort
+key and byte offset of every block. The manifest's optional `full` section lists
+the block size, the value columns, and each pack's row count and index offset.
+`fullRankings.ts` reads the index and only the blocks it needs with single-range
+requests. Browsers treat those as CORS-safelisted, so the bucket needs no extra
+allowed header. Ascending boards read the same pack backwards. Older clients
+ignore `full`, and the page keeps its JSON-page behavior when it is absent.
+
+Packs total roughly 1.5 GB per snapshot at two million loaded profiles, so the
+publisher keeps the latest four versions and deletes older `full/` prefixes after
+the new manifest is live. The R2 credentials need delete access. A failed cleanup
+is logged as `event=full_prune_failed` and retried at the next publish. An open
+tab whose packs were removed shows the error row, and its retry loads the current
+manifest. JSON pages keep their one-year retention.
+
 ```sh
 python3 -B -m unittest discover -s services/leaderboard -v
 ```
@@ -167,9 +195,11 @@ python3 -B -m unittest discover -s services/leaderboard -v
 ## Files
 
 - `services/leaderboard/leaderboard.py` imports cached profiles and publishes snapshots.
+- `services/leaderboard/full_rankings.py` packs every ranked profile and the player lookup indexes.
 - `services/leaderboard/sync-cycle.sh` coordinates the scheduled import, publication, and backup.
 - `services/leaderboard/test_leaderboard.py` covers backfill budgeting, upstream cooldown, index reconciliation, profile freshness, and publication failure.
 - `app/pages/leaderboards.vue` and `app/features/leaderboards/` render the board and validate the manifest.
+- `app/features/leaderboards/fullRankings.ts` reads deep pages and player lookups from the packs.
 - `app/features/leaderboards/boards.ts` resolves which scopes, metrics, and orders the manifest publishes.
 - `app/features/leaderboards/LeaderboardTable.vue` renders ranks, the raid count, the ranked value, and the sync date, including the loading, empty, and failure rows.
 - `nuxt.config.ts` and `app/server/utils/serveProfileShell.ts` configure the snapshot origin for browser requests.
@@ -178,5 +208,5 @@ python3 -B -m unittest discover -s services/leaderboard -v
 
 - An index replacement and its ETag commit together. Only currently indexed profiles contribute to coverage and rankings.
 - An older cached profile never advances the stored version.
-- Every referenced page must exist before its manifest is published. Earlier snapshot paths remain readable after publication.
+- Every referenced page must exist before its manifest is published. Earlier JSON page paths remain readable after publication; packs remain for the latest four versions.
 - The public page reads published snapshots and uses the configured CDN origin from both app entry shells.

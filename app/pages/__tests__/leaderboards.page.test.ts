@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { gzipSync } from 'node:zlib';
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -90,7 +91,8 @@ const globalStubs = {
 function mountLeaderboard(
   loadChannels: () => Promise<unknown> = async () => ({}),
   pages: LeaderboardManifest['pages'] = { 'pvp/pmc/kd': 1 },
-  rankingsByPage: Record<string, typeof rows> = {}
+  rankingsByPage: Record<string, typeof rows> = {},
+  full?: LeaderboardManifest['full']
 ) {
   const total = { indexed: 1, ingested: 1 };
   const manifest = {
@@ -99,8 +101,9 @@ function mountLeaderboard(
     published: 0,
     totals: { pvp: total, pve: total, seasonal: total },
     pages,
+    full,
   };
-  const fetchRankings = vi.fn(async (url: string, _options?: { signal?: AbortSignal }) => {
+  const fetchRankings = vi.fn(async (url: string, _options?: object): Promise<unknown> => {
     if (url === `${baseUrl}/twitch-channels.json`) return loadChannels();
     if (url === `${baseUrl}/manifest.json`) return manifest;
     if (url.startsWith(`${snapshot}/`)) {
@@ -235,6 +238,59 @@ describe('leaderboard player search', () => {
     expect(searchState.query.value).toBe('1448970');
   });
 });
+describe('leaderboard full rankings', () => {
+  const deep = { id: 42, name: 'DeepPlayer', raids: 60, value: 1 };
+  const gzip = (value: unknown) => gzipSync(JSON.stringify(value));
+  const toBuffer = (bytes: Uint8Array) => Uint8Array.from(bytes).buffer;
+  /** One block per pack: 1,001 filler ranks with the deep player last. */
+  function mountFullBoard() {
+    const filler = Array.from({ length: 1001 }, (_, index) => [index + 100, `P${index}`, 9, 90, 0]);
+    const block = gzip([...filler, [deep.id, deep.name, deep.value, deep.raids, 0]]);
+    const player = gzip([[deep.id, deep.name, deep.value]]);
+    const packs: Record<string, [Buffer, Buffer]> = {
+      'pvp/pmc/kd': [block, gzip([[9, 100, 0]])],
+      'players/pvp/id': [player, gzip([[deep.id, 0]])],
+      'players/pvp/name': [player, gzip([['deepplayer', deep.id, 0]])],
+    };
+    const counts: Record<string, number> = { 'pvp/pmc/kd': 1002 };
+    const mounted = mountLeaderboard(
+      undefined,
+      { 'pvp/pmc/kd': 10 },
+      {},
+      {
+        block: 2000,
+        columns: ['pmc/kd'],
+        files: Object.fromEntries(
+          Object.entries(packs).map(([key, [data]]) => [key, [counts[key] ?? 1, data.length]])
+        ),
+      }
+    );
+    const fetchJson = mounted.fetchRankings.getMockImplementation()!;
+    mounted.fetchRankings.mockImplementation(async (url, options) => {
+      const key = url.replace(`${baseUrl}/full/${version}/`, '').replace('.bin', '');
+      const pack = packs[key];
+      if (!pack) return fetchJson(url, options);
+      const range = (options as { headers: { Range: string } }).headers.Range;
+      return toBuffer(range.startsWith('bytes=0-') ? pack[0] : pack[1]);
+    });
+    return mounted;
+  }
+  it('pages past the JSON pages to the last ranked player', async () => {
+    const { wrapper } = mountFullBoard();
+    await flushPromises();
+    const pagination = wrapper.findAllComponents(LeaderboardPagination)[1];
+    expect(pagination?.props()).toMatchObject({ pageCount: 11, exactTotal: 1002 });
+    pagination?.vm.$emit('update:modelValue', 11);
+    await vi.waitFor(() =>
+      expect(loadedRows(wrapper)).toMatchObject([{ rank: 1001 }, { ...deep, rank: 1002 }])
+    );
+  });
+  it('finds a player ranked below the JSON pages', async () => {
+    searchState.query.value = 'deeppl';
+    const { wrapper } = mountFullBoard();
+    await vi.waitFor(() => expect(loadedRows(wrapper)).toMatchObject([{ ...deep, rank: 1002 }]));
+  });
+});
 describe('leaderboard order and K/D', () => {
   it('loads the first page in the selected order and keeps that order for Total PMC K/D', async () => {
     const { wrapper, fetchRankings } = mountLeaderboard(undefined, {
@@ -362,7 +418,7 @@ describe('leaderboard states', () => {
     let sibling: AbortSignal | undefined;
     fetchRankings.mockRejectedValueOnce(new Error('page unavailable'));
     fetchRankings.mockImplementationOnce(async (_url, options) => {
-      sibling = options?.signal;
+      sibling = (options as { signal?: AbortSignal } | undefined)?.signal;
       return pending.promise;
     });
     try {

@@ -10,13 +10,15 @@ from itertools import product
 import json
 from math import ceil
 from pathlib import Path
-from shutil import disk_usage
+from shutil import disk_usage, rmtree
 import sqlite3
 import subprocess
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
+
+from full_rankings import write_full_rankings
 
 
 ORIGIN = "https://players.tarkov.dev"
@@ -41,7 +43,11 @@ BOARD_METRICS = {
     "scav": METRICS.keys() - {"xp", "play_time"},
     "total": ("kd", "pmc_kd"),
 }
-SORT_ORDERS = {"desc": "DESC", "asc": "ASC"}
+# Ascending boards are the exact reverse of descending ones, ties included.
+SORT_ORDERS = {"desc": ("DESC", "ASC"), "asc": ("ASC", "DESC")}
+IMMUTABLE = "public, max-age=31536000, immutable"
+# Full rankings are large, so only the latest few stay available to open tabs.
+FULL_VERSIONS = 4
 TOP = 1000
 PAGE_SIZE = 100
 DAY_MS = 86_400_000
@@ -348,6 +354,7 @@ def backfill_profiles(db, ready):
 def leaderboard_rows(db, mode, side, metric, order="desc", min_updated=None):
     column = METRICS[metric]
     source = TOTAL_STATS if side == "total" else "stats"
+    value_order, tie_order = SORT_ORDERS[order]
     side_filter = "" if side == "total" else "AND stats.side = :side"
     return db.execute(
         f"""SELECT stats.id, coalesce(players.name, CAST(stats.id AS TEXT)), {column},
@@ -358,7 +365,7 @@ def leaderboard_rows(db, mode, side, metric, order="desc", min_updated=None):
                   AND (:min_updated IS NULL OR players.source_at >= :min_updated)
                   AND coalesce(stats.kills, 0) <= stats.raids * :kill_limit
                   AND coalesce(stats.pmc_kills, 0) <= stats.raids * :kill_limit
-            ORDER BY {column} {SORT_ORDERS[order]}, stats.id LIMIT :limit""",
+            ORDER BY {column} {value_order}, stats.id {tie_order} LIMIT :limit""",
         {"mode": mode, "side": side, "limit": TOP,
          "min_updated": min_updated, "kill_limit": MAX_KILLS_PER_RAID},
     )
@@ -432,10 +439,44 @@ def write_file(directory, key, payload):
         temporary.unlink(missing_ok=True)
 
 
-def publish_snapshot(db, directory, upload=None, remote_marker=None):
+def profile_state(db):
+    """Changes with any stored profile, including those ranked below the top pages."""
+    return db.execute(
+        """SELECT mode, count(*), sum(source_at / 1000) FROM players
+           WHERE indexed_at IS NOT NULL AND source_at IS NOT NULL GROUP BY mode ORDER BY mode"""
+    ).fetchall()
+
+
+def build_full_rankings(db, root, now_ms):
+    sides = {side: {metric: METRICS[metric] for metric in METRICS if metric in metrics}
+             for side, metrics in BOARD_METRICS.items()}
+    return write_full_rankings(db, root, MODES, sides, TOTAL_STATS, freshness_cutoffs(now_ms),
+                               {"kill_limit": MAX_KILLS_PER_RAID})
+
+
+def record_full_version(ledger, version):
+    """Record a version before its upload, so a failed attempt is cleaned up later."""
+    versions = json.loads(ledger.read_bytes()) if ledger.exists() else []
+    versions = [item for item in versions if item != version] + [version]
+    write_file(ledger.parent, ledger.name, versions)
+
+
+def prune_full_versions(ledger, delete):
+    versions = json.loads(ledger.read_bytes())
+    for version in versions[:-FULL_VERSIONS]:
+        try:
+            delete(f"full/{version}/")
+        except (OSError, subprocess.CalledProcessError) as error:
+            print(f"event=full_prune_failed version={version} error={type(error).__name__}", flush=True)
+            return
+        versions.remove(version)
+        write_file(ledger.parent, ledger.name, versions)
+
+
+def publish_snapshot(db, directory, upload=None, remote_marker=None, delete=None):
     now_ms = int(time.time() * 1000)
     boards, totals = build_snapshot(db, now_ms)
-    version = sha256(encode([boards, totals])).hexdigest()[:24]
+    version = sha256(encode([boards, totals, profile_state(db)])).hexdigest()[:24]
     manifest_path = directory / "manifest.json"
     marker = remote_marker or manifest_path
     if marker.exists() and json.loads(marker.read_bytes())["version"] == version:
@@ -446,28 +487,57 @@ def publish_snapshot(db, directory, upload=None, remote_marker=None):
         for index in range(0, len(rows), PAGE_SIZE):
             key = f"snapshots/{version}/{name}/{index // PAGE_SIZE + 1}.json"
             write_file(directory, key, rows[index:index + PAGE_SIZE])
+    full_prefix = f"full/{version}/"
+    full_root = directory / full_prefix
+    rmtree(full_root, ignore_errors=True)
+    full = build_full_rankings(db, full_root, now_ms)
+    ledger = directory / (f"{remote_marker.stem}-full.json" if remote_marker else "full-versions.json")
+    record_full_version(ledger, version)
     manifest = {"schema": 1, "version": version, "published": now_ms,
-                "totals": totals, "pages": page_counts}
+                "totals": totals, "pages": page_counts, "full": full}
     if upload:
         if any(page_counts.values()):
             prefix = f"snapshots/{version}/"
-            upload(directory / prefix, prefix, "public, max-age=31536000, immutable",
-                   recursive=True)
+            upload(directory / prefix, prefix, IMMUTABLE, recursive=True)
+        if full["files"]:
+            try:
+                upload(full_root, full_prefix, IMMUTABLE, recursive=True,
+                       content_type="application/octet-stream")
+            finally:
+                rmtree(full_root, ignore_errors=True)
         write_file(directory, "manifest.next.json", manifest)
         upload(directory / "manifest.next.json", "manifest.json", "public, max-age=60")
     if remote_marker:
         write_file(directory, remote_marker.name, {"version": version})
     write_file(directory, "manifest.json", manifest)
+    if delete:
+        prune_full_versions(ledger, delete)
+    elif not upload:
+        prune_full_versions(ledger, lambda prefix: rmtree(directory / prefix, ignore_errors=True))
 
 
-def r2_upload(endpoint, bucket):
+def check_r2_target(endpoint, bucket):
     if urlsplit(endpoint).scheme != "https" or not bucket.replace("-", "").isalnum():
         raise ValueError("Provide an HTTPS R2 endpoint and a bucket name")
 
-    def upload(source, key, cache, *, recursive=False):
+
+def r2_delete(endpoint, bucket):
+    check_r2_target(endpoint, bucket)
+
+    def delete(prefix):
+        subprocess.run(["aws", "--endpoint-url", endpoint, "s3", "rm", f"s3://{bucket}/{prefix}",
+                        "--recursive", "--only-show-errors"], check=True)
+
+    return delete
+
+
+def r2_upload(endpoint, bucket):
+    check_r2_target(endpoint, bucket)
+
+    def upload(source, key, cache, *, recursive=False, content_type="application/json"):
         command = [
             "aws", "--endpoint-url", endpoint, "s3", "cp", str(source), f"s3://{bucket}/{key}",
-            "--content-type", "application/json", "--cache-control", cache, "--only-show-errors",
+            "--content-type", content_type, "--cache-control", cache, "--only-show-errors",
         ]
         if recursive:
             command.append("--recursive")
@@ -519,7 +589,8 @@ def main():
                 upload = r2_upload(args.r2_endpoint, args.r2_bucket)
                 target = sha256(encode([args.r2_endpoint, args.r2_bucket])).hexdigest()[:16]
                 marker = args.output / f".r2-{target}.json"
-                publish_snapshot(db, args.output, upload, marker)
+                publish_snapshot(db, args.output, upload, marker,
+                                 r2_delete(args.r2_endpoint, args.r2_bucket))
             else:
                 publish_snapshot(db, args.output)
 
