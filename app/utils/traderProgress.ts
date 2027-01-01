@@ -65,14 +65,14 @@ const questRewardChange = (
 };
 const rewardDeltas = (progress: UserProgressData, tasks: Task[]) => {
   const checkpoints = new Map(
-    Object.entries(progress.traders).map(([id, trader]) => [
+    Object.entries(progress.traders ?? {}).map(([id, trader]) => [
       id,
       indexTraderCheckpoint(trader.reputationCheckpoint),
     ])
   );
   const totals = new Map<string, number>();
   for (const task of tasks) {
-    const completion = progress.taskCompletions[task.id];
+    const completion = progress.taskCompletions?.[task.id];
     for (const { standing, trader } of task.finishRewards?.traderStanding ?? []) {
       const delta = questRewardChange(checkpoints.get(trader.id), task.id, completion) * standing;
       if (Number.isFinite(delta)) totals.set(trader.id, (totals.get(trader.id) ?? 0) + delta);
@@ -140,11 +140,12 @@ export function effectiveTraderStanding(
   catalog?: StandingCatalog,
   edition?: GameEdition
 ): UserProgressData['traders'] {
-  if (!catalog) return progress.traders;
+  const recorded = progress.traders ?? {};
+  if (!catalog) return recorded;
   const deltas = rewardDeltas(progress, catalog.tasks);
-  const result = { ...progress.traders };
+  const result = { ...recorded };
   for (const trader of catalog.traders) {
-    const saved = progress.traders[trader.id];
+    const saved = recorded[trader.id];
     const delta = hasQuestBaseline(saved) ? (deltas.get(trader.id) ?? 0) : 0;
     const base = (saved?.reputation ?? 0) + includedEditionBonus(saved, trader, edition);
     const reputation = Number((base + delta).toFixed(6));

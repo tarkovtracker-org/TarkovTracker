@@ -39,6 +39,56 @@ afterEach(() => {
   localStorage.clear();
 });
 describe('profile mode metadata', () => {
+  it.each([true, false])(
+    'loads the selected mode reward catalog only once and handles completeness=%s',
+    async (complete) => {
+      const core = {
+        tasks: [{ id: 'task', name: 'Task' }],
+        maps: [],
+        traders: [{ id: 'trader', name: 'Trader' }],
+      };
+      const rewards = {
+        tasks: complete
+          ? [
+              {
+                id: 'task',
+                finishRewards: { traderStanding: [{ trader: { id: 'trader' }, standing: 0.2 }] },
+              },
+            ]
+          : [],
+      };
+      const catalogByType = {
+        'tasks-core': core,
+        'tasks-objectives': { tasks: [{ id: 'task', objectives: [] }] },
+        'tasks-rewards': rewards,
+        editions: { editions: [], storyChapters: [] },
+        prestige: { prestige: [] },
+        hideout: { hideoutStations: [] },
+      } as Record<string, unknown>;
+      vi.mocked(cache.getCachedData).mockImplementation(
+        async (type) => catalogByType[type] as never
+      );
+      const scope = effectScope();
+      const result = scope.run(() => useProfileTaskMetadata(ref<GameMode>('seasonal'), ref('en')))!;
+      await vi.waitFor(() => expect(result.loading.value).toBe(false));
+      expect(cache.getCachedData).toHaveBeenCalledWith(
+        'tasks-rewards',
+        'neutral-v1-pvp-season',
+        'en'
+      );
+      expect(
+        vi.mocked(cache.getCachedData).mock.calls.filter(([type]) => type === 'tasks-rewards')
+      ).toHaveLength(1);
+      expect(result.traderRewardsReady.value).toBe(complete);
+      expect(result.tasks.value[0]?.finishRewards?.traderStanding?.[0]?.standing).toBe(
+        complete ? 0.2 : undefined
+      );
+      expect(result.error.value?.message).toBe(
+        complete ? undefined : 'Incomplete trader reward catalog'
+      );
+      scope.stop();
+    }
+  );
   it('fences a profile objective cache read that crosses a purge and writes only the current key', async () => {
     const purge = '2026-11-18T13:00:00Z';
     const scopedKey = `neutral-v2-regular-${Date.parse(purge)}`;

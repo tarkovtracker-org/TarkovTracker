@@ -10,8 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive, ref, type Ref } from 'vue';
 import { ACTIVE_SEASON_NUMBER } from '@/utils/constants';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
-import type { HideoutStation, Task } from '@/types/tarkov';
+import type { GameEdition, HideoutStation, Task, Trader } from '@/types/tarkov';
 const profileMetadataTasks = ref<Task[]>([]);
+const profileMetadataTraders = ref<Trader[]>([]);
+const profileMetadataEditions = ref<GameEdition[]>([]);
+const profileTraderRewardsReady = ref(false);
 const profileHideoutStations = ref<HideoutStation[]>();
 const viewerRequiresTraderLevels = ref(true);
 const admin = ref(false);
@@ -50,6 +53,7 @@ const isStoryChapterCompleteMock = vi.fn(() => false);
 const isStoryObjectiveCompleteMock = vi.fn(() => false);
 let pvpOverrides: Record<string, unknown> = {};
 let pveOverrides: Record<string, unknown> = {};
+let seasonalOverrides: Record<string, unknown> = {};
 const routeState = reactive({
   params: {} as Record<string, string | undefined>,
   query: {} as Record<string, string | undefined>,
@@ -114,7 +118,9 @@ vi.mock('@/stores/useTarkov', () => ({
     getCurrentGameMode: () => 'pvp',
     getGameEdition: () => 1,
     getModeProgressData: (mode: 'pvp' | 'pve' | 'seasonal') =>
-      createProgressData(mode === 'pvp' ? pvpOverrides : mode === 'pve' ? pveOverrides : {}),
+      createProgressData(
+        mode === 'pvp' ? pvpOverrides : mode === 'pve' ? pveOverrides : seasonalOverrides
+      ),
     getPvPProgressData: () => createProgressData(pvpOverrides),
     getPvEProgressData: () => createProgressData(pveOverrides),
     getDisplayName: () => 'User',
@@ -132,9 +138,10 @@ vi.mock('@/features/profile/useProfileTaskMetadata', () => ({
       taskAliases: profileTaskAliases,
       duplicateObjectiveIds: ref(new Map()),
       chapters: ref(storyChaptersMetadata),
-      editions: ref([]),
+      editions: profileMetadataEditions,
       prestige: ref([]),
-      traders: ref([]),
+      traders: profileMetadataTraders,
+      traderRewardsReady: profileTraderRewardsReady,
       hideoutStations: profileHideoutStations,
       neededItemHideoutModules: ref([]),
       error: profileMetadataError,
@@ -257,7 +264,7 @@ const createWrapper = async (renderOverview = false) => {
         ProfileOverviewTab: renderOverview
           ? false
           : {
-              props: ['kappaProjection', 'days', 'recentCompletedTasks'],
+              props: ['kappaProjection', 'days', 'recentCompletedTasks', 'traderStandings'],
               template:
                 '<div data-testid="overview-tab" :data-state="kappaProjection.state" :data-recent="recentCompletedTasks" :data-last-day="days.at(-1).date" />',
             },
@@ -1028,6 +1035,10 @@ describe('ProfileProgression storyline chapter toggle', () => {
     fetchVisibilityRows.mockResolvedValue({ data: [], error: null });
     setActivePinia(createPinia());
     profileMetadataTasks.value = [];
+    profileMetadataTraders.value = [];
+    profileMetadataEditions.value = [];
+    profileTraderRewardsReady.value = false;
+    seasonalOverrides = {};
     profileHideoutStations.value = [];
     viewerRequiresTraderLevels.value = true;
     profileMetadataError.value = null;
@@ -1045,6 +1056,88 @@ describe('ProfileProgression storyline chapter toggle', () => {
       gameEdition: 1,
     });
   });
+  it.each(['pvp', 'pve', 'seasonal'] as const)(
+    'shows the same effective standing and task gates in own and shared %s profiles',
+    async (mode) => {
+      const trader = {
+        id: 'prapor',
+        name: 'Prapor',
+        normalizedName: 'prapor',
+        levels: [
+          {
+            id: 'll1',
+            level: 1,
+            requiredPlayerLevel: 1,
+            requiredCommerce: 0,
+            requiredReputation: 0,
+          },
+          {
+            id: 'll2',
+            level: 2,
+            requiredPlayerLevel: 10,
+            requiredCommerce: 0,
+            requiredReputation: 0.3,
+          },
+        ],
+      } as Trader;
+      profileMetadataTraders.value = [trader];
+      profileMetadataEditions.value = [
+        {
+          id: 'standard',
+          title: 'Standard',
+          value: 1,
+          defaultStashLevel: 1,
+          defaultCultistCircleLevel: 0,
+          traderRepBonus: { prapor: 0.1 },
+        },
+      ];
+      profileTraderRewardsReady.value = true;
+      profileMetadataTasks.value = [
+        {
+          id: 'reward',
+          name: 'Reward',
+          finishRewards: { traderStanding: [{ trader, standing: 0.25 }] },
+        },
+        { id: 'gated', name: 'Gated', traderLevelRequirements: [{ id: 'gate', trader, level: 2 }] },
+      ] as Task[];
+      const progress = { level: 15, taskCompletions: { reward: { complete: true } }, traders: {} };
+      if (mode === 'pvp') pvpOverrides = progress;
+      else if (mode === 'pve') pveOverrides = progress;
+      else seasonalOverrides = progress;
+      routeState.query = { mode };
+      const { default: ProfileTabPanel } = await import('@/features/profile/ProfileTabPanel.vue');
+      const own = await createWrapper();
+      await flushPromises();
+      expect(own.getComponent(ProfileTabPanel).props('traderStandings')).toEqual([
+        expect.objectContaining({ id: 'prapor', level: 2, reputation: 0.35 }),
+      ]);
+      await own.get('[data-testid="select-tasks-tab"]').trigger('click');
+      expect(own.get('[data-task="gated"]').attributes('data-locked')).toBe('false');
+      own.unmount();
+      routeState.params = { userId: '11111111-1111-4111-8111-111111111111', mode };
+      // The viewer's standing must not leak into another person's profile.
+      pvpOverrides = { level: 1, traders: { prapor: { level: 1, reputation: 0 } } };
+      sharedProfileFetch.mockResolvedValue({
+        data: createProgressData(progress),
+        gameEdition: 1,
+        mode,
+      });
+      const shared = await createWrapper();
+      await vi.waitFor(() =>
+        expect(shared.getComponent(ProfileTabPanel).props('traderStandings')).toEqual([
+          expect.objectContaining({ id: 'prapor', level: 2, reputation: 0.35 }),
+        ])
+      );
+      await shared.get('[data-testid="select-tasks-tab"]').trigger('click');
+      expect(shared.get('[data-task="gated"]').attributes('data-locked')).toBe('false');
+      profileTraderRewardsReady.value = false;
+      await flushPromises();
+      expect(shared.getComponent(ProfileTabPanel).props('traderStandings')).toEqual([
+        expect.objectContaining({ id: 'prapor', level: 1, reputation: 0 }),
+      ]);
+      shared.unmount();
+    }
+  );
   it.each(['active', 'inactive', 'shared'])(
     'guards achievement changes on %s profiles',
     async (view) => {
