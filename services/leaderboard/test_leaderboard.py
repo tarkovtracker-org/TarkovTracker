@@ -271,9 +271,10 @@ class LeaderboardTests(unittest.TestCase):
             [(1, cutoff - 1), (2, cutoff), (3, now)],
         )
         with patch.object(lb.time, "time", return_value=now / 1000):
-            self.assertEqual([row[1] for row in lb.next_profiles(self.db, 10)], [3, 2])
+            self.assertEqual([row[1] for row in lb.next_profiles(self.db, 10)], [3, 2, 1])
+            self.assertEqual([row[1] for row in lb.next_profiles(self.db, 10, min_indexed_at=cutoff)], [3, 2])
             self.db.execute("UPDATE players SET indexed_at=? WHERE id=1", (now+1,))
-            self.assertEqual([row[1] for row in lb.next_profiles(self.db, 10)], [1, 3, 2])
+            self.assertEqual([row[1] for row in lb.next_profiles(self.db, 10, min_indexed_at=cutoff)], [1, 3, 2])
         self.assertEqual(self.db.execute("SELECT count(*) FROM players").fetchone()[0], 3)
 
     def test_legacy_schema_migration_preserves_data_and_pending_index(self):
@@ -373,18 +374,29 @@ class LeaderboardTests(unittest.TestCase):
         with patch.object(lb, "sync_profiles", side_effect=[200, 0, 10, 200, 190]) as pull:
             lb.backfill_profiles(self.db, lambda: True)
         self.assertEqual(pull.call_args_list, [
-            call(self.db, 200, 2, "pvp"),
-            call(self.db, 200, 2, "pve"),
-            call(self.db, 200, 2, "seasonal"),
-            call(self.db, 200, 2, "pvp"),
-            call(self.db, 190, 2, "pvp"),
+            call(self.db, 200, 2, "pvp", min_indexed_at=0),
+            call(self.db, 200, 2, "pve", min_indexed_at=0),
+            call(self.db, 200, 2, "seasonal", min_indexed_at=0),
+            call(self.db, 200, 2, "pvp", min_indexed_at=0),
+            call(self.db, 190, 2, "pvp", min_indexed_at=0),
         ])
+
+    def test_scheduled_backfill_forwards_cutoff_to_every_batch(self):
+        now = 2_000_000_000_000
+        with patch.object(lb.time, "time", return_value=now / 1000):
+            with patch.object(lb, "sync_profiles", side_effect=[200, 0, 0, 200, 200]) as pull:
+                lb.backfill_profiles(self.db, lambda: True)
+        self.assertEqual(len(pull.call_args_list), 5)
+        self.assertTrue(all(
+            item.kwargs["min_indexed_at"] == now - lb.MAX_PROFILE_AGE_MS
+            for item in pull.call_args_list
+        ))
 
     def test_backfill_stops_before_next_batch_when_host_pressure_rises(self):
         ready = Mock(side_effect=[True, False])
         with patch.object(lb, "sync_profiles", return_value=200) as pull:
             lb.backfill_profiles(self.db, ready)
-        pull.assert_called_once_with(self.db, 200, 2, "pvp")
+        pull.assert_called_once_with(self.db, 200, 2, "pvp", min_indexed_at=0)
 
     def test_rate_limit_stops_all_mode_pulls_and_persists_across_connections(self):
         with tempfile.TemporaryDirectory() as output:

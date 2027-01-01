@@ -106,7 +106,7 @@ RandomizedDelaySec=1min
 Persistent=true
 ```
 
-The cycle takes one lock and checks the upstream indexes once a day. Only profiles indexed within the last 365 days are eligible for backfill; older cached profiles and index entries remain stored. Each backfill
+The cycle takes one lock and checks the upstream indexes once a day. Only profiles indexed within the last 365 days are eligible for backfill; older cached profiles and index entries remain stored. Explicit manual pulls are unrestricted. Each backfill
 attempts up to 600 cached profiles in batches of at most 200, at two profile
 requests per second across all modes. Each mode gets a pass, then unused
 attempts roll over to PvP first. The host must have at least 30 GiB free and

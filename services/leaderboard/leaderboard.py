@@ -311,15 +311,13 @@ def store_profile(db, mode, player_id, expected, profile, etag):
     return updated < expected
 
 
-def next_profiles(db, limit, mode=None):
-    now = time.time()
-    cutoff = max(0, int(now * 1000) - MAX_PROFILE_AGE_MS)
+def next_profiles(db, limit, mode=None, *, min_indexed_at=0):
     return db.execute(
         f"""SELECT mode, id, indexed_at, etag FROM players
            WHERE retry_at <= ? AND {PENDING_PROFILE_CONDITION}
            AND indexed_at >= ? AND (? IS NULL OR mode = ?)
            ORDER BY indexed_at DESC, mode, id LIMIT ?""",
-        (int(now), cutoff, mode, mode, limit),
+        (int(time.time()), min_indexed_at, mode, mode, limit),
     ).fetchall()
 
 
@@ -331,11 +329,11 @@ def defer_profile(db, mode, player_id, delay):
         )
 
 
-def sync_profiles(db, limit, rate, selected_mode):
+def sync_profiles(db, limit, rate, selected_mode, *, min_indexed_at=0):
     saved = 0
     near_index = 0
     attempted = 0
-    for mode, player_id, expected, etag in next_profiles(db, limit, selected_mode):
+    for mode, player_id, expected, etag in next_profiles(db, limit, selected_mode, min_indexed_at=min_indexed_at):
         attempted += 1
         start = time.monotonic()
         try:
@@ -357,12 +355,13 @@ def sync_profiles(db, limit, rate, selected_mode):
 
 
 def backfill_profiles(db, ready):
+    cutoff = max(0, int(time.time() * 1000) - MAX_PROFILE_AGE_MS)
     remaining = BACKFILL_BATCH * len(MODES)
     eligible = []
     for mode in MODES:
         if not ready():
             return
-        attempted = sync_profiles(db, BACKFILL_BATCH, BACKFILL_RATE, mode)
+        attempted = sync_profiles(db, BACKFILL_BATCH, BACKFILL_RATE, mode, min_indexed_at=cutoff)
         remaining -= attempted
         if attempted == BACKFILL_BATCH:
             eligible.append(mode)
@@ -372,7 +371,7 @@ def backfill_profiles(db, ready):
             if not ready():
                 return
             batch = min(remaining, BACKFILL_BATCH)
-            attempted = sync_profiles(db, batch, BACKFILL_RATE, mode)
+            attempted = sync_profiles(db, batch, BACKFILL_RATE, mode, min_indexed_at=cutoff)
             remaining -= attempted
             if attempted < batch:
                 break
