@@ -1,3 +1,8 @@
+import {
+  captureReview,
+  captureValidation,
+  evaluateAdmissionEvent,
+} from '../ci/blast-radius-runtime.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, sign } from 'node:crypto';
@@ -294,4 +299,255 @@ test('controller binds job records, base policy and the actual queue integration
     git('commit', '-qam', 'changed policy');
     pr.base.sha = git('rev-parse', 'HEAD');
     assert.match((await run()).reason, /Policy differs/);
+  }));
+function runtimeFixture({ input, pr, records, reviews }) {
+  const github = input.github;
+  const event = {
+    number,
+    phase: 'pre-enqueue',
+    head: records.head,
+    target: records.head,
+    base: pr.base.sha,
+  };
+  const run = {
+    repository: { id: repositoryId },
+    id: 100,
+    run_attempt: 1,
+    path: '.github/workflows/ci.yml',
+    event: 'pull_request',
+    head_sha: event.head,
+    status: 'completed',
+    conclusion: 'success',
+  };
+  const preview = { context: 'Preview Result', id: 101, state: 'success' };
+  const threads = { nodes: [], pageInfo: { hasNextPage: false } };
+  github.rest.actions = {
+    listJobsForWorkflowRunAttempt: 'jobs',
+    getWorkflowRun: async () => ({ data: run }),
+    listWorkflowRuns: async () => ({ data: { workflow_runs: [run] } }),
+  };
+  github.rest.repos = { listCommitStatusesForRef: 'statuses' };
+  const job = {
+    name: 'CI Result',
+    run_id: 100,
+    head_sha: event.head,
+    status: 'completed',
+    conclusion: 'success',
+  };
+  github.paginate = async (route) => ({ statuses: [preview], jobs: [job] })[route] ?? reviews;
+  github.graphql = async () => ({ repository: { pullRequest: { reviewThreads: threads } } });
+  const keys = { validation: signatureKeys.publicKey, native: signatureKeys.publicKey };
+  const lookup = async (scope) => ({
+    ...scope,
+    issuedAt: Date.now() - 1000,
+    expiresAt: Date.now() + 60000,
+    runId: 100,
+    attempt: 1,
+    previewId: 101,
+    security: true,
+    ci: true,
+    preview: true,
+    findingsResolved: true,
+    cleanRevert: true,
+    queueReady: true,
+  });
+  return { event, job, run, preview, threads, github, keys, lookup, key: signatureKeys.privateKey };
+}
+test('protected event entry point rechecks native review, workflow attempt, preview and unresolved threads', () =>
+  fixture(async (f) => {
+    const env = runtimeFixture(f);
+    const { github, event, key, lookup, run, preview, threads, keys } = env;
+    const review = { id: 7, user: owner, state: 'APPROVED', commit_id: event.head };
+    f.reviews.push(review);
+    github.rest.pulls.getReview = async () => ({ data: review });
+    const receipts = await captureReview({
+      github,
+      event: { ...event, kind: 'native', reviewId: 7 },
+      key,
+    });
+    receipts.validation = await captureValidation({
+      github,
+      event,
+      key,
+      lookup,
+      kind: 'validation',
+    });
+    const evaluate = async () =>
+      (await evaluateAdmissionEvent({ github, event, keys, receipts })).eligible;
+    assert.equal(await evaluate(), true);
+    for (const [source, field, value] of [
+      [env.job, 'conclusion', 'skipped'],
+      [run, 'run_attempt', 2],
+      [preview, 'id', 102],
+      [run, 'conclusion', 'failure'],
+      [review, 'state', 'DISMISSED'],
+      [threads, 'nodes', [{ isResolved: false }]],
+      [keys, 'validation', wrongKeys.publicKey],
+      [event, 'target', 'f'.repeat(40)],
+    ]) {
+      const saved = source[field];
+      source[field] = value;
+      assert.equal(await evaluate(), false, field);
+      source[field] = saved;
+    }
+    await assert.rejects(captureValidation({ ...env, kind: 'supply-chain' }), /Incomplete/);
+    await assert.rejects(
+      captureValidation({
+        ...env,
+        kind: 'validation',
+        lookup: async (scope) => ({ ...(await lookup(scope)), expiresAt: Date.now() - 1 }),
+      }),
+      /current validation/
+    );
+  }));
+test('protected agent route derives identity from trusted jobs and rechecks live evidence', () =>
+  fixture(async (f) => {
+    const env = runtimeFixture(f);
+    const { event, github, key, keys } = env;
+    keys.sessions = signatureKeys.publicKey;
+    const lookup = async (scope) => ({
+      author: {
+        ...scope,
+        actorId: authorId,
+        principal: 'author',
+        session: 'one',
+        state: 'completed',
+        role: 'author',
+      },
+      review: {
+        ...scope,
+        principal: 'reviewer',
+        session: 'two',
+        state: 'completed',
+        role: 'review',
+        verdict: 'clean',
+      },
+    });
+    const receipts = await captureReview({
+      event: { ...event, kind: 'agent' },
+      github,
+      key,
+      lookup,
+    });
+    receipts.validation = await captureValidation({ ...env, kind: 'validation' });
+    const evaluate = () => evaluateAdmissionEvent({ event, github, keys, receipts });
+    assert.equal((await evaluate()).eligible, true);
+    const graphql = github.graphql;
+    github.graphql = async () => {
+      env.run.run_attempt++;
+      return graphql();
+    };
+    assert.equal((await evaluate()).eligible, false);
+    env.run.run_attempt = 1;
+    github.graphql = graphql;
+    delete receipts.agent;
+    event.reviewerSession = 'self-reported';
+    assert.equal((await evaluate()).eligible, false);
+  }));
+function commitDependencies(version) {
+  writeFileSync('package.json', JSON.stringify({ devDependencies: { prettier: version } }));
+  writeFileSync(
+    'pnpm-lock.yaml',
+    `lockfileVersion: '9.0'
+
+importers:
+  .:
+    devDependencies:
+      prettier:
+        specifier: ${version}
+        version: ${version}
+
+packages:
+  prettier@${version}:
+    resolution: {integrity: sha512-${Buffer.alloc(64, 1).toString('base64')}}
+
+snapshots:
+  prettier@${version}: {}
+`
+  );
+  git('add', 'package.json', 'pnpm-lock.yaml');
+  git('commit', '-qm', version);
+  return git('rev-parse', 'HEAD');
+}
+function botFixture(f) {
+  f.pr.base.sha = commitDependencies('1.0.0');
+  f.pr.head.sha = commitDependencies('1.0.1');
+  f.records.head = f.pr.head.sha;
+  f.pr.head.ref = 'dependabot/npm_and_yarn/lint-and-format-update';
+  f.pr.user = { id: 49699333, type: 'Bot', login: 'dependabot[bot]' };
+  const env = runtimeFixture(f);
+  const { github } = env;
+  const paginate = github.paginate;
+  github.rest.pulls.listFiles = 'files';
+  github.paginate = async (route) =>
+    route === 'files'
+      ? ['package.json', 'pnpm-lock.yaml'].map((filename) => ({ filename, status: 'modified' }))
+      : paginate(route);
+  github.rest.repos.getContent = async ({ path, ref }) => {
+    const bytes = Buffer.from(git('show', ref + ':' + path) + '\n');
+    return {
+      data: {
+        type: 'file',
+        size: bytes.length,
+        encoding: 'base64',
+        content: bytes.toString('base64'),
+      },
+    };
+  };
+  return env;
+}
+test('protected Dependabot route needs a matching supply receipt in addition to the lock proof', () =>
+  fixture(async (f) => {
+    const env = botFixture(f);
+    const { event, github, keys } = env;
+    keys.supply = wrongKeys.publicKey;
+    const integrity = 'sha512-' + Buffer.alloc(64, 1).toString('base64');
+    const artifact = {
+      packageId: 'prettier@1.0.1',
+      lockIntegrity: integrity,
+      registryIntegrity: integrity,
+      downloadIntegrity: integrity,
+      installScripts: [],
+    };
+    const lookup = async (scope) => ({
+      ...(await env.lookup(scope)),
+      productionBefore: 'a'.repeat(64),
+      productionAfter: 'a'.repeat(64),
+      actorId: 49699333,
+      updateScope: 'development',
+      updateType: 'patch',
+      artifacts: [artifact],
+      dependabotMetadata: true,
+      integrityVerified: true,
+      releaseAge: true,
+      audit: true,
+      socket: true,
+      lifecycle: true,
+      productionClosureUnchanged: true,
+    });
+    const receipts = { validation: await captureValidation({ ...env, kind: 'validation' }) };
+    const evaluate = () => evaluateAdmissionEvent({ event, github, keys, receipts });
+    assert.equal((await evaluate()).eligible, false);
+    receipts.supply = await captureValidation({
+      ...env,
+      lookup,
+      key: wrongKeys.privateKey,
+      kind: 'supply-chain',
+    });
+    const result = await evaluate();
+    assert.equal(result.tier, 0, result.reason);
+    assert.equal(result.eligible, true);
+    artifact.packageId = 'other@1.0.1';
+    await assert.rejects(
+      captureValidation({ ...env, lookup, key: wrongKeys.privateKey, kind: 'supply-chain' }),
+      /inventory mismatch/
+    );
+    artifact.packageId = 'prettier@1.0.1';
+    artifact.installScripts.push('postinstall');
+    await assert.rejects(
+      captureValidation({ ...env, lookup, key: wrongKeys.privateKey, kind: 'supply-chain' }),
+      /Incomplete/
+    );
+    receipts.supply = receipts.validation;
+    assert.equal((await evaluate()).eligible, false);
   }));

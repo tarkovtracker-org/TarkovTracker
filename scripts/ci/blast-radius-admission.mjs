@@ -15,7 +15,7 @@ const noAdmission = (reason) => ({
   eligible: false,
   reason,
 });
-function signedReceipt(envelope, key, kind) {
+export function signedReceipt(envelope, key, kind) {
   if (!envelope || !key) return null;
   try {
     return verifiedRecord(envelope, key, kind);
@@ -226,7 +226,7 @@ async function finalDecision(github, params, pr, evaluation, target, group) {
   const finalReviews = await githubReviews(github, params);
   if (evaluation.snapshot !== JSON.stringify(finalReviews))
     return noAdmission('Review state changed during admission');
-  return { ...evaluation.decision, ...target };
+  return { ...evaluation.decision, ...target, head: pr.head.sha };
 }
 async function reviewState(github, params, pr, scope, keys, receipts, verifiers) {
   const [reviews, dependencies, proof] = await Promise.all([

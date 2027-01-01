@@ -8,6 +8,7 @@ const inputs = [
   'review-admission-attestation.mjs',
   'review-admission-issuer.mjs',
   'blast-radius-admission.mjs',
+  'blast-radius-runtime.mjs',
   'blast-radius-audit.mjs',
   'blast-radius-controller.mjs',
   'blast-radius-dependencies.mjs',

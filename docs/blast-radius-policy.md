@@ -24,7 +24,7 @@ validates integration with current main.
 
 ## Trust and approval
 
-The production caller of `shadowAdmission` must load the classifier and its single path-to-tier configuration from
+The protected caller of `evaluateAdmissionEvent` must load the classifier and its single path-to-tier configuration from
 trusted main. It obtains the PR identity, immutable head, base and complete Git diff from trusted
 GitHub metadata and Git objects. The PR branch supplies file contents as data. A single owned configuration defines protected execution and data paths. TypeScript and Vue parsers
 loaded from the trusted base compare effects in changed syntax. The incoming PR contributes bytes,
@@ -86,6 +86,37 @@ The ref suffix alone cannot establish membership. A missing group, different bas
 integration tree fails closed. Verify the queue ref format and event transport in shadow mode
 before rollout. The offline fixtures use disposable Git histories and ephemeral signing keys.
 
+### Protected event entry point
+
+Use `scripts/ci/blast-radius-runtime.mjs` from the protected controller. The lower-level
+`shadowAdmission` takes injected verifiers for tests. Never expose those verifiers as event inputs.
+
+1. On review submission call `captureReview` with the authenticated event number, base, head and
+   kind. Native events supply the GitHub review ID. Agent events use the orchestrator's private
+   job lookup. Persist the signed result under the original scope. Never regenerate a prior
+   approval with a new context. A dismissal requires immediate re-evaluation.
+2. Call `captureValidation` for validation and, when applicable, supply-chain evidence. Read
+   the protected publisher's own records by immutable scope. Each record includes the exact CI
+   run ID, attempt, preview status ID and issuance and expiry times in Unix milliseconds.
+   Receipts expire within ten minutes and must be refreshed from source evidence for queue entry.
+   Use separate signing authorities for validation, supply, session and native receipts. Keep
+   private keys and lookup access outside the evaluation process.
+3. Call `evaluateAdmissionEvent` with authenticated GitHub access, the event, pinned public keys
+   and stored receipts. Use phase `pre-enqueue` and the PR head as target before queueing.
+   For `merge-group` include the original group and use its integration SHA as target. The
+   evaluator reads the latest CI run and attempt, its CI Result job and the head's latest Preview
+   Result. It checks unresolved threads and repeats admission before returning. Only a positive
+   result for the requested phase and target can advance that phase. Labels are informational.
+4. A protected supply report must cover all newly added lock packages by identity and SHA-512.
+   Verify registry and downloaded bytes independently, enumerate install scripts, and compute
+   production closure digests in the trusted producer. The issuer compares the complete inventory
+   and both closure digests. Socket, release age, audit and authenticated update metadata must
+   also pass. The trusted report producer remains a deployment prerequisite.
+
+Run `node --test scripts/workflow-tests/blast-radius-admission.mjs` with the repository's Node
+version to exercise these interfaces using ephemeral keys, real Git objects and mocked APIs.
+This test cannot certify deployed key custody, provider identity or live event delivery.
+
 ## Merge-risk triage
 
 Score the reviewed head on one short reason and its residual blast radius. Use half points when
@@ -127,8 +158,7 @@ The draft adapter requires the authenticated same-repository Dependabot account,
 patch/minor change limited to existing development dependencies, and the existing strict lockfile
 comparison. It additionally requires trusted evidence bound to the same base and head for release
 age, dependency audit, Socket, authenticated update metadata, integrity, lifecycle scripts and an unchanged production dependency closure. The proof must also bind the repository ID and PR number.
-The combined issuer is unavailable today. Until it exists, the draft cannot grant a dependency
-exemption. Security checks continue to fail closed on ambiguous integrity, peer or package metadata.
+Without authenticated producer records and configured issuer keys the adapter denies the dependency exemption. Security checks continue to fail closed on ambiguous integrity, peer or package metadata.
 
 1. Review the replay and false holds. Add reviewed positive fixtures before expanding covered
    application and presentation shapes. Treat effect analysis as a triage signal and

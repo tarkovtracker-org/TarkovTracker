@@ -374,3 +374,13 @@ export function safeLockfileChange(before, after) {
     return false;
   }
 }
+// Read-only inventory for the shadow controller. Eligibility still requires safeLockfileChange.
+export function addedLockArtifacts(before, after) {
+  const previous = records(sections(before).packages);
+  const next = records(sections(after).packages);
+  return changedRecords(previous, next).added.map(([key, body]) => {
+    integrityMetadata(body);
+    const integrity = /^ {4}resolution: \{integrity: (sha512-[a-zA-Z0-9+/=]+)\}$/m.exec(body)[1];
+    return [key, integrity];
+  });
+}
