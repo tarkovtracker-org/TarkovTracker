@@ -293,11 +293,14 @@ const archivePrestigeRun = async (
 // ============================================================================
 const tarkovGetters = {
   ...getters,
-  effectiveTraders: (state: UserState) =>
-    effectiveTraderStanding(
+  effectiveTraders: (state: UserState) => {
+    const metadata = useMetadataStore();
+    return effectiveTraderStanding(
       state[state.currentGameMode],
-      traderCatalogForMode(useMetadataStore(), state.currentGameMode)
-    ),
+      traderCatalogForMode(metadata, state.currentGameMode),
+      metadata.editions.find(({ value }) => value === state.gameEdition)
+    );
+  },
   getTraderLevel(this: {
     effectiveTraders: UserProgressData['traders'];
   }): (traderId: string) => number {

@@ -116,7 +116,7 @@ const canRetainTraderRequirement = (
 ): boolean => {
   if (!hasTraderRequirement(requirement)) return true;
   const standing = options.traders[requirement.trader.id];
-  // Never revoke saved upgrades based on a fallback while the current mode's catalog loads.
+  // Never revoke saved upgrades based on a fallback while the trader or edition catalog loads.
   if (options.preserveUnresolvedTraderStanding && isUnresolvedStanding(requirement, standing))
     return true;
   return meetsTraderRequirement(requirement, standing, true);
@@ -433,6 +433,7 @@ export const notifyHideoutPrereqEnforcement = (removedCount: number) => {
 };
 const buildCheckOptions = (
   context: HideoutEnforcementContext,
+  edition: GameEdition | undefined,
   preserveUnresolved: boolean
 ): HideoutCheckOptions => {
   const { currentData, metadataStore, mode, options } = context;
@@ -443,9 +444,10 @@ const buildCheckOptions = (
     skills: computeTotalSkills(currentData, metadataStore.tasks, skillKeyAliases),
     skillKeyAliases,
     traders: options.requireTraderLoyalty
-      ? effectiveTraderStanding(currentData, traderCatalog)
+      ? effectiveTraderStanding(currentData, traderCatalog, edition)
       : {},
-    preserveUnresolvedTraderStanding: preserveUnresolved && !traderCatalog,
+    preserveUnresolvedTraderStanding:
+      preserveUnresolved && !(traderCatalog && metadataStore.editions.length),
   };
 };
 const resolveValidationResult = (
@@ -455,7 +457,7 @@ const resolveValidationResult = (
 ) => {
   const { completedModuleIds, metadataStore, modules, stations } = context;
   const edition = metadataStore.editions.find((entry) => entry.value === gameEdition);
-  const checkOptions = buildCheckOptions(context, preserveUnresolved);
+  const checkOptions = buildCheckOptions(context, edition, preserveUnresolved);
   const { validModules, stationLevels } = resolveValidHideoutModules(modules, stations, {
     completedModuleIds,
     edition,

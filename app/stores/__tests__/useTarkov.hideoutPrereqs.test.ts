@@ -57,6 +57,50 @@ describe('useTarkovStore hideout skill prerequisites', () => {
       },
     ] as GameEdition[];
   });
+  describe('edition starting reputation', () => {
+    const setupReputationGate = () => {
+      const metadata = useMetadataStore();
+      const level = metadata.hideoutStations[0]!.levels[0]!;
+      level.skillRequirements = [];
+      level.traderRequirements = [
+        {
+          id: 'rep-req',
+          trader: { id: 'prapor-id' },
+          requirementType: 'reputation',
+          compareMethod: '>=',
+          value: 0.2,
+        },
+      ] as typeof level.traderRequirements;
+      metadata.traders = [
+        { id: 'prapor-id', name: 'Prapor', normalizedName: 'prapor' },
+      ] as Trader[];
+      metadata.tasksCoreGameMode = 'pvp';
+      metadata.tasksRewardsGameMode = 'pvp';
+      metadata.editions = [
+        ...metadata.editions,
+        { ...metadata.editions[0]!, id: 'both', value: 6, traderRepBonus: { prapor: 0.2 } },
+      ];
+      return { level, metadata, store: useTarkovStore() };
+    };
+    it('applies to displayed standing and hideout requirements for the owned edition', () => {
+      const { level, store } = setupReputationGate();
+      const draft = { moduleIds: [level.id], questIds: [] };
+      store.setGameEdition(1);
+      expect(store.getTraderReputation('prapor-id')).toBe(0);
+      expect(previewBlockedHideoutTiers(store, draft)).toEqual([level.id]);
+      store.setGameEdition(6);
+      expect(store.getTraderReputation('prapor-id')).toBe(0.2);
+      expect(previewBlockedHideoutTiers(store, draft)).toEqual([]);
+    });
+    it('keeps a built upgrade while the edition catalog is unavailable', () => {
+      const { level, metadata, store } = setupReputationGate();
+      store.setGameEdition(6);
+      store.setHideoutModuleComplete(level.id);
+      metadata.editions = [];
+      expect(store.enforceHideoutPrereqsNow()).toBe(0);
+      expect(store.isHideoutModuleComplete(level.id)).toBe(true);
+    });
+  });
   it('previews blocked tiers and planned quest rewards without changing saved progress', () => {
     const metadata = useMetadataStore();
     const quest = metadata.tasks[0]!;

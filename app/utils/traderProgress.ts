@@ -1,7 +1,7 @@
 import { TRADERS_WITHOUT_LOYALTY_LEVELS, type GameMode } from '@/utils/constants';
 import { isTaskComplete } from '@/utils/taskStatus';
 import type { TaskCompletion, TraderProgress, UserProgressData } from '@/types/progress';
-import type { Task, Trader } from '@/types/tarkov';
+import type { GameEdition, Task, Trader } from '@/types/tarkov';
 type StandingCatalog = { tasks: Task[]; traders: Trader[] };
 type StandingMetadata = StandingCatalog & {
   tasksCoreGameMode: GameMode | null;
@@ -121,9 +121,22 @@ const effectiveLoyalty = (
   if (saved?.resumeOnEligibility) return Math.max(manual, earnedLoyalty(trader, level, reputation));
   return usesAutomaticTraderLoyalty(saved) ? earnedLoyalty(trader, level, reputation) : manual;
 };
+/** Recorded reputation is absolute and already includes the bonus; a loyalty-only edit is not. */
+const hasRecordedReputation = (saved: TraderProgress | undefined) =>
+  Boolean(saved && (!saved.reputationCheckpoint || saved.reputationCheckpoint.manual));
+const baseReputation = (
+  saved: TraderProgress | undefined,
+  trader: Trader,
+  edition: GameEdition | undefined
+) => {
+  const reputation = saved?.reputation ?? 0;
+  if (hasRecordedReputation(saved)) return reputation;
+  return reputation + (edition?.traderRepBonus?.[trader.normalizedName ?? ''] ?? 0);
+};
 export function effectiveTraderStanding(
   progress: UserProgressData,
-  catalog?: StandingCatalog
+  catalog?: StandingCatalog,
+  edition?: GameEdition
 ): UserProgressData['traders'] {
   if (!catalog) return progress.traders;
   const deltas = rewardDeltas(progress, catalog.tasks);
@@ -131,7 +144,7 @@ export function effectiveTraderStanding(
   for (const trader of catalog.traders) {
     const saved = progress.traders[trader.id];
     const delta = hasQuestBaseline(saved) ? (deltas.get(trader.id) ?? 0) : 0;
-    const reputation = Number(((saved?.reputation ?? 0) + delta).toFixed(6));
+    const reputation = Number((baseReputation(saved, trader, edition) + delta).toFixed(6));
     result[trader.id] = {
       reputation,
       level: effectiveLoyalty(saved, trader, progress.level, reputation),
