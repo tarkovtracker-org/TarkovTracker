@@ -1057,7 +1057,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     });
   });
   it.each(['pvp', 'pve', 'seasonal'] as const)(
-    'shows the same effective standing and task gates in own and shared %s profiles',
+    'shows effective standing in own and shared %s profiles and gates own tasks',
     async (mode) => {
       const trader = {
         id: 'prapor',
@@ -1113,6 +1113,10 @@ describe('ProfileProgression storyline chapter toggle', () => {
       ]);
       await own.get('[data-testid="select-tasks-tab"]').trigger('click');
       expect(own.get('[data-task="gated"]').attributes('data-locked')).toBe('false');
+      profileTraderRewardsReady.value = false;
+      await flushPromises();
+      expect(own.get('[data-task="gated"]').attributes('data-locked')).toBe('true');
+      profileTraderRewardsReady.value = true;
       own.unmount();
       routeState.params = { userId: '11111111-1111-4111-8111-111111111111', mode };
       // The viewer's standing must not leak into another person's profile.
@@ -1128,8 +1132,6 @@ describe('ProfileProgression storyline chapter toggle', () => {
           expect.objectContaining({ id: 'prapor', level: 2, reputation: 0.35 }),
         ])
       );
-      await shared.get('[data-testid="select-tasks-tab"]').trigger('click');
-      expect(shared.get('[data-task="gated"]').attributes('data-locked')).toBe('false');
       profileTraderRewardsReady.value = false;
       await flushPromises();
       expect(shared.getComponent(ProfileTabPanel).props('traderStandings')).toEqual([

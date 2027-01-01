@@ -205,7 +205,8 @@ const profileCatalog = async <T>(
   type: CacheType,
   mode: string,
   language: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  validate?: (data: T) => Promise<void>
 ): Promise<{ data: T }> => {
   await getPromiseStore(owner).cachePurgePromise;
   const cacheGeneration = owner.getCachePurgeGeneration();
@@ -216,6 +217,7 @@ const profileCatalog = async <T>(
     try {
       if (!cacheableProfileCatalog(type, cached))
         throw new TypeError('Invalid cached profile catalog');
+      await validate?.(cached);
       const localized = await localizeMetadata(owner, cached, language, signal);
       if (cacheGeneration === owner.getCachePurgeGeneration()) return { data: localized };
     } catch (error) {
@@ -232,6 +234,8 @@ const profileCatalog = async <T>(
     language,
     signal,
   });
+  await validate?.(response.data);
+  signal.throwIfAborted();
   if (cacheableProfileCatalog(type, response.data) && canWrite()) {
     const ttl = ['editions', 'hideout'].includes(type) ? 60 * 60 * 1000 : CACHE_CONFIG.DEFAULT_TTL;
     void setCachedData(type, networkKey, 'en', response.data, ttl, canWrite).catch((error) =>
@@ -261,23 +265,23 @@ const loadProfileCatalogs = async (
     lang,
     signal
   );
-  const rewardsRequest = coreRequest.then(async (core) => {
-    if (!core.data.traders?.length) return undefined;
-    const response = await profileCatalog<TarkovTaskRewardsQueryResult>(
-      owner,
-      'tasks-rewards',
-      mode,
-      lang,
-      signal
-    );
-    if (!validCachedProfileTasks(response?.data?.tasks))
-      throw new Error('Invalid trader reward catalog');
-    const rewards = indexTaskUpdates(response.data.tasks).byId;
+  // Start the rewards fetch alongside core, but validate coverage before using or caching it.
+  const validateRewards = async (data: TarkovTaskRewardsQueryResult) => {
+    const core = await coreRequest;
+    if (!validCachedProfileTasks(data?.tasks)) throw new Error('Invalid trader reward catalog');
+    const rewards = indexTaskUpdates(data.tasks).byId;
     if (core.data.tasks.some((task) => !rewards.has(task.id))) {
       throw new Error('Incomplete trader reward catalog');
     }
-    return rewards;
-  });
+  };
+  const rewardsRequest = profileCatalog<TarkovTaskRewardsQueryResult>(
+    owner,
+    'tasks-rewards',
+    mode,
+    lang,
+    signal,
+    validateRewards
+  ).then((response) => indexTaskUpdates(response.data.tasks).byId);
   const [
     coreResult,
     objectivesResult,
@@ -301,7 +305,8 @@ const loadProfileCatalogs = async (
   ]);
   const core = requiredResult(coreResult);
   const normalized = mergeProfileTasks(core, requiredResult(objectivesResult));
-  const rewards = optionalResult(rewardsResult);
+  const hasTraders = Boolean(core.data.traders?.length);
+  const rewards = hasTraders ? optionalResult(rewardsResult) : undefined;
   const tasks = rewards
     ? mergeTaskUpdates(normalized.tasks, rewards, withRewardUpdate).tasks
     : normalized.tasks;
@@ -320,7 +325,7 @@ const loadProfileCatalogs = async (
       editionsResult,
       prestigeResult,
       hideoutResult,
-      rewardsResult,
+      ...(hasTraders ? [rewardsResult] : []),
     ]),
   };
 };
