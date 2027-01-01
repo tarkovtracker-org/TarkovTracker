@@ -9,15 +9,27 @@
           </h2>
           <div v-if="mode" class="flex flex-wrap items-center gap-2">
             <UBadge :color="GAME_MODE_UI[currentMode].color" variant="subtle">
-              {{ t('page.team.card.teaminvite.tracking_mode', { mode: currentLabel }) }}
+              {{
+                t(
+                  'page.team.card.teaminvite.tracking_mode',
+                  { mode: currentLabel },
+                  'Tracking: {mode}'
+                )
+              }}
             </UBadge>
             <UIcon v-if="differentMode" name="i-mdi-arrow-right" class="text-muted size-4" />
             <UBadge v-if="differentMode" :color="GAME_MODE_UI[mode].color" variant="subtle">
-              {{ t('page.team.card.teaminvite.team_mode', { mode: modeLabel }) }}
+              {{ t('page.team.card.teaminvite.team_mode', { mode: modeLabel }, 'Team: {mode}') }}
             </UBadge>
           </div>
           <p v-if="differentMode" class="text-muted text-sm">
-            {{ t('page.team.card.teaminvite.switch_description', { mode: modeLabel }) }}
+            {{
+              t(
+                'page.team.card.teaminvite.switch_description',
+                { mode: modeLabel },
+                'Switch to {mode} to track alongside your teammates. Your existing progress stays in its own mode.'
+              )
+            }}
           </p>
         </div>
       </div>
@@ -25,8 +37,8 @@
         <UButton color="neutral" variant="outline" :disabled="busy" @click="emit('decline')">
           {{
             joined
-              ? t('page.team.card.teaminvite.stay_mode', { mode: currentLabel })
-              : t('page.team.card.teaminvite.decline')
+              ? t('page.team.card.teaminvite.stay_mode', { mode: currentLabel }, 'Stay in {mode}')
+              : t('page.team.card.teaminvite.decline', 'Decline')
           }}
         </UButton>
         <UButton color="primary" :loading="busy" :disabled="busy" @click="emit('accept')">
@@ -50,17 +62,34 @@
   const modeLabel = computed(() => (props.mode ? t(getGameModeLabel(props.mode)) : ''));
   const differentMode = computed(() => Boolean(props.mode && props.mode !== props.currentMode));
   const title = computed(() => {
-    if (props.joined) return t('page.team.card.teaminvite.joined_mode', { mode: modeLabel.value });
+    if (props.joined)
+      return t(
+        'page.team.card.teaminvite.joined_mode',
+        { mode: modeLabel.value },
+        "You're a member of a {mode} team"
+      );
     return props.mode
-      ? t('page.team.card.teaminvite.invited_mode', { mode: modeLabel.value })
-      : t('page.team.card.teaminvite.description');
+      ? t('page.team.card.teaminvite.invited_mode', { mode: modeLabel.value }, 'Join a {mode} team')
+      : t(
+          'page.team.card.teaminvite.description',
+          'You have received an invite to a TarkovTracker team'
+        );
   });
   const action = computed(() => {
-    if (props.joined) return t('page.team.card.teaminvite.switch_mode', { mode: modeLabel.value });
+    if (props.joined)
+      return t(
+        'page.team.card.teaminvite.switch_mode',
+        { mode: modeLabel.value },
+        'Switch to {mode}'
+      );
     if (differentMode.value)
-      return t('page.team.card.teaminvite.switch_and_join', { mode: modeLabel.value });
+      return t(
+        'page.team.card.teaminvite.switch_and_join',
+        { mode: modeLabel.value },
+        'Switch to {mode} and join'
+      );
     return props.mode
-      ? t('page.team.card.teaminvite.join_mode', { mode: modeLabel.value })
-      : t('common.accept');
+      ? t('page.team.card.teaminvite.join_mode', { mode: modeLabel.value }, 'Join the {mode} team')
+      : t('common.accept', 'Accept');
   });
 </script>

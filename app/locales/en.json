@@ -2584,7 +2584,7 @@
           "team_mode": "Team: {mode}",
           "switch_description": "Switch to {mode} to track alongside your teammates. Your existing progress stays in its own mode.",
           "switch_and_join": "Switch to {mode} and join",
-          "join_mode": "Join {mode} team",
+          "join_mode": "Join the {mode} team",
           "switch_mode": "Switch to {mode}",
           "stay_mode": "Stay in {mode}",
           "decline": "Decline"
