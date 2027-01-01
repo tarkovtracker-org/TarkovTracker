@@ -133,7 +133,7 @@ journalctl --user -u tarkovtracker-leaderboard-staging.service -f
 ```
 
 `event=profile_pull` includes the mode and counts for attempts, saves, and
-deferred profiles, and `near_index` counts accepted profiles within the timestamp tolerance. `event=upstream_cooldown` includes the HTTP status and retry
+deferred profiles, and `near_index` counts accepted profiles whose source timestamp trails the index within the tolerance. `event=upstream_cooldown` includes the HTTP status and retry
 deadline as Unix seconds. `event=host_deferred` records the disk and I/O readings.
 
 ## Snapshot storage
