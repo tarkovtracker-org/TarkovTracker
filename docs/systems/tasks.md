@@ -401,6 +401,13 @@ progress and ignores superseded requests. Required core/objective failures are f
 edition, prestige and story failures can stay partial. Edition/story validation is independent.
 Profile objective normalization keeps task-qualified IDs authoritative without writes.
 
+Public and private profile trader standings and task gates both use
+`effectiveTraderStanding` from `app/utils/traderProgress.ts`, the same calculation as
+the personal trader pages and map eligibility. Profiles load their viewed mode's quest
+rewards through the existing mode-keyed cache, merge only the reward fields, and compute
+standing once for both consumers. An incomplete reward catalog falls back to recorded
+standing; no progress is saved or copied from the viewer's active mode.
+
 Explicit story-objective trader unlocks apply to all tasks for that trader. Resolve only a
 unique objective placement and a unique same-name chapter trader when no ID is supplied.
 Exact objective completion or the tutorial baseline opens it. Chapter summaries, standing,

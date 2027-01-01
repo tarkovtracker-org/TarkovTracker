@@ -243,6 +243,7 @@
   import { buildTaskEvaluations } from '@/utils/tasks/availability';
   import { getCompletionFlags, isTaskActive, type RawTaskCompletion } from '@/utils/taskStatus';
   import { filterTasksByTypeSettings, type TaskTypeFilterOptions } from '@/utils/taskTypeFilters';
+  import { effectiveTraderStanding } from '@/utils/traderProgress';
   import type { OperatorCardPayload } from '@/features/profile/profileCardCanvas';
   import type { ProgressStripTile } from '@/features/profile/ProfileProgressStrip.vue';
   import type {
@@ -724,6 +725,19 @@
   const profileGameEdition = computed(() =>
     isViewingSharedProfile.value ? (sharedProfileEdition.value ?? 1) : tarkovStore.getGameEdition()
   );
+  const profileEffectiveTraders = computed(() => {
+    // The viewed profile may not use the viewer's active game mode or edition.
+    const editions =
+      profileEditions.value.length || selectedMode.value !== tarkovStore.getCurrentGameMode()
+        ? profileEditions.value
+        : effectiveEditions.value;
+    const edition = editions.find(({ value }) => value === profileGameEdition.value);
+    const catalog = metadataResult.traderRewardsReady.value
+      ? { tasks: profileTasks.value, traders: profileTraders.value }
+      : undefined;
+    // A failed or incomplete reward catalog is not evidence that calculated loyalty fell.
+    return effectiveTraderStanding(modeData.value, catalog, edition);
+  });
   const editionLabel = computed(() => {
     const match = effectiveEditions.value.find(
       (edition) => edition.value === profileGameEdition.value
@@ -856,7 +870,7 @@
             faction: modeFaction.value,
             completions: taskCompletions.value,
             confirmations: modeData.value.taskAvailability ?? {},
-            traders: modeData.value.traders ?? {},
+            traders: profileEffectiveTraders.value,
             prestigeLevel: modeData.value.prestigeLevel,
             storyCatalog: profileChapters.value,
             storyChapters: effectiveStoryProgress(
@@ -1210,7 +1224,7 @@
     )
   );
   const traderStandings = computed(() =>
-    buildTraderStandings(profileTraders.value, modeData.value.traders)
+    buildTraderStandings(profileTraders.value, profileEffectiveTraders.value)
   );
   const operatorSummaryLine = computed(() =>
     buildOperatorSummaryLine(

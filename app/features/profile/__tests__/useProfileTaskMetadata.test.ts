@@ -39,12 +39,132 @@ afterEach(() => {
   localStorage.clear();
 });
 describe('profile mode metadata', () => {
+  it.each([true, false])(
+    'loads the selected mode reward catalog only once and handles completeness=%s',
+    async (complete) => {
+      const core = {
+        tasks: [{ id: 'task', name: 'Task' }],
+        maps: [],
+        traders: [{ id: 'trader', name: 'Trader' }],
+      };
+      const rewards = {
+        tasks: complete
+          ? [
+              {
+                id: 'task',
+                finishRewards: { traderStanding: [{ trader: { id: 'trader' }, standing: 0.2 }] },
+              },
+            ]
+          : [],
+      };
+      const catalogByType = {
+        'tasks-core': core,
+        'tasks-objectives': { tasks: [{ id: 'task', objectives: [] }] },
+        'tasks-rewards': rewards,
+        editions: { editions: [], storyChapters: [] },
+        prestige: { prestige: [] },
+        hideout: { hideoutStations: [] },
+      } as Record<string, unknown>;
+      vi.mocked(cache.getCachedData).mockImplementation(
+        async (type) => catalogByType[type] as never
+      );
+      const fetch = vi.fn(async () => ({ data: rewards }));
+      vi.stubGlobal('$fetch', fetch);
+      const scope = effectScope();
+      const result = scope.run(() => useProfileTaskMetadata(ref<GameMode>('seasonal'), ref('en')))!;
+      await vi.waitFor(() => expect(result.loading.value).toBe(false));
+      expect(cache.getCachedData).toHaveBeenCalledWith(
+        'tasks-rewards',
+        'neutral-v1-pvp-season',
+        'en'
+      );
+      expect(
+        vi.mocked(cache.getCachedData).mock.calls.filter(([type]) => type === 'tasks-rewards')
+      ).toHaveLength(1);
+      expect(fetch.mock.calls).toHaveLength(complete ? 0 : 1);
+      expect(
+        vi.mocked(cache.setCachedData).mock.calls.filter(([type]) => type === 'tasks-rewards')
+      ).toHaveLength(0);
+      expect(result.traderRewardsReady.value).toBe(complete);
+      expect(result.tasks.value[0]?.finishRewards?.traderStanding?.[0]?.standing).toBe(
+        complete ? 0.2 : undefined
+      );
+      expect(result.error.value?.message).toBe(
+        complete ? undefined : 'Incomplete trader reward catalog'
+      );
+      scope.stop();
+    }
+  );
+  it('starts cold rewards alongside core but waits for complete coverage before caching', async () => {
+    const pending = createDeferred<object>();
+    const rewards = { tasks: [{ id: 'task', finishRewards: { traderStanding: [] } }] };
+    const fetch = vi.fn(async (url: string) => {
+      if (url.endsWith('/tasks-core')) return pending.promise;
+      if (url.endsWith('/tasks-rewards')) return { data: rewards };
+      if (url.endsWith('/tasks-objectives')) return { data: { tasks: [] } };
+      if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
+      if (url.endsWith('/prestige')) return { data: { prestige: [] } };
+      return { data: { editions: [], storyChapters: [] } };
+    });
+    vi.stubGlobal('$fetch', fetch);
+    const scope = effectScope();
+    const result = scope.run(() => useProfileTaskMetadata(ref<GameMode>('pvp'), ref('en')))!;
+    await vi.waitFor(() =>
+      expect(fetch.mock.calls.some(([url]) => url.endsWith('/tasks-rewards'))).toBe(true)
+    );
+    expect(cache.setCachedData).not.toHaveBeenCalledWith(
+      'tasks-rewards',
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything()
+    );
+    pending.resolve({ data: { tasks: [{ id: 'task' }], maps: [], traders: [{ id: 'trader' }] } });
+    await vi.waitFor(() => expect(result.traderRewardsReady.value).toBe(true));
+    expect(cache.setCachedData).toHaveBeenCalledWith(
+      'tasks-rewards',
+      'neutral-v1-regular',
+      'en',
+      rewards,
+      expect.any(Number),
+      expect.any(Function)
+    );
+    scope.stop();
+  });
+  it('refreshes an incomplete cached reward catalog before using a complete replacement', async () => {
+    vi.mocked(cache.getCachedData).mockImplementation(async (type) => {
+      if (type === 'tasks-core')
+        return { tasks: [{ id: 'task' }], maps: [], traders: [{ id: 'trader' }] } as never;
+      if (type === 'tasks-objectives' || type === 'tasks-rewards') return { tasks: [] } as never;
+      if (type === 'prestige') return { prestige: [] } as never;
+      if (type === 'hideout') return { hideoutStations: [] } as never;
+      return { editions: [], storyChapters: [] } as never;
+    });
+    const rewards = { tasks: [{ id: 'task', finishRewards: { traderStanding: [] } }] };
+    const fetch = vi.fn(async () => ({ data: rewards }));
+    vi.stubGlobal('$fetch', fetch);
+    const scope = effectScope();
+    const result = scope.run(() => useProfileTaskMetadata(ref<GameMode>('pvp'), ref('en')))!;
+    await vi.waitFor(() => expect(result.traderRewardsReady.value).toBe(true));
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(cache.setCachedData).toHaveBeenCalledWith(
+      'tasks-rewards',
+      'neutral-v1-regular',
+      'en',
+      rewards,
+      expect.any(Number),
+      expect.any(Function)
+    );
+    scope.stop();
+  });
   it('fences a profile objective cache read that crosses a purge and writes only the current key', async () => {
     const purge = '2026-11-18T13:00:00Z';
     const scopedKey = `neutral-v2-regular-${Date.parse(purge)}`;
     const staleRead = createDeferred<unknown>();
     const fresh = { tasks: [{ id: 'task', objectives: [{ id: 'fresh' }] }] };
     vi.mocked(cache.getCachedData).mockImplementation(async (type, key) => {
+      if (type === 'tasks-rewards') return { tasks: [{ id: 'task' }] } as never;
       if (type === 'tasks-core')
         return { tasks: [{ id: 'task', name: 'Task' }], maps: [], traders: [] } as never;
       if (type === 'tasks-objectives')
@@ -104,6 +224,7 @@ describe('profile mode metadata', () => {
     const staleResponse = createDeferred<unknown>();
     const fresh = { tasks: [{ id: 'task', objectives: [{ id: 'fresh' }] }] };
     vi.mocked(cache.getCachedData).mockImplementation(async (type, key) => {
+      if (type === 'tasks-rewards') return { tasks: [{ id: 'task' }] } as never;
       if (type === 'tasks-core')
         return { tasks: [{ id: 'task', name: 'Task' }], maps: [], traders: [] } as never;
       if (type === 'tasks-objectives') return (key === scopedKey ? fresh : null) as never;
@@ -150,6 +271,7 @@ describe('profile mode metadata', () => {
     localStorage.setItem(STORAGE_KEYS.cachePurgeAt, purge);
     const key = `neutral-v2-regular-${Date.parse(purge)}`;
     vi.mocked(cache.getCachedData).mockImplementation(async (type, requested) => {
+      if (type === 'tasks-rewards') return { tasks: [{ id: 'task' }] } as never;
       if (type === 'tasks-core')
         return { tasks: [{ id: 'task', name: 'Task' }], maps: [], traders: [] } as never;
       if (type === 'tasks-objectives')
@@ -335,6 +457,7 @@ describe('profile mode metadata', () => {
       expect(options.query).not.toHaveProperty('lang');
       if (url.endsWith('/tasks-core'))
         return { data: { tasks: [{ id: 'task', name }], maps: [], traders: [] } };
+      if (url.endsWith('/tasks-rewards')) return { data: { tasks: [{ id: 'task' }] } };
       if (url.endsWith('/tasks-objectives')) return { data: { tasks: [] } };
       if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
       if (url.endsWith('/prestige')) return { data: { prestige: [] } };
@@ -448,6 +571,7 @@ describe('profile mode metadata', () => {
         if (type === 'hideout')
           return { hideoutStations: [{ id: 'stale', levels: [level] }] } as never;
         if (type === 'tasks-core') return { tasks: [], maps: [], traders: [] } as never;
+        if (type === 'tasks-rewards') return { tasks: [] } as never;
         if (type === 'tasks-objectives') return { tasks: [] } as never;
         if (type === 'prestige') return { prestige: [] } as never;
         return { editions: [], storyChapters: [] } as never;
@@ -705,7 +829,7 @@ it('ignores a required catalog rejection after its scope is disposed', async () 
   );
   const scope = effectScope();
   const result = scope.run(() => useProfileTaskMetadata(ref<GameMode>('pvp'), ref('en')))!;
-  await vi.waitFor(() => expect($fetch).toHaveBeenCalledTimes(5));
+  await vi.waitFor(() => expect($fetch).toHaveBeenCalledTimes(6));
   scope.stop();
   pending.reject(new Error('Old request failed'));
   await flushPromises();
