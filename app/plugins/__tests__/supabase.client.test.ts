@@ -551,6 +551,7 @@ describe('supabase plugin', () => {
   });
   it.each([
     '/team?team=team-1&code=invite-code',
+    '/team?team=team-1&code=invite-code&teamMode=pve',
     '/settings?code=invite-code',
     '/settings?discord_linked=0&code=invite-code',
     '/tasks?discord_linked=1&code=invite-code',

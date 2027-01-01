@@ -124,26 +124,57 @@ async function storedLevel(account) {
   if (error) throw new Error('Could not read disposable PvP progress: ' + error.message);
   return data?.progress_data.level ?? null;
 }
-async function joinTeam({ owner, member }) {
+async function joinTeam({ owner, member }, mode = 'pvp') {
   await owner.page.goto('/team');
+  if (mode === 'pve') {
+    await owner.page.getByRole('button', { name: /^PvP,.*Change game mode or faction/ }).click();
+    await owner.page.getByRole('button', { name: 'PvE', exact: true }).click();
+    await expect(
+      owner.page.getByRole('button', { name: /^PvE,.*Change game mode or faction/ })
+    ).toBeVisible();
+  }
   await owner.page.getByRole('button', { name: 'Create a new team' }).click();
   await expect(members(owner.page, 1)).toBeVisible();
   await owner.page.getByRole('button', { name: 'Show link' }).click();
   const inviteInput = owner.page.getByLabel('Team invite URL');
-  await expect(inviteInput).toHaveValue(/\?team=.*&code=[a-zA-Z0-9]{12}$/);
+  await expect(inviteInput).toHaveValue(
+    new RegExp('\\?team=.*&code=[a-zA-Z0-9]{12}&teamMode=' + mode + '$')
+  );
   const invite = new URL(await inviteInput.inputValue());
   expect(invite.origin).toBe(APP_ORIGIN);
   expect(invite.pathname).toBe('/team');
+  expect(invite.searchParams.get('teamMode')).toBe(mode);
+  expect(invite.searchParams.get('code')).toMatch(/^[a-zA-Z0-9]{12}$/);
   const teamId = invite.searchParams.get('team');
   expect(teamId).toMatch(/^[\da-f-]{36}$/i);
   await expect.poll(() => membership(owner, teamId)).toBe(teamId);
   await member.page.goto(invite.href);
-  await member.page.getByRole('button', { name: 'Accept', exact: true }).click();
+  await member.page
+    .getByRole('button', {
+      name: mode === 'pve' ? 'Switch to PvE and join' : 'Join the PvP team',
+      exact: true,
+    })
+    .click();
   await expect.poll(() => membership(member, teamId)).toBe(teamId);
   // Keep the owner's page open to prove the membership update is visible without a refresh.
   await expect(members(owner.page, 2)).toBeVisible();
   return teamId;
 }
+testWithTeam('joins a PvE team from PvP without moving saved progress', async ({ identities }) => {
+  const { member, owner } = identities;
+  await member.page.goto('/settings#progression');
+  await expect(member.page.locator('#progression input[name="player-level"]')).toHaveValue('1');
+  await updateLevel(member.page, 17);
+  await expect.poll(() => storedLevel(member)).toBe(17);
+  await joinTeam(identities, 'pve');
+  await expect(
+    member.page.getByRole('button', { name: /^PvE,.*Change game mode or faction/ })
+  ).toBeVisible();
+  await expect(members(owner.page, 2)).toBeVisible();
+  await expect.poll(() => storedLevel(member)).toBe(17);
+  await member.page.goto('/settings#progression');
+  await expect(member.page.locator('#progression input[name="player-level"]')).toHaveValue('1');
+});
 testWithTeam(
   'shows Factory teammate objectives and syncs popup completion without reloads',
   async ({ identities }) => {
