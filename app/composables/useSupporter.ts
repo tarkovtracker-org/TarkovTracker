@@ -311,7 +311,7 @@ export function useSupporter() {
       if (requestVersion !== subscriptionRequestVersion) return;
       void fetchStatus(userId);
     };
-    const nextChannel = client.channel(topic);
+    const nextChannel = client.channel(topic, { config: { private: true } });
     for (const table of ['supporters', 'season_pass_notifications']) {
       nextChannel.on(
         'postgres_changes',

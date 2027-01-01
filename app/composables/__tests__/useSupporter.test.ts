@@ -153,7 +153,10 @@ describe('useSupporter', () => {
     await flushPromises();
     userState.id = 'user-2';
     await flushPromises();
-    expect(mockChannel.mock.calls).toEqual([['supporters:user-1'], ['supporters:user-2']]);
+    expect(mockChannel.mock.calls).toEqual([
+      ['supporters:user-1', { config: { private: true } }],
+      ['supporters:user-2', { config: { private: true } }],
+    ]);
     first.subscribe.mock.calls[0]![0]('SUBSCRIBED');
     userState.loggedIn = false;
     await flushPromises();
