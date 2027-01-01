@@ -4,13 +4,14 @@
     :mode="joinedMode || inviteMode"
     :current-mode="currentMode"
     :joined="Boolean(joinedMode)"
-    :busy="accepting"
+    :busy="accepting || dataLoading"
     @accept="acceptInvite"
     @decline="declined = true"
   />
 </template>
 <script setup lang="ts">
   import { useEdgeFunctions } from '@/composables/api/useEdgeFunctions';
+  import { useGameModeSwitch } from '@/composables/useGameModeSwitch';
   import TeamInvitePrompt from '@/features/team/TeamInvitePrompt.vue';
   import { assertTeamMutationSucceeded, teamMutationErrorMessage } from '@/stores/team/membership';
   import {
@@ -24,6 +25,7 @@
   import type { JoinTeamResponse } from '@/types/team';
   const { systemStore } = useSystemStoreWithSupabase();
   const tarkovStore = useTarkovStore();
+  const { switchMode, dataLoading, switchModeError } = useGameModeSwitch();
   const route = useRoute();
   const toast = useToast();
   const { t } = useI18n({ useScope: 'global' });
@@ -83,6 +85,13 @@
       color: 'error',
     });
   };
+  const switchJoinedMode = async (mode: GameMode) => {
+    if (await switchMode(mode)) return;
+    // Membership already succeeded; a catalog refresh failure must not claim the join failed.
+    if (switchModeError.value) {
+      toast.add({ title: t(switchModeError.value), color: 'error' });
+    }
+  };
   const joinAndMaybeSwitch = async (teamId: string, code: string) => {
     const requestedMode = inviteMode.value;
     const requestedUser = systemStore.$state.user_id;
@@ -100,14 +109,14 @@
       requestedMode === result.team.gameMode,
       requestedMode !== currentMode.value,
     ].every(Boolean);
-    if (canSwitch) await tarkovStore.switchGameMode(requestedMode);
+    if (canSwitch) await switchJoinedMode(requestedMode);
   };
   const acceptInvite = async () => {
-    if (accepting.value || !hasInviteInUrl.value) return;
+    if (accepting.value || dataLoading.value || !hasInviteInUrl.value) return;
     accepting.value = true;
     try {
       if (joinedMode.value) {
-        await tarkovStore.switchGameMode(joinedMode.value);
+        await switchJoinedMode(joinedMode.value);
         return;
       }
       await joinAndMaybeSwitch(String(route.query.team), String(route.query.code));

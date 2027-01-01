@@ -2,13 +2,15 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
 import { logger } from '@/utils/logger';
 import type { SystemState } from '@/types/tarkov';
 import type { GameMode } from '@/utils/constants';
 const mockJoinTeam = vi.fn();
 const mockCurrentGameMode = vi.fn((): GameMode => 'pvp');
 const mockSwitchGameMode = vi.fn();
+const mockDataLoading = ref(false);
+const mockSwitchModeError = ref('');
 const mockToast = { add: vi.fn() };
 const mockRoute = reactive({
   query: { code: 'season-one-code', team: 'seasonal-team-1' } as Record<string, string>,
@@ -55,7 +57,13 @@ vi.mock('@/stores/useSystemStore', async () => {
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
     getCurrentGameMode: mockCurrentGameMode,
-    switchGameMode: mockSwitchGameMode,
+  }),
+}));
+vi.mock('@/composables/useGameModeSwitch', () => ({
+  useGameModeSwitch: () => ({
+    switchMode: mockSwitchGameMode,
+    dataLoading: mockDataLoading,
+    switchModeError: mockSwitchModeError,
   }),
 }));
 const mountInvite = async () => {
@@ -87,6 +95,9 @@ describe('TeamInvite', () => {
     mockRoute.query = { code: 'season-one-code', team: 'seasonal-team-1' };
     mockCurrentGameMode.mockReturnValue('pvp');
     mockSystemState.user_id = 'user-1';
+    mockDataLoading.value = false;
+    mockSwitchModeError.value = '';
+    mockSwitchGameMode.mockResolvedValue(true);
   });
   it('stores the joined team under the game mode returned by the team service', async () => {
     mockJoinTeam.mockResolvedValue({
@@ -176,6 +187,28 @@ describe('TeamInvite', () => {
     await flushPromises();
     expect(mockSwitchGameMode).toHaveBeenCalledExactlyOnceWith('seasonal');
     expect(mockJoinTeam).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+  it('retains the joined-mode prompt when a mode refresh fails', async () => {
+    mockRoute.query.teamMode = 'pve';
+    mockJoinTeam.mockResolvedValue({ success: true, team: { gameMode: 'pve' } });
+    mockSwitchGameMode.mockImplementationOnce(async () => {
+      mockSwitchModeError.value = 'settings.game_settings.switch_mode_fetch_failed';
+      return false;
+    });
+    const wrapper = await mountInvite();
+    await wrapper.findAll('button').at(-1)!.trigger('click');
+    await flushPromises();
+    expect(mockSystemState.pve_team_id).toBe('seasonal-team-1');
+    expect(wrapper.text()).toContain('page.team.card.teaminvite.switch_mode');
+    expect(mockToast.add).toHaveBeenCalledWith({
+      color: 'error',
+      title: 'settings.game_settings.switch_mode_fetch_failed',
+    });
+    await wrapper.findAll('button').at(-1)!.trigger('click');
+    await flushPromises();
+    expect(mockJoinTeam).toHaveBeenCalledOnce();
+    expect(mockSwitchGameMode).toHaveBeenCalledTimes(2);
     wrapper.unmount();
   });
   it('does not switch if the join is rejected', async () => {
