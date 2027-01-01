@@ -449,6 +449,13 @@ describe('device data removal', () => {
     expect(localStorage.getItem(LEGACY_STORAGE_KEYS.activityLogManual)).toBe(owned(null));
     expect(localStorage.getItem(LEGACY_STORAGE_KEYS.activityLogLastRead)).toBe(owned('user-2'));
   });
+  it('removes the owner position sharing choice and keeps another account’s', async () => {
+    localStorage.setItem(STORAGE_KEYS.teamPositionSharing, owned('user-1'));
+    expect(await removeAccountDeviceData('user-2')).toBe(true);
+    expect(localStorage.getItem(STORAGE_KEYS.teamPositionSharing)).toBe(owned('user-1'));
+    expect(await removeAccountDeviceData('user-1')).toBe(true);
+    expect(localStorage.getItem(STORAGE_KEYS.teamPositionSharing)).toBeNull();
+  });
   it('removes the owner modifier plan and preserves other plans', async () => {
     const ownerKey = seasonTwoModifiersStorageKey('user-1');
     const otherKey = seasonTwoModifiersStorageKey('user-2');

@@ -33,6 +33,10 @@ path.
   must be 12–255 characters (the client generates 12-character alphanumeric codes)
 - `app/stores/useSystemStore.ts`, `app/stores/useTeamStore.ts` — mode-specific teams and teammate
   hydration
+- `supabase/migrations/20261231200000_team_map_positions.sql` — supporter-gated private topic for
+  screenshot positions on the maps
+- `app/features/maps/composables/useAppTeamMapPositions.ts`,
+  `app/features/maps/utils/teamMapChannel.ts` — sends, receives and expires teammates' positions
 - `app/features/team/TeamDangerZone.vue`, `app/features/team/useTeamInviteLink.ts` — resolved active
   team actions and mode-scoped invite links
 
@@ -103,8 +107,8 @@ path.
   trigger legacy progress reads. The team-members endpoint returns only derived display name, level,
   and completed-task count; progress blobs never reach the client in that payload.
 - The team channel is private. Realtime authorizes a private join from `realtime.messages` RLS, and a
-  read permission alone is enough to join, so the only policy is a read policy scoped to `team:<id>`
-  for members of that team. No client write policy exists: the channel carries authoritative Postgres
+  read permission alone is enough to join, so its only policy is a read policy scoped to `team:<id>`
+  for members of that team. No client write policy covers that topic: it carries authoritative Postgres
   Changes, so `authenticated` must not be able to publish payloads to other members. Full enforcement
   would also need 'Allow public access' disabled in the project's Realtime settings, but keep it
   enabled for now: progress, supporter, membership and `useSupabaseListener` channels are still
@@ -112,6 +116,42 @@ path.
   and exchanges no messages with it. The [runbook](../runbook.md#deployment) lists what the policies
   cover and what must change before public access can be disabled. Public access is a dashboard
   setting no migration can apply.
+- Screenshot positions use a separate private topic, `team-map:<team id>:<membership hash>`, which members
+  may both read and write. `get_team_map_access` returns it only to a member of a team in which at
+  least one member has active support: a subscription including its grace period, an unexpired
+  one-time contribution or a season pass. The `realtime.messages` policies repeat that check, so a
+  client that skips the RPC is refused as well. One supporter unlocks it for the whole team, and the
+  RPC never says who that is. The migration's policies are the gate; the client only explains it.
+- Realtime caches a join until the token refreshes (about an hour), so a removed member who stays
+  connected can still read the old topic. The hash covers each member and their `joined_at`, which only the service role writes, so any join,
+  leave or kick changes it and a rejoin never brings back an earlier topic. A client
+  that sees its roster change leaves the old topic before it asks for the new one, and a sharer calls
+  `get_team_map_access` before every position it sends, so a position goes out only on the topic the
+  server just named, even when the membership event is late or lost. When that check fails, the
+  position is not sent. A viewer who missed the event stays on the old topic until its next check.
+- Sharing covers the memberships a team had when the player turned it on. A new member, or one who
+  left and returned, pauses it until the player turns it on again. The pause is saved, so that
+  person leaving again does not resume it. A membership without a `joined_at` locks the team.
+  Switching sharing off sends a withdrawal. If the channel is closed at that moment, because it is
+  moving to a new topic or offline, the withdrawal goes out when it is joined again, as long as a map
+  is still open. Switching game modes shows nobody until that mode's roster is read, so the other
+  team's members never count as newcomers. When the player's own membership
+  ends, rejoining starts with sharing off. The server returns each member's `joined_at` with the
+  topic, and a sharer checks those and not its own roster before each send, so a change it has not
+  heard about yet gets nothing. The switch stays disabled until that answer and the screen list the
+  same people, so a player whose tab missed a join has to reload before opting in. The choice is saved
+  in this browser as an owner envelope with the team, member IDs and join times. Each browser has its
+  own, and switching one off leaves the others sharing.
+- Positions are client-authored and unverified. A receiver accepts one only when the sender ID is
+  a teammate on its own screen and every field is in range, so a modified client can at most
+  impersonate such a teammate. They are never written to a table, and names come from the team
+  roster and not from the message.
+- Cached authorization is a known limit, reproduced against a local Realtime server: a removed member
+  who stays connected can still read the old topic, and can still send on it if it had sent before
+  the removal. Only a tab that has not yet moved to the new topic can receive such a message, and
+  could be shown a forged position under a current teammate's ID. Cached joins also keep relaying
+  after support lapses; the app stops at its next access check, a modified client need not. Hosted
+  Realtime has not been tested.
 - The team channel carries teammate mode-progress changes for all authorized rows; the client does
   not create one Postgres Changes channel per teammate.
 - The team channel records itself as bound only after `SUBSCRIBED`, so a silently failed join is never

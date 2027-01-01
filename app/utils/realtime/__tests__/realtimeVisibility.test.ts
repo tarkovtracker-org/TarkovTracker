@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import {
+  holdRealtimeInBackground,
   installRealtimeVisibility,
   isRealtimeSuspended,
   subscribeRealtimeChannel,
@@ -50,6 +51,56 @@ describe('Realtime background transport', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(connect).toHaveBeenCalledTimes(1);
     dispose();
+  });
+  it('stays connected for an hour while a feature holds it, then disconnects', async () => {
+    vi.useFakeTimers();
+    const { transport, dispose, visibility } = setup();
+    const release = holdRealtimeInBackground();
+    try {
+      visibility('hidden');
+      await vi.advanceTimersByTimeAsync(60 * 60_000 - 1);
+      expect(transport.disconnect).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(transport.disconnect).toHaveBeenCalledOnce();
+    } finally {
+      release();
+      dispose();
+    }
+  });
+  it('follows holds that start and end while the tab is already hidden', async () => {
+    vi.useFakeTimers();
+    const { transport, dispose, visibility } = setup();
+    visibility('hidden');
+    const release = holdRealtimeInBackground();
+    try {
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(transport.disconnect).not.toHaveBeenCalled();
+      release();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(transport.disconnect).toHaveBeenCalledOnce();
+    } finally {
+      release();
+      dispose();
+    }
+  });
+  it('returns to the short background limit once every hold is released', async () => {
+    vi.useFakeTimers();
+    const { transport, dispose, visibility } = setup();
+    const releases = [holdRealtimeInBackground(), holdRealtimeInBackground()];
+    releases[0]!();
+    releases[0]!();
+    try {
+      visibility('hidden');
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(transport.disconnect).not.toHaveBeenCalled();
+      visibility('visible');
+      releases[1]!();
+      visibility('hidden');
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(transport.disconnect).toHaveBeenCalledOnce();
+    } finally {
+      dispose();
+    }
   });
   it('recovers visibility after a failed disconnect without leaving an unhandled rejection', async () => {
     vi.useFakeTimers();

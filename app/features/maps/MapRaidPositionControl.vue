@@ -22,7 +22,9 @@
       </span>
     </button>
     <template #content>
-      <div class="w-72 max-w-[calc(100vw-2rem)] space-y-3 p-3">
+      <div
+        class="max-h-(--reka-popover-content-available-height) w-72 max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto overscroll-contain p-3"
+      >
         <div class="space-y-1.5">
           <div class="flex min-h-7 items-center justify-between gap-2">
             <p class="text-surface-100 flex items-center gap-2 text-xs font-semibold">

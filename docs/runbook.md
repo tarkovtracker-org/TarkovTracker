@@ -320,7 +320,9 @@ client. References: [settings](https://supabase.com/docs/guides/realtime/setting
 
 The `realtime.messages` policy for the private `team:<id>` topic comes from
 `20260830120000_secure_team_realtime_channels.sql`. The migration deliberately
-leaves no client INSERT policy on `realtime.messages`, so no team member can publish broadcasts.
+leaves no client INSERT policy for `team:<id>`, so no team member can publish broadcasts there. The
+only topic members can publish to is `team-map:<id>:<roster hash>`, added by
+`20261231200000_team_map_positions.sql` for [team positions](./systems/tasks.md#team-positions).
 
 The steps below are therefore mostly verification. The manual commands are a fallback for when an
 integration fails or is unavailable, not the normal path.

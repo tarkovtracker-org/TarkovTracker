@@ -8,6 +8,7 @@ import {
   useRememberedRaidFolder,
   type ScreenshotDirectory,
 } from '@/features/maps/composables/useRememberedRaidFolder';
+import { observeFolder } from '@/features/maps/utils/folderObserver';
 import {
   createRaidScreenshotProof,
   matchesRaidScreenshotProof,
@@ -38,6 +39,8 @@ type ScreenshotReceipt = Pick<RaidScreenshotHandoff, 'capturedAt' | 'proof'>;
 const screenshotIdentities = new WeakMap<RaidPosition, RaidScreenshotIdentity>();
 const POLL_INTERVAL_MS = 500;
 const LARGE_FOLDER_INTERVAL_MS = 1500;
+/** Fallback behind the game, where folder notifications normally arrive first. */
+const HIDDEN_INTERVAL_MS = 4000;
 const LARGE_FOLDER_SIZE = 1000;
 export type RaidPositionWatcherStatus =
   'unlinked' | 'paused' | 'needs_permission' | 'connecting' | 'watching' | 'error';
@@ -189,9 +192,12 @@ export function useRaidPosition() {
   let session: ScreenshotSession | null = null;
   let scanning: ScreenshotSession | null = null;
   let generation = 0;
-  let scopedMapId: string | null = null;
+  const scopedMapId = ref<string | null>(null);
   let lastMapTrigger: string | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let hiddenReaders = 0;
+  let changedDuringScan = false;
+  let stopObserving: (() => void) | undefined;
   function clearTimer() {
     clearTimeout(timer);
     timer = undefined;
@@ -213,8 +219,8 @@ export function useRaidPosition() {
     position.value = positionSince(position.value, startedAt);
   }
   function scopeToMap(mapId: string, keepCapture = false) {
-    if (scopedMapId === mapId) return;
-    scopedMapId = mapId;
+    if (scopedMapId.value === mapId) return;
+    scopedMapId.value = mapId;
     if (!keepCapture) resetPosition();
   }
   function consumeMapTrigger(trigger: string) {
@@ -226,6 +232,7 @@ export function useRaidPosition() {
     cleanup.disable();
     generation += 1;
     clearTimer();
+    endObserving();
     if (session) session.cancelled = true;
     session = null;
     status.value = 'idle';
@@ -247,11 +254,51 @@ export function useRaidPosition() {
     setError();
   }
   function schedule(current: ScreenshotSession, delay: number) {
-    if (document.hidden) return;
+    if (document.hidden && !hiddenReaders) return;
+    clearTimer();
     timer = setTimeout(() => {
       timer = undefined;
       void scan(current);
     }, delay);
+  }
+  function scheduleNext(current: ScreenshotSession) {
+    const interval = document.hidden ? HIDDEN_INTERVAL_MS : current.pollInterval;
+    schedule(current, changedDuringScan ? 0 : interval);
+    changedDuringScan = false;
+  }
+  function endObserving() {
+    stopObserving?.();
+    stopObserving = undefined;
+    changedDuringScan = false;
+  }
+  /** Scans now, or straight after the scan that is already running. */
+  function scanSoon() {
+    if (!session) return;
+    if (scanning === session) changedDuringScan = true;
+    else schedule(session, 0);
+  }
+  /** Applies a visibility change, a new folder or a new hidden reader. */
+  function refreshWatch() {
+    endObserving();
+    clearTimer();
+    if (!session) return;
+    if (document.hidden && hiddenReaders) {
+      stopObserving = observeFolder(session.directory, scanSoon);
+    }
+    scanSoon();
+  }
+  /**
+   * Keeps reading new screenshots while the game covers this tab.
+   *
+   * @returns Goes back to pausing in a hidden tab. Call it once.
+   */
+  function readWhileHidden() {
+    const change = (readers: number) => {
+      hiddenReaders += readers;
+      if (document.hidden) refreshWatch();
+    };
+    change(1);
+    return () => change(-1);
   }
   async function restoreScreenshotAt(receipt: ScreenshotReceipt, ownsHandoff: () => boolean) {
     const current = session;
@@ -273,7 +320,7 @@ export function useRaidPosition() {
       if (session === current) handleScanFailure(error, current.directory);
     } finally {
       if (scanning === current) scanning = null;
-      if (session === current) schedule(current, current.pollInterval);
+      if (session === current) scheduleNext(current);
     }
   }
   function publishCapture(current: ScreenshotSession, capture: RaidScreenshotCapture | null) {
@@ -403,7 +450,7 @@ export function useRaidPosition() {
       cancelled: false,
     };
     status.value = 'watching';
-    schedule(session, 0);
+    refreshWatch();
     if (!remember) return;
     remembered.setWatchEnabled(true);
     void remembered.remember(directory);
@@ -413,15 +460,7 @@ export function useRaidPosition() {
     if (isDirectoryError(error, 'AbortError')) stop();
     else setError();
   }
-  useEventListener(
-    () => globalThis.document,
-    'visibilitychange',
-    () => {
-      if (!session || scanning === session) return;
-      clearTimer();
-      schedule(session, 0);
-    }
-  );
+  useEventListener(() => globalThis.document, 'visibilitychange', refreshWatch);
   async function hydrateRememberedFolder() {
     const request = generation;
     const directory = await remembered.load();
@@ -459,6 +498,8 @@ export function useRaidPosition() {
     setScreenshotCleanupMapVisible: cleanup.setMapVisible,
     resetPosition,
     startRaidAt,
+    readWhileHidden,
+    scopedMapId: readonly(scopedMapId),
     scopeToMap,
     consumeMapTrigger,
     start,
@@ -477,8 +518,10 @@ export function useRaidPosition() {
 }
 export type RaidPositionSession = Omit<
   ReturnType<typeof useRaidPosition>,
-  'restoreScreenshotAt' | 'captureScreenshotProof'
+  'restoreScreenshotAt' | 'captureScreenshotProof' | 'readWhileHidden' | 'scopedMapId'
 > & {
+  /** Map the current capture belongs to when no raid map is confirmed. */
+  scopedMapId?: Readonly<Ref<string | null>>;
   confirmedMapId?: Ref<string | undefined>;
   confirmedMapName?: Ref<string | null>;
 };

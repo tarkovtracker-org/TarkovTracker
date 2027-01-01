@@ -130,7 +130,25 @@ export const logChannelSubscribeFailure = (
   return true;
 };
 const REALTIME_BACKGROUND_GRACE_MS = 60_000;
+/** Long enough for a raid played over the tab, short enough to drop a forgotten one. */
+const REALTIME_HELD_GRACE_MS = 60 * 60_000;
 const REALTIME_RESUME_RETRY_MS = 1_000;
+let backgroundHolds = 0;
+/**
+ * Keeps the shared socket open for longer while the tab is hidden.
+ *
+ * For features whose teammates still need an answer from this tab while the game covers it.
+ *
+ * @returns Releases the hold; calling it again does nothing.
+ */
+export const holdRealtimeInBackground = (): (() => void) => {
+  let held = true;
+  backgroundHolds += 1;
+  return () => {
+    if (held) backgroundHolds -= 1;
+    held = false;
+  };
+};
 type RealtimeTransport = Pick<SupabaseClient['realtime'], 'connect' | 'disconnect' | 'getChannels'>;
 type RealtimeSession = { accessToken: string; isCurrent: () => boolean };
 type SubscribeCallback = (status: `${REALTIME_SUBSCRIBE_STATES}`, error?: Error) => void;
@@ -261,6 +279,14 @@ export const installRealtimeVisibility = (
         if (leaving === pending) leaving = null;
       });
   };
+  /** Holds come and go while the tab is hidden, so they are read again every minute. */
+  const suspendWhenDue = (hiddenAt: number) => {
+    timer = setTimeout(() => {
+      const held = backgroundHolds > 0 && Date.now() - hiddenAt < REALTIME_HELD_GRACE_MS;
+      if (held) suspendWhenDue(hiddenAt);
+      else suspend();
+    }, REALTIME_BACKGROUND_GRACE_MS);
+  };
   const resumeIfSuspended = () => {
     if (suspendedTransports.has(transport)) requestResume();
   };
@@ -269,8 +295,7 @@ export const installRealtimeVisibility = (
     if (page.visibilityState === 'hidden') {
       generation += 1;
       clearTimeout(retryTimer);
-      if (!suspendedTransports.has(transport))
-        timer = setTimeout(suspend, REALTIME_BACKGROUND_GRACE_MS);
+      if (!suspendedTransports.has(transport)) suspendWhenDue(Date.now());
       return;
     }
     resumeIfSuspended();

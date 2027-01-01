@@ -29,6 +29,7 @@
   import AppInitialization from '@/components/AppInitialization.client.vue';
   import { useRouteSeo } from '@/composables/useRouteSeo';
   import { provideAppRaidPosition } from '@/features/maps/composables/useAppRaidPosition';
+  import { provideAppTeamMapPositions } from '@/features/maps/composables/useAppTeamMapPositions';
   import { listErrorTextCandidates, readErrorText } from '@/utils/errorDiagnostics';
   import { logger } from '@/utils/logger';
   const CHUNK_ERROR_PATTERNS = [
@@ -48,7 +49,7 @@
   const AUTO_RETRY_STORAGE_KEY = 'tt:auto-reload-on-asset-error';
   const AUTO_RETRY_COOLDOWN_MS = 120000;
   useRouteSeo();
-  if (import.meta.client) provideAppRaidPosition();
+  if (import.meta.client) provideAppTeamMapPositions(provideAppRaidPosition());
   const route = useRoute();
   const { locale, t } = useI18n();
   useHead(() => ({ htmlAttrs: { lang: locale.value } }));

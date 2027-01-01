@@ -859,6 +859,94 @@ describe('read-only raid position session', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(session.position.value?.x).toBe(-31.94);
   });
+  describe('behind the game while a teammate follows', () => {
+    const hide = (isHidden: boolean) => {
+      vi.mocked(Object.getOwnPropertyDescriptor(document, 'hidden')!.get!).mockReturnValue(
+        isHidden
+      );
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    };
+    const observers: { notify: () => void; disconnect: ReturnType<typeof vi.fn> }[] = [];
+    function stubObserver(observe = async () => undefined) {
+      observers.length = 0;
+      vi.stubGlobal(
+        'FileSystemObserver',
+        class {
+          observe = observe;
+          disconnect = vi.fn();
+          constructor(notify: () => void) {
+            observers.push({ notify, disconnect: this.disconnect });
+          }
+        }
+      );
+    }
+    it('reads a new screenshot as soon as the folder changes', async () => {
+      stubObserver();
+      await session.start();
+      await vi.advanceTimersByTimeAsync(0);
+      const release = session.readWhileHidden();
+      expect(observers).toHaveLength(0);
+      hide(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(observers).toHaveLength(1);
+      entries.push(fakeFile(firstName));
+      observers[0]!.notify();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(session.position.value?.x).toBe(-31.94);
+      release();
+      expect(observers[0]!.disconnect).toHaveBeenCalledOnce();
+      entries.push(fakeFile(secondName, Date.now() + 1));
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(session.position.value?.x).toBe(-31.94);
+    });
+    it('scans again when the folder changes during a scan', async () => {
+      stubObserver();
+      await session.start();
+      session.readWhileHidden();
+      hide(true);
+      await vi.advanceTimersByTimeAsync(0);
+      const gate = Promise.withResolvers<null>();
+      values.mockImplementationOnce(async function* () {
+        await gate.promise;
+        yield* [] as typeof entries;
+      });
+      observers[0]!.notify();
+      await vi.advanceTimersByTimeAsync(0);
+      entries.push(fakeFile(firstName));
+      observers[0]!.notify();
+      gate.resolve(null);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(session.position.value?.x).toBe(-31.94);
+    });
+    it.each(['missing', 'refused'])(
+      'falls back to polling when notifications are %s',
+      async (kind) => {
+        if (kind === 'refused') stubObserver(async () => Promise.reject(new Error('refused')));
+        session.readWhileHidden();
+        hide(true);
+        await session.start();
+        await vi.advanceTimersByTimeAsync(0);
+        entries.push(fakeFile(firstName));
+        await vi.advanceTimersByTimeAsync(4_000);
+        expect(session.position.value?.x).toBe(-31.94);
+      }
+    );
+    it('keeps screenshots taken behind the game when cleanup is on', async () => {
+      await session.start();
+      await session.enableScreenshotCleanup();
+      session.readWhileHidden();
+      await vi.advanceTimersByTimeAsync(60_100);
+      hide(true);
+      entries.push(fakeFile(firstName.replace('[14-32]', '[14-33]')));
+      await vi.advanceTimersByTimeAsync(4_000);
+      await plotLatest();
+      hide(false);
+      await vi.advanceTimersByTimeAsync(0);
+      await plotLatest();
+      expect(removeEntry).not.toHaveBeenCalled();
+    });
+  });
   it('discards a folder selection if the map session stopped while the picker was open', async () => {
     const pending = Promise.withResolvers<ScreenshotDirectory>();
     picker.mockReturnValueOnce(pending.promise);

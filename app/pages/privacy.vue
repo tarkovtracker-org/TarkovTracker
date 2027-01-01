@@ -3,7 +3,7 @@
     <div class="mx-auto max-w-4xl">
       <PageHeader
         :title="t('common.privacy_policy')"
-        description="Last Updated: September 29, 2026"
+        description="Last Updated: December 31, 2026"
         class="mb-12"
       />
       <div class="space-y-12 wrap-break-word">
@@ -71,7 +71,15 @@
               <strong>Imported Game Log Files:</strong>
               If you use the EFT log import feature, your game log files are processed entirely
               locally in your browser. They are never uploaded to or stored on our servers; only the
-              extracted progress data you choose to save is sent to us
+              extracted progress data you choose to save is sent to us, and the name of your current
+              map if you share your position with your team
+            </li>
+            <li class="leading-relaxed">
+              <strong>In-Game Map Position:</strong>
+              If you connect your Escape from Tarkov screenshots folder, your browser reads the file
+              names and times of new screenshots to place you on the map. The images are not
+              uploaded. Your position stays in your browser unless you turn on position sharing for
+              a team (see Section 5.3)
             </li>
           </ul>
           <h3 class="mt-6 mb-3 text-xl font-semibold">2.2 Information Collected Automatically</h3>
@@ -333,10 +341,29 @@
               Your game progress data (quest completions, hideout status, player level)
             </li>
             <li class="leading-relaxed">Your team activity and participation status</li>
+            <li class="leading-relaxed">
+              Your in-game map position, only if you turn on position sharing. Each new screenshot
+              then sends your account ID, current map, coordinates, heading, and the age of the
+              screenshot
+            </li>
           </ul>
           <p class="mb-4 leading-relaxed">
-            You control what you share by managing your team memberships and can leave teams at any
-            time.
+            Position sharing is off by default. While it is on, every member of that team can see
+            your latest position, including members who do not share their own, and your browser
+            keeps reading new screenshot names while the game covers the tab. Your choice covers the
+            people in the team when you made it. If someone joins, or leaves and returns, sharing
+            pauses until you turn it on again. If you leave or are removed and later rejoin, sharing
+            stays off until you turn it on again. Positions pass through our real-time messaging
+            provider (Supabase) to your teammates' browsers. We do not save them in our database,
+            and TarkovTracker stops showing a position 10 minutes after the screenshot. Turning
+            sharing off removes your marker for teammates who are connected; a teammate or a sharer
+            who is offline at that moment can leave it visible until those 10 minutes end. Your
+            choice applies to the browser you made it in, so turn sharing off in each browser where
+            you turned it on. A teammate could still record what they saw.
+          </p>
+          <p class="mb-4 leading-relaxed">
+            You control what you share by managing your team memberships and your position sharing
+            setting, and can leave teams at any time.
           </p>
           <h3 class="mt-6 mb-3 text-xl font-semibold">5.4 Legal Requirements</h3>
           <p class="mb-4 leading-relaxed">

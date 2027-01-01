@@ -238,7 +238,8 @@ names and keep their controls inside the row.
   when its `updated_at` matches a previously merged committed snapshot. Live events invalidate
   that cached version because multiple writes in one transaction can share the same timestamp.
   Reads before a save retry and stash import always fetch every mode.
-- After 60 seconds hidden, the shared transport disconnects without removing its channels.
+- After 60 seconds hidden, the shared transport disconnects without removing its channels. A tab
+  sharing [team positions](./tasks.md#team-positions) stays connected for up to 60 minutes.
   Wait for the pending disconnect and access token when visible. Gate new subscriptions on
   that token. Retry a thrown session read/connect once. The SDK owns socket retry; auth,
   connectivity or a later connect attempt can also resume it. REST and saves can proceed

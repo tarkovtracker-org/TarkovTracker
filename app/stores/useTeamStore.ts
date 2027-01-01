@@ -67,6 +67,7 @@ export const useTeamStore = defineStore<string, TeamState, TeamGetters>('team', 
     joinCode: null,
     ownerOnlyExpiresAt: null,
     members: [],
+    membersTeamId: null,
     memberProfiles: {},
   }),
   getters: {
@@ -669,6 +670,7 @@ export function useTeamStoreWithSupabase(): TeamStoreInstance {
     if (!members) return false;
     teamStore.$patch((state) => {
       state.members = members.members || [];
+      state.membersTeamId = context.teamId;
       state.memberProfiles = members.profiles || {};
     });
     return true;
@@ -676,6 +678,7 @@ export function useTeamStoreWithSupabase(): TeamStoreInstance {
   const clearMemberState = () => {
     teamStore.$patch((state) => {
       state.members = [];
+      state.membersTeamId = null;
       state.memberProfiles = {};
     });
   };

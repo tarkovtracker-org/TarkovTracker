@@ -815,6 +815,8 @@ export interface TeamState extends StateTree {
   joinCode?: string | null;
   ownerOnlyExpiresAt?: string | null;
   members?: string[];
+  /** The team `members` was read for. It trails the selected team until its roster is read. */
+  membersTeamId?: string | null;
   memberProfiles?: Record<string, MemberProfile>;
 }
 export interface TeamGetters extends _GettersTree<TeamState> {

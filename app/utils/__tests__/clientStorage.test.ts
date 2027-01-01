@@ -57,6 +57,7 @@ describe('clearUserScopedAppStorage', () => {
       LEGACY_STORAGE_KEYS.cachePurgeCheckAt,
       STORAGE_KEYS.activityLogManual,
       LEGACY_STORAGE_KEYS.activityLogManual,
+      STORAGE_KEYS.teamPositionSharing,
       STORAGE_KEYS.activityLogLastRead,
       LEGACY_STORAGE_KEYS.activityLogLastRead,
     ].forEach((key) => localStorage.setItem(key, key));
@@ -78,6 +79,7 @@ describe('clearUserScopedAppStorage', () => {
       LEGACY_STORAGE_KEYS.cachePurgeCheckAt,
       STORAGE_KEYS.activityLogManual,
       LEGACY_STORAGE_KEYS.activityLogManual,
+      STORAGE_KEYS.teamPositionSharing,
       STORAGE_KEYS.activityLogLastRead,
       LEGACY_STORAGE_KEYS.activityLogLastRead,
     ].forEach((key) => expect(localStorage.getItem(key)).toBeNull());

@@ -1137,7 +1137,7 @@
         "reset": "Reset marker"
       },
       "screenshot_title": "Screenshot position",
-      "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder.",
+      "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder. Your position stays here too, unless you share it with your team.",
       "screenshots_folder": "Screenshots folder",
       "choose_folder": "Choose screenshots folder",
       "folder_setup": "Choose the folder where Tarkov saves its screenshots.",
@@ -1167,6 +1167,21 @@
       "stop_watching": "Stop watching",
       "marker": "Your last screenshot position",
       "you": "You"
+    },
+    "team_positions": {
+      "title": "Team positions",
+      "description": "Teammates who share appear here after they take an in-game screenshot. Positions fade after 2 minutes and disappear after 10.",
+      "share": "Share my position with this team",
+      "share_help": "Sends your map, position and heading to everyone in this team each time you take a new screenshot, even to teammates who don’t share. New screenshots are read while the game covers this tab. The image stays on this device and we don’t save your position. Open the map you’re playing so your marker lands on the right one.",
+      "own_color": "Your color on your teammates’ maps",
+      "locked": "Unlocks for everyone in your team while at least one member is an active supporter.",
+      "locked_action": "See supporter options",
+      "paused": "Sharing is paused because someone joined or rejoined the team. Turn it on again to include them.",
+      "view_only": "This browser can’t read your screenshots folder, so you can see teammates but not share. Use Chrome or Edge on a computer to share.",
+      "connect_folder": "Connect your Screenshots folder under Screenshot position to start sharing.",
+      "connection_error": "Couldn’t connect to your team. Trying again shortly.",
+      "no_position": "No recent position",
+      "marker": "{name}, {age}"
     },
     "not_available_title": "Map Not Available",
     "not_available_description": "The interactive map for {mapName} is not yet available. We are waiting for a compatible map to be created.",
