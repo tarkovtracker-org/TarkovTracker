@@ -105,13 +105,52 @@ describe('useTarkovStore hideout skill prerequisites', () => {
       expect(store.getTraderEditionBonus('prapor-id')).toBe(0);
       expect(store.getTraderReputation('prapor-id')).toBe(0.9);
     });
-    it('keeps a built upgrade while the edition catalog is unavailable', () => {
-      const { level, metadata, store } = setupReputationGate();
+    const requireLoyalty = ({ level, metadata }: ReturnType<typeof setupReputationGate>) => {
+      level.traderRequirements = [
+        { id: 'll-req', trader: { id: 'prapor-id' }, compareMethod: '>=', value: 2 },
+      ] as typeof level.traderRequirements;
+      metadata.traders[0]!.levels = [
+        { id: 'll1', level: 1, requiredPlayerLevel: 1, requiredReputation: 0, requiredCommerce: 0 },
+        {
+          id: 'll2',
+          level: 2,
+          requiredPlayerLevel: 1,
+          requiredReputation: 0.2,
+          requiredCommerce: 0,
+        },
+      ];
+    };
+    it.each([
+      ['reputation', 'empty'],
+      ['reputation', 'missing the owned edition'],
+      ['automatic loyalty', 'empty'],
+      ['automatic loyalty', 'missing the owned edition'],
+    ])('keeps an upgrade gated by %s while the edition catalog is %s', (gate, catalogState) => {
+      const setup = setupReputationGate();
+      const { level, metadata, store } = setup;
+      if (gate === 'automatic loyalty') requireLoyalty(setup);
+      store.setGameEdition(6);
+      store.setHideoutModuleComplete(level.id);
+      expect(store.enforceHideoutPrereqsNow()).toBe(0);
+      const loaded = metadata.editions;
+      metadata.editions = catalogState === 'empty' ? [] : loaded.filter(({ value }) => value !== 6);
+      expect(store.enforceHideoutPrereqsNow()).toBe(0);
+      expect(store.isHideoutModuleComplete(level.id)).toBe(true);
+      metadata.editions = loaded;
+      store.setGameEdition(1);
+      store.enforceHideoutPrereqsNow();
+      expect(store.isHideoutModuleComplete(level.id)).toBe(false);
+    });
+    it('still revokes an unmet manual loyalty choice while the edition catalog is empty', () => {
+      const setup = setupReputationGate();
+      const { level, metadata, store } = setup;
+      requireLoyalty(setup);
       store.setGameEdition(6);
       store.setHideoutModuleComplete(level.id);
       metadata.editions = [];
-      expect(store.enforceHideoutPrereqsNow()).toBe(0);
-      expect(store.isHideoutModuleComplete(level.id)).toBe(true);
+      store.setTraderLevel('prapor-id', 1);
+      store.enforceHideoutPrereqsNow();
+      expect(store.isHideoutModuleComplete(level.id)).toBe(false);
     });
   });
   it('previews blocked tiers and planned quest rewards without changing saved progress', () => {

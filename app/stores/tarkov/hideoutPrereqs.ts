@@ -76,6 +76,7 @@ type HideoutCheckOptions = {
   skills: Record<string, number>;
   skillKeyAliases: ReadonlyMap<string, string>;
   traders: UserProgressData['traders'];
+  savedTraders: UserProgressData['traders'];
   preserveUnresolvedTraderStanding: boolean;
 };
 const checkStationReqsMet = (
@@ -105,21 +106,24 @@ const checkSkillReqsMet = (module: HideoutModuleMeta, options: HideoutCheckOptio
 };
 const isUnresolvedStanding = (
   requirement: TraderRequirement,
-  standing: UserProgressData['traders'][string] | undefined
+  saved: UserProgressData['traders'][string] | undefined
 ) =>
   requirement.requirementType === 'reputation' ||
-  usesAutomaticTraderLoyalty(standing) ||
-  standing?.resumeOnEligibility === true;
+  usesAutomaticTraderLoyalty(saved) ||
+  saved?.resumeOnEligibility === true;
 const canRetainTraderRequirement = (
   requirement: TraderRequirement,
   options: HideoutCheckOptions
 ): boolean => {
   if (!hasTraderRequirement(requirement)) return true;
-  const standing = options.traders[requirement.trader.id];
-  // Never revoke saved upgrades based on a fallback while the trader or edition catalog loads.
-  if (options.preserveUnresolvedTraderStanding && isUnresolvedStanding(requirement, standing))
+  const traderId = requirement.trader.id;
+  // Never revoke saved upgrades based on a fallback while trader or edition data is missing.
+  if (
+    options.preserveUnresolvedTraderStanding &&
+    isUnresolvedStanding(requirement, options.savedTraders[traderId])
+  )
     return true;
-  return meetsTraderRequirement(requirement, standing, true);
+  return meetsTraderRequirement(requirement, options.traders[traderId], true);
 };
 const checkTraderReqsMet = (module: HideoutModuleMeta, options: HideoutCheckOptions): boolean =>
   !options.requireTraderLoyalty ||
@@ -446,8 +450,8 @@ const buildCheckOptions = (
     traders: options.requireTraderLoyalty
       ? effectiveTraderStanding(currentData, traderCatalog, edition)
       : {},
-    preserveUnresolvedTraderStanding:
-      preserveUnresolved && !(traderCatalog && metadataStore.editions.length),
+    savedTraders: currentData.traders,
+    preserveUnresolvedTraderStanding: preserveUnresolved && !(traderCatalog && edition),
   };
 };
 const resolveValidationResult = (

@@ -121,16 +121,20 @@ const effectiveLoyalty = (
   if (saved?.resumeOnEligibility) return Math.max(manual, earnedLoyalty(trader, level, reputation));
   return usesAutomaticTraderLoyalty(saved) ? earnedLoyalty(trader, level, reputation) : manual;
 };
-/** Recorded reputation is absolute and already includes the bonus; a loyalty-only edit is not. */
-const hasRecordedReputation = (saved: TraderProgress | undefined) =>
-  Boolean(saved && (!saved.reputationCheckpoint || saved.reputationCheckpoint.manual));
+/** A loyalty choice stores a placeholder balance; any other saved reputation is absolute. */
+export const hasOnlyLoyaltyEdit = ({ reputationCheckpoint }: TraderProgress) =>
+  reputationCheckpoint?.timestamp === 0 &&
+  !reputationCheckpoint.manual &&
+  reputationCheckpoint.completedTaskIds.length === 0;
 /** The edition's starting reputation when calculated standing counts it, otherwise 0. */
 export const includedEditionBonus = (
   saved: TraderProgress | undefined,
   trader: Trader,
   edition: GameEdition | undefined
 ) =>
-  hasRecordedReputation(saved) ? 0 : (edition?.traderRepBonus?.[trader.normalizedName ?? ''] ?? 0);
+  !saved || hasOnlyLoyaltyEdit(saved)
+    ? (edition?.traderRepBonus?.[trader.normalizedName ?? ''] ?? 0)
+    : 0;
 export function effectiveTraderStanding(
   progress: UserProgressData,
   catalog?: StandingCatalog,

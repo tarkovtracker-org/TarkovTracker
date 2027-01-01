@@ -288,6 +288,16 @@ describe('edition starting reputation', () => {
     state.pvp.traders = sanitizeTraderMap(state.pvp.traders);
     expect(standingFor(state)[liveTrader.id]?.reputation).toBe(reputation);
   });
+  it('does not add the bonus to a saved balance with recorded quest IDs', () => {
+    const state = structuredClone(defaultState);
+    state.pvp.traders[liveTrader.id] = {
+      level: 1,
+      reputation: 0.5,
+      reputationCheckpoint: { completedTaskIds: ['quest-a'], timestamp: 1 },
+    };
+    state.pvp.taskCompletions['quest-a'] = { complete: true, failed: false };
+    expect(standingFor(state)[liveTrader.id]?.reputation).toBe(0.5);
+  });
   it('leaves legacy saved reputation unchanged before and after it is checkpointed', () => {
     const state = structuredClone(defaultState);
     state.pvp.traders[liveTrader.id] = { level: 1, reputation: 0 };

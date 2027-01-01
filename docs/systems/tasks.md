@@ -393,10 +393,10 @@ profile import has no quest-completion backfill.
 Personal quest gates and trader cards use standing derived from successful task IDs
 in the selected run. Finish rewards add signed reputation to each named recipient. Repeated
 completions contribute once, and undo removes the contribution. Standing starts from the owned
-edition's `traderRepBonus`, which the overlay keys by normalized trader name. Recorded standing is
-absolute and already includes that bonus, so it is never added to a manual or legacy balance. A
-loyalty-only choice keeps it. While editions are unavailable, hideout reconciliation keeps built
-upgrades that depend on calculated standing. A manual reputation edit
+edition's `traderRepBonus`, which the overlay keys by normalized trader name. Manual and legacy
+balances are absolute: they are used as saved and the bonus is not added. A loyalty-only choice
+keeps the bonus. While the owned edition's data is unavailable, hideout reconciliation keeps built
+upgrades that depend on reputation or automatic loyalty. A manual reputation edit
 captures the completed IDs already included in that standing. Existing saved standing is
 captured at account startup or before the next local quest change. Dated EFT completions earlier
 than an explicit standing correction are treated as already included, including when the log
