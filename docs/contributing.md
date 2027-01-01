@@ -19,7 +19,8 @@ For third-party tools, guides, and references, see the
 
 ### Prerequisites
 
-- **Node.js** at the version in [`.nvmrc`](../.nvmrc) (`fnm use` / `nvm use`)
+- **Node.js** at the version in [`.nvmrc`](../.nvmrc) (`fnm install && fnm use`, or
+  `nvm install`); [`engineStrict`](../pnpm-workspace.yaml) blocks older versions
 - **pnpm** 11.14.0 (via Corepack; matches `packageManager` in `package.json`)
 - **Git**
 

@@ -75,11 +75,18 @@ Sign in (via Discord, Twitch, Google, or GitHub) when you want to:
 
 ## Development and contributing
 
+Use the Node.js version in [`.nvmrc`](.nvmrc); `pnpm` stops on an older one. With
+[fnm](https://github.com/Schniz/fnm):
+
 ```bash
+fnm install
+fnm use
 corepack enable
 pnpm run setup
 pnpm run dev
 ```
+
+With nvm, run `nvm install` in place of the two `fnm` commands.
 
 Have an idea and an AI coding agent? [Paste this prompt](docs/contributing-with-ai.md) to turn it into a
 pull request, even if you don't write code.

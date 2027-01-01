@@ -1,5 +1,7 @@
 packages:
   - .
+# Stop, instead of only warning, when Node or pnpm is outside `engines` in package.json.
+engineStrict: true
 catalog:
   vue-i18n: 11.4.22
 publicHoistPattern:
