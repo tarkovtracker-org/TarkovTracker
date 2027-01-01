@@ -510,15 +510,22 @@ def record_snapshot_success(ledger, version):
     write_file(ledger.parent, ledger.name, state, durable=True)
 
 
-def prune_snapshot_versions(ledger, delete):
+def prune_snapshot_versions(ledger, delete=None):
+    """Remove superseded local copies, and remote ones when given a delete callback.
+
+    Without the callback, versions stay in the ledger so a later remote prune finds them.
+    """
     state = snapshot_ledger(ledger)
     for version in state["attempts"][:]:
         if version in state["published"]:
             continue
+        for prefix in ("full", "snapshots"):
+            rmtree(ledger.parent / prefix / version, ignore_errors=True)
+        if not delete:
+            continue
         try:
             for prefix in ("full", "snapshots"):
                 delete(f"{prefix}/{version}/")
-                rmtree(ledger.parent / prefix / version, ignore_errors=True)
         except (OSError, subprocess.CalledProcessError) as error:
             print(f"event=full_prune_failed version={version} error={type(error).__name__}", flush=True)
             return
@@ -546,8 +553,7 @@ def publish_snapshot(db, directory, upload=None, remote_marker=None, delete=None
         # Recover when the manifest was successfully committed before an interruption.
         record_snapshot_attempt(ledger, version, previous)
         record_snapshot_success(ledger, version)
-        if delete:
-            prune_snapshot_versions(ledger, delete)
+        prune_snapshot_versions(ledger, delete)
         return
     record_snapshot_attempt(ledger, version, previous)
     page_counts = {}
@@ -579,8 +585,7 @@ def publish_snapshot(db, directory, upload=None, remote_marker=None, delete=None
         write_file(directory, remote_marker.name, {"version": version})
     write_file(directory, "manifest.json", manifest)
     record_snapshot_success(ledger, version)
-    if delete:
-        prune_snapshot_versions(ledger, delete)
+    prune_snapshot_versions(ledger, delete)
 
 
 def check_r2_target(endpoint, bucket):

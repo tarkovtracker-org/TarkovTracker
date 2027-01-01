@@ -538,6 +538,29 @@ class LeaderboardTests(unittest.TestCase):
                              {"attempts": versions[-2:], "published": versions[-2:]})
             self.assertEqual(list((directory / "full").iterdir()), [])
 
+    def test_local_snapshots_are_pruned_without_remote_deletion(self):
+        with tempfile.TemporaryDirectory() as output:
+            directory = Path(output)
+            marker = directory / ".r2.json"
+            versions = []
+
+            def publish(updated, delete=None):
+                lb.store_profile(self.db, "pvp", 1, 10, profile(updated), None)
+                lb.publish_snapshot(self.db, directory, Mock(), marker, delete)
+                versions.append(json.loads((directory / "manifest.json").read_bytes())["version"])
+
+            for updated in (1000, 2000, 3000):
+                publish(updated)
+            self.assertEqual({path.name for path in (directory / "snapshots").iterdir()},
+                             set(versions[-2:]))
+            # A later opt-in still knows about the version that only left the local disk.
+            delete = Mock()
+            publish(4000, delete)
+            self.assertEqual(delete.call_args_list, [
+                call(f"{prefix}/{version}/") for version in versions[:2]
+                for prefix in ("full", "snapshots")
+            ])
+
     def test_recovers_remote_manifest_commit_before_local_marker_write(self):
         with tempfile.TemporaryDirectory() as output:
             directory = Path(output)

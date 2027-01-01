@@ -71,6 +71,7 @@
             class="text-primary-400 underline underline-offset-2"
           >
             {{ t('page.leaderboards.source_search') }}
+            <span class="sr-only">({{ t('common.opens_in_new_tab') }})</span>
           </a>
         </p>
       </template>

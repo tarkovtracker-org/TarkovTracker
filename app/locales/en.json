@@ -1431,7 +1431,7 @@
       "search_results_all": "Matches among {cap} ranked players: {count}",
       "search_results_more": "Matches shown: {count}. Type more of the name to narrow the search.",
       "search_unranked": "{name} is not ranked on this board.",
-      "search_unranked_hint": "Try a longer time range or another stat. K/D and survival rate require at least 50 raids.",
+      "search_unranked_hint": "Try another stat or, if available, a longer time range. K/D and survival rate require at least 50 raids.",
       "search": "Search players",
       "search_placeholder": "Player name or ID",
       "mode": "Game mode",

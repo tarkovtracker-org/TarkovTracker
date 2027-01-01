@@ -150,9 +150,11 @@ and the public snapshots bucket with `--r2-bucket`. The scheduled collector chec
 for a changed snapshot every 12 hours after a successful publication. The publisher uploads each
 snapshot's immutable pages in one recursive transfer before replacing the
 short-lived manifest. On a shared host, set the AWS CLI S3
-`max_concurrent_requests` to bound simultaneous uploads. Retain the current and previous successfully published snapshot. Older public
-pages and packs expire together after the new manifest is committed; retrying a
-missing page reloads the manifest. Store any SQLite backup in private storage.
+`max_concurrent_requests` to bound simultaneous uploads. The publisher
+keeps the current and previous successful snapshot on the local disk. Older public
+pages and packs stay in R2 unless remote pruning is enabled; it then removes them
+together after the new manifest is committed. Retrying a missing page reloads the
+manifest. Store any SQLite backup in private storage.
 
 JSON pages hold up to 1,000 entries per board, 100 per page. Keep the web
 manifest's ten-page limit synchronized with the publisher. Lower ranks are in the

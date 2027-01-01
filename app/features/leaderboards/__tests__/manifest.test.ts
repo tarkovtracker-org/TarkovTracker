@@ -24,7 +24,11 @@ describe('leaderboard manifest', () => {
     expect(readLeaderboardManifest({ ...manifest, maxProfileAgeDays: 365 }).maxProfileAgeDays).toBe(
       365
     );
-    expect(() => readLeaderboardManifest({ ...manifest, maxProfileAgeDays: -1 })).toThrow();
+    for (const maxProfileAgeDays of [-1, 0, 364, 366, '365']) {
+      expect(() => readLeaderboardManifest({ ...manifest, maxProfileAgeDays })).toThrow(
+        'Invalid leaderboard manifest'
+      );
+    }
   });
   it('accepts packs that hold every ranked profile', () => {
     const full = { block: 1000, columns: ['pmc/kd'], files: { 'pvp/pmc/kd': [1800000, 40000000] } };
