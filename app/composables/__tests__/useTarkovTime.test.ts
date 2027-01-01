@@ -11,18 +11,21 @@ describe('useTarkovTime', () => {
     const mockDate = new Date('2024-01-01T12:00:00Z');
     vi.setSystemTime(mockDate);
     const { tarkovTime } = useTarkovTime();
-    expect(typeof tarkovTime.value).toBe('string');
+    expect(tarkovTime.value).toBe('12:00:00 / 00:00:00');
   });
   it('updates time automatically after interval', async () => {
     const mockDate = new Date('2024-01-01T12:00:00Z');
     vi.setSystemTime(mockDate);
     const { tarkovTime } = useTarkovTime();
-    // Store initial time for potential future comparison
-    // const _initialTime = tarkovTime.value
-    // Advance time by 4 seconds (interval is 3000ms)
     vi.advanceTimersByTime(4000);
-    // Time should have updated
-    expect(typeof tarkovTime.value).toBe('string');
+    expect(tarkovTime.value).toBe('12:00:28 / 00:00:28');
+  });
+  it('wraps the two UTC-based readings across midnight', () => {
+    vi.setSystemTime(new Date('2024-01-01T03:25:42Z'));
+    const { tarkovTime } = useTarkovTime();
+    expect(tarkovTime.value).toBe('23:59:54 / 11:59:54');
+    vi.advanceTimersByTime(1000);
+    expect(tarkovTime.value).toBe('00:00:01 / 12:00:01');
   });
   it('provides time as string', () => {
     const { tarkovTime } = useTarkovTime();
@@ -45,13 +48,13 @@ describe('useTarkovTime', () => {
     const initial = tarkovTime.value;
     await setVisibility('hidden');
     vi.advanceTimersByTime(60_000);
-    expect(initial).toBe('15:00:00 / 03:00:00');
+    expect(initial).toBe('12:00:00 / 00:00:00');
     expect(tarkovTime.value).toBe(initial);
     await setVisibility('visible');
     // One real minute is seven raid minutes, shown before any new tick.
-    expect(tarkovTime.value).toBe('15:07:00 / 03:07:00');
+    expect(tarkovTime.value).toBe('12:07:00 / 00:07:00');
     vi.advanceTimersByTime(1000);
-    expect(tarkovTime.value).toBe('15:07:07 / 03:07:07');
+    expect(tarkovTime.value).toBe('12:07:07 / 00:07:07');
     scope.stop();
     vi.restoreAllMocks();
   });
