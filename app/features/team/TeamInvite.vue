@@ -89,7 +89,10 @@
     if (await switchMode(mode)) return;
     // Membership already succeeded; a catalog refresh failure must not claim the join failed.
     if (switchModeError.value) {
-      toast.add({ title: t(switchModeError.value), color: 'error' });
+      toast.add({
+        title: t(switchModeError.value, 'Failed to switch game mode, please retry'),
+        color: 'error',
+      });
     }
   };
   const joinAndMaybeSwitch = async (teamId: string, code: string) => {
