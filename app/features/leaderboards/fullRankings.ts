@@ -54,20 +54,21 @@ async function readBounded(
   }
   return result.buffer;
 }
+function requestedRangeLength(range: string): number | undefined {
+  const request = /^bytes=(\d+)-(\d*)$/.exec(range);
+  if (!request) throw new Error('Invalid leaderboard pack range');
+  const [, start, end] = request;
+  const offsets = [start, end].filter(Boolean).map(Number);
+  if (!offsets.every(Number.isSafeInteger)) throw new Error('Invalid leaderboard pack range');
+  return end ? Number(end) - Number(start) + 1 : undefined;
+}
 /** Reject a server ignoring Range before downloading its entire pack. */
 export async function fetchPackRange(
   url: string,
   range: string,
   signal: AbortSignal
 ): Promise<ArrayBuffer> {
-  const request = /^bytes=(\d+)-(\d*)$/.exec(range);
-  if (!request) throw new Error('Invalid leaderboard pack range');
-  const start = Number(request[1]);
-  const end = request[2] ? Number(request[2]) : undefined;
-  if (!Number.isSafeInteger(start) || (end !== undefined && !Number.isSafeInteger(end))) {
-    throw new Error('Invalid leaderboard pack range');
-  }
-  const expected = end === undefined ? undefined : end - start + 1;
+  const expected = requestedRangeLength(range);
   if (expected !== undefined && (expected < 1 || expected > MAX_RANGE_BYTES)) {
     throw new Error('Invalid leaderboard pack range size');
   }
@@ -76,8 +77,7 @@ export async function fetchPackRange(
     await response.body?.cancel();
     throw new Error('Leaderboard server did not return a partial response');
   }
-  const contentLength = response.headers.get('Content-Length');
-  if (contentLength && Number(contentLength) > MAX_RANGE_BYTES) {
+  if (Number(response.headers.get('Content-Length')) > MAX_RANGE_BYTES) {
     await response.body.cancel();
     throw new Error('Leaderboard pack range exceeds its size limit');
   }
