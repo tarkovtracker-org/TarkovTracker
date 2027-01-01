@@ -52,6 +52,8 @@ MAX_INDEX_BYTES = 160 * 1024 * 1024
 MAX_PROFILE_BYTES = 2 * 1024 * 1024
 BACKFILL_BATCH = 200
 BACKFILL_RATE = 2
+INDEX_TIMESTAMP_TOLERANCE_MS = 2000
+MAX_PROFILE_AGE_MS = 365 * 86_400_000
 RETRY_LATER = 75
 
 SCHEMA = """
@@ -64,11 +66,9 @@ CREATE TABLE IF NOT EXISTS upstream_cooldown (
 CREATE TABLE IF NOT EXISTS players (
   mode TEXT NOT NULL, id INTEGER NOT NULL, name TEXT, indexed_at INTEGER,
   source_at INTEGER, etag TEXT, retry_at INTEGER NOT NULL DEFAULT 0,
+  checked_index_at INTEGER,
   PRIMARY KEY (mode, id)
 ) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS pending_profiles ON players (
-  indexed_at DESC, mode, id, retry_at
-) WHERE indexed_at > coalesce(source_at, 0);
 CREATE TABLE IF NOT EXISTS stats (
   mode TEXT NOT NULL, id INTEGER NOT NULL, side TEXT NOT NULL,
   raids INTEGER, kills INTEGER, pmc_kills INTEGER, deaths INTEGER,
@@ -77,6 +77,27 @@ CREATE TABLE IF NOT EXISTS stats (
   PRIMARY KEY (mode, id, side)
 ) WITHOUT ROWID;
 """
+
+PENDING_PROFILE_CONDITION = "indexed_at > coalesce(source_at, 0) AND indexed_at IS NOT checked_index_at"
+
+
+def initialize_schema(db):
+    db.executescript(SCHEMA)
+    indexes = {row[1] for row in db.execute("PRAGMA index_list(players)")}
+    if "pending_profiles_checked" in indexes and "pending_profiles" not in indexes:
+        return
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        columns = {row[1] for row in db.execute("PRAGMA table_info(players)")}
+        if "checked_index_at" not in columns:
+            db.execute("ALTER TABLE players ADD COLUMN checked_index_at INTEGER")
+        db.execute(
+            f"""CREATE INDEX IF NOT EXISTS pending_profiles_checked ON players (
+                indexed_at DESC, mode, id, retry_at
+            ) WHERE {PENDING_PROFILE_CONDITION}"""
+        )
+        db.execute("DROP INDEX IF EXISTS pending_profiles")
+
 
 TOTAL_STATS = """(
     SELECT mode, id, raids, kills, pmc_kills, deaths,
@@ -268,26 +289,35 @@ def store_profile(db, mode, player_id, expected, profile, etag):
     if not isinstance(profile, dict) or profile.get("aid") != player_id:
         raise ValueError("Profile ID does not match the request")
     updated = profile.get("updated")
-    if not positive_int(updated) or updated < expected:
+    if not positive_int(updated) or updated < expected - INDEX_TIMESTAMP_TOLERANCE_MS:
         raise ValueError("Profile has not caught up to the timestamp index")
+    previous = db.execute(
+        "SELECT source_at FROM players WHERE mode = ? AND id = ?", (mode, player_id)
+    ).fetchone()
+    if previous and previous[0] is not None:
+        if updated < previous[0]:
+            raise ValueError("Profile is older than the stored source version")
+        if updated == previous[0] and updated < expected:
+            raise ValueError("Profile has not advanced to the new index version")
     rows = [(mode, player_id, side, *values) for side in SIDES if (values := read_side(profile, side))]
     with db:
         db.execute("DELETE FROM stats WHERE mode = ? AND id = ?", (mode, player_id))
         db.executemany("INSERT INTO stats VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
         db.execute(
-            """UPDATE players SET source_at = ?, etag = ?, retry_at = 0,
+            """UPDATE players SET source_at = ?, checked_index_at = ?, etag = ?, retry_at = 0,
                name = coalesce(name, ?) WHERE mode = ? AND id = ?""",
-            (updated, etag, profile.get("info", {}).get("nickname"), mode, player_id),
+            (updated, expected, etag, profile.get("info", {}).get("nickname"), mode, player_id),
         )
+    return updated < expected
 
 
-def next_profiles(db, limit, mode=None):
+def next_profiles(db, limit, mode=None, *, min_indexed_at=0):
     return db.execute(
-        """SELECT mode, id, indexed_at, etag FROM players
-           WHERE retry_at <= ? AND indexed_at > coalesce(source_at, 0)
-           AND (? IS NULL OR mode = ?)
+        f"""SELECT mode, id, indexed_at, etag FROM players
+           WHERE retry_at <= ? AND {PENDING_PROFILE_CONDITION}
+           AND indexed_at >= ? AND (? IS NULL OR mode = ?)
            ORDER BY indexed_at DESC, mode, id LIMIT ?""",
-        (int(time.time()), mode, mode, limit),
+        (int(time.time()), min_indexed_at, mode, mode, limit),
     ).fetchall()
 
 
@@ -299,37 +329,39 @@ def defer_profile(db, mode, player_id, delay):
         )
 
 
-def sync_profiles(db, limit, rate, selected_mode):
+def sync_profiles(db, limit, rate, selected_mode, *, min_indexed_at=0):
     saved = 0
+    near_index = 0
     attempted = 0
-    for mode, player_id, expected, etag in next_profiles(db, limit, selected_mode):
+    for mode, player_id, expected, etag in next_profiles(db, limit, selected_mode, min_indexed_at=min_indexed_at):
         attempted += 1
         start = time.monotonic()
         try:
             profile, tag = get_json(f"{MODES[mode]}/{player_id}.json", MAX_PROFILE_BYTES, etag)
-            store_profile(db, mode, player_id, expected, profile, tag)
+            near_index += int(store_profile(db, mode, player_id, expected, profile, tag))
             saved += 1
         except HTTPError as error:
             if error.code != HTTPStatus.NOT_FOUND:
                 print(f"event=profile_pull_interrupted mode={mode} attempted={attempted} "
-                      f"saved={saved} status={error.code}", flush=True)
+                      f"saved={saved} near_index={near_index} status={error.code}", flush=True)
                 raise
             defer_profile(db, mode, player_id, 86400)
         except (ValueError, TypeError, AttributeError, KeyError, URLError, TimeoutError, EOFError):
             defer_profile(db, mode, player_id, 3600)
         time.sleep(max(0, 1 / rate - (time.monotonic() - start)))
     print(f"event=profile_pull mode={selected_mode or 'all'} attempted={attempted} saved={saved} "
-          f"deferred={attempted - saved}", flush=True)
+          f"deferred={attempted - saved} near_index={near_index}", flush=True)
     return attempted
 
 
 def backfill_profiles(db, ready):
+    cutoff = max(0, int(time.time() * 1000) - MAX_PROFILE_AGE_MS)
     remaining = BACKFILL_BATCH * len(MODES)
     eligible = []
     for mode in MODES:
         if not ready():
             return
-        attempted = sync_profiles(db, BACKFILL_BATCH, BACKFILL_RATE, mode)
+        attempted = sync_profiles(db, BACKFILL_BATCH, BACKFILL_RATE, mode, min_indexed_at=cutoff)
         remaining -= attempted
         if attempted == BACKFILL_BATCH:
             eligible.append(mode)
@@ -339,7 +371,7 @@ def backfill_profiles(db, ready):
             if not ready():
                 return
             batch = min(remaining, BACKFILL_BATCH)
-            attempted = sync_profiles(db, batch, BACKFILL_RATE, mode)
+            attempted = sync_profiles(db, batch, BACKFILL_RATE, mode, min_indexed_at=cutoff)
             remaining -= attempted
             if attempted < batch:
                 break
@@ -503,7 +535,7 @@ def main():
     with closing(sqlite3.connect(args.db)) as db:
         db.execute("PRAGMA journal_mode = WAL")
         db.execute("PRAGMA synchronous = NORMAL")
-        db.executescript(SCHEMA)
+        initialize_schema(db)
         create_ranking_indexes(db)
         if args.command == "indexes":
             return run_upstream(db, lambda: sync_indexes(db, [args.mode] if args.mode else MODES))
