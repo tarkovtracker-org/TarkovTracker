@@ -265,14 +265,18 @@ describe('leaderboard full rankings', () => {
         ),
       }
     );
-    const fetchJson = mounted.fetchRankings.getMockImplementation()!;
-    mounted.fetchRankings.mockImplementation(async (url, options) => {
-      const key = url.replace(`${baseUrl}/full/${version}/`, '').replace('.bin', '');
-      const pack = packs[key];
-      if (!pack) return fetchJson(url, options);
-      const range = (options as { headers: { Range: string } }).headers.Range;
-      return toBuffer(range.startsWith('bytes=0-') ? pack[0] : pack[1]);
-    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, options: { headers: { Range: string } }) => {
+        const key = url.replace(`${baseUrl}/full/${version}/`, '').replace('.bin', '');
+        const pack = packs[key];
+        if (!pack) throw new Error('Unexpected pack');
+        const range = options.headers.Range;
+        return new Response(toBuffer(range.startsWith('bytes=0-') ? pack[0] : pack[1]), {
+          status: 206,
+        });
+      })
+    );
     return mounted;
   }
   it('pages past the JSON pages to the last ranked player', async () => {

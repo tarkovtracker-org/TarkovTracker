@@ -151,6 +151,7 @@
   } from '@/features/leaderboards/boards';
   import {
     createFullRankings,
+    fetchPackRange,
     mergeRankings,
     type FullSearchResult,
   } from '@/features/leaderboards/fullRankings';
@@ -229,9 +230,16 @@
     const published = metricsForBoard(board.mode, board.side, hasBoard.value);
     return published.length > 0 ? published : ['kd'];
   });
-  const freshnessOptions = computed(() => publishedFreshness(manifest.value?.pages));
+  const pastYearOnly = computed(() => manifest.value?.maxProfileAgeDays === 365);
+  const freshnessOptions = computed(() =>
+    publishedFreshness(manifest.value?.pages, pastYearOnly.value)
+  );
   const effectiveFreshness = computed(() =>
-    freshnessOptions.value.includes(freshness.value) ? freshness.value : 'all'
+    freshnessOptions.value.includes(freshness.value)
+      ? freshness.value
+      : pastYearOnly.value
+        ? '1y'
+        : 'all'
   );
   const freshnessLabel = computed(() =>
     t(`page.leaderboards.freshness_options.range_${effectiveFreshness.value}`)
@@ -239,7 +247,7 @@
   const totalAvailable = computed(() => hasTotalScope(board.mode, hasBoard.value));
   const sortable = computed(() =>
     canSortAscending(board.mode, board.side, board.metric, (path) =>
-      hasBoard.value(freshnessPrefix(effectiveFreshness.value) + path)
+      hasBoard.value(freshnessPrefix(effectiveFreshness.value, pastYearOnly.value) + path)
     )
   );
   /** Descending is the only order published for most boards. */
@@ -248,14 +256,7 @@
   const fullRankings = computed(() => {
     const snapshot = manifest.value;
     if (!snapshot?.full) return undefined;
-    return createFullRankings(baseUrl, snapshot.version, snapshot.full, (url, range, signal) =>
-      $fetch<ArrayBuffer>(url, {
-        headers: { Range: range },
-        responseType: 'arrayBuffer',
-        signal,
-        retry: 0,
-      })
-    );
+    return createFullRankings(baseUrl, snapshot.version, snapshot.full, fetchPackRange);
   });
   const fullRowCount = computed(() => fullRankings.value?.rowCount(boardKey()) ?? 0);
   const boardPages = computed(() =>
@@ -396,7 +397,7 @@
     };
   });
   function boardKey() {
-    return `${freshnessPrefix(effectiveFreshness.value)}${board.mode}/${board.side}/${board.metric}`;
+    return `${freshnessPrefix(effectiveFreshness.value, pastYearOnly.value)}${board.mode}/${board.side}/${board.metric}`;
   }
   function rankingUrls(): string[] {
     if (!manifest.value || snapshotPages.value === 0) return [];

@@ -75,7 +75,7 @@ def load_players(db, mode, sides, total_source, params):
                    players.source_at AS updated, {", ".join(fields)}
             FROM players {" ".join(joins)}
             WHERE players.mode = :mode AND players.indexed_at IS NOT NULL
-                  AND players.source_at IS NOT NULL
+                  AND players.source_at >= :min_updated
             ORDER BY players.id""",
         {"mode": mode, **params},
     )
@@ -122,7 +122,7 @@ def write_full_rankings(db, root, modes, sides, total_source, cutoffs, params):
     """Write every pack under root and return the manifest section describing them."""
     files = {}
     for mode in modes:
-        load_players(db, mode, sides, total_source, params)
+        load_players(db, mode, sides, total_source, {**params, "min_updated": cutoffs[""]})
         for side, columns in sides.items():
             for metric in columns:
                 files.update(pack_board(db, root, mode, side, metric, cutoffs))

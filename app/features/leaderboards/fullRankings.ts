@@ -24,9 +24,69 @@ export interface FullSearchResult {
   truncated: boolean;
 }
 export const FULL_SEARCH_LIMIT = 20;
+const MAX_RANGE_BYTES = 4 * 1024 * 1024;
+const MAX_DECOMPRESSED_BYTES = 16 * 1024 * 1024;
+const MAX_CACHED_RANGES = 64;
+async function readBounded(
+  stream: ReadableStream<Uint8Array>,
+  limit: number
+): Promise<ArrayBuffer> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) throw new Error('Leaderboard pack range exceeds its size limit');
+      chunks.push(value);
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+  const result = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result.buffer;
+}
+/** Reject a server ignoring Range before downloading its entire pack. */
+export async function fetchPackRange(
+  url: string,
+  range: string,
+  signal: AbortSignal
+): Promise<ArrayBuffer> {
+  const request = /^bytes=(\d+)-(\d*)$/.exec(range);
+  if (!request) throw new Error('Invalid leaderboard pack range');
+  const start = Number(request[1]);
+  const expected = request[2] ? Number(request[2]) - start + 1 : undefined;
+  if (expected !== undefined && (expected < 1 || expected > MAX_RANGE_BYTES)) {
+    throw new Error('Invalid leaderboard pack range size');
+  }
+  const response = await fetch(url, { headers: { Range: range }, signal });
+  if (response.status !== 206 || !response.body) {
+    await response.body?.cancel();
+    throw new Error('Leaderboard server did not return a partial response');
+  }
+  const contentLength = response.headers.get('Content-Length');
+  if (contentLength && Number(contentLength) > MAX_RANGE_BYTES) {
+    await response.body.cancel();
+    throw new Error('Leaderboard pack range exceeds its size limit');
+  }
+  const payload = await readBounded(response.body, expected ?? MAX_RANGE_BYTES);
+  if (expected !== undefined && payload.byteLength !== expected) {
+    throw new Error('Leaderboard pack range is truncated');
+  }
+  return payload;
+}
 async function gunzipJson<T>(payload: ArrayBuffer): Promise<T> {
   const stream = new Blob([payload]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return (await new Response(stream).json()) as T;
+  const decoded = await readBounded(stream, MAX_DECOMPRESSED_BYTES);
+  return JSON.parse(new TextDecoder().decode(decoded)) as T;
 }
 /** Matches the publisher's ordering, which compares names by code point. */
 function compareText(left: string, right: string): number {
@@ -64,7 +124,12 @@ export function createFullRankings(
   const rowCount = (key: string): number => manifest.files[key]?.[0] ?? 0;
   async function read<T>(key: string, range: string, signal: AbortSignal): Promise<T> {
     const cacheKey = `${key}:${range}`;
-    if (cache.has(cacheKey)) return cache.get(cacheKey) as T;
+    if (cache.has(cacheKey)) {
+      const value = cache.get(cacheKey) as T;
+      cache.delete(cacheKey);
+      cache.set(cacheKey, value);
+      return value;
+    }
     const requests = pending.get(signal) ?? new Map<string, Promise<unknown>>();
     pending.set(signal, requests);
     const request =
@@ -73,6 +138,7 @@ export function createFullRankings(
     requests.set(cacheKey, request);
     const value = (await request) as T;
     cache.set(cacheKey, value);
+    if (cache.size > MAX_CACHED_RANGES) cache.delete(cache.keys().next().value!);
     return value;
   }
   async function download(key: string, range: string, signal: AbortSignal): Promise<unknown> {

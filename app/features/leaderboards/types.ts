@@ -18,6 +18,7 @@ export interface LeaderboardManifest {
   totals: Record<GameMode, { ingested: number; indexed: number }>;
   pages: Record<string, number>;
   full?: FullRankingsManifest;
+  maxProfileAgeDays?: 365;
 }
 export interface LeaderboardRanking {
   id: number;
@@ -56,8 +57,11 @@ const isFullRankings = (value: unknown): boolean =>
   Object.values(value.files).every(isPackEntry);
 const hasValidFull = ({ full }: Record<string, unknown>): boolean =>
   full === undefined || isFullRankings(full);
-const hasValidHeader = ({ schema, version }: Record<string, unknown>): boolean =>
-  schema === 1 && typeof version === 'string' && /^[a-f0-9]{24}$/.test(version);
+const hasValidHeader = ({ schema, version, maxProfileAgeDays }: Record<string, unknown>): boolean =>
+  schema === 1 &&
+  typeof version === 'string' &&
+  /^[a-f0-9]{24}$/.test(version) &&
+  (maxProfileAgeDays === undefined || maxProfileAgeDays === 365);
 const isTimestamp = (value: unknown): boolean => isCount(value) && value <= 8_640_000_000_000_000;
 const hasValidBody = ({ published, totals, pages }: Record<string, unknown>): boolean =>
   isTimestamp(published) && hasTotals(totals) && hasPages(pages);

@@ -20,6 +20,12 @@ describe('leaderboard manifest', () => {
     const fullBoard = { ...manifest, pages: { 'pvp/pmc/kd': 10 } };
     expect(readLeaderboardManifest(fullBoard)).toEqual(fullBoard);
   });
+  it('accepts the one-year eligibility marker', () => {
+    expect(readLeaderboardManifest({ ...manifest, maxProfileAgeDays: 365 }).maxProfileAgeDays).toBe(
+      365
+    );
+    expect(() => readLeaderboardManifest({ ...manifest, maxProfileAgeDays: -1 })).toThrow();
+  });
   it('accepts packs that hold every ranked profile', () => {
     const full = { block: 1000, columns: ['pmc/kd'], files: { 'pvp/pmc/kd': [1800000, 40000000] } };
     expect(readLeaderboardManifest({ ...manifest, full })).toEqual({ ...manifest, full });

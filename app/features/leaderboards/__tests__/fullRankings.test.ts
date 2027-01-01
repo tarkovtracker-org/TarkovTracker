@@ -1,6 +1,10 @@
 import { gzipSync } from 'node:zlib';
-import { describe, expect, it, vi } from 'vitest';
-import { createFullRankings, FULL_SEARCH_LIMIT } from '@/features/leaderboards/fullRankings';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  createFullRankings,
+  fetchPackRange,
+  FULL_SEARCH_LIMIT,
+} from '@/features/leaderboards/fullRankings';
 import type { FullRankingsManifest } from '@/features/leaderboards/types';
 type Row = (number | string | null)[];
 const BLOCK = 2;
@@ -123,5 +127,47 @@ describe('full rankings', () => {
     expect(calls).toBeLessThan(15);
     await search('max');
     expect(fetchRange).toHaveBeenCalledTimes(calls);
+  });
+});
+describe('pack range transport', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('rejects full responses without reading the entire pack', async () => {
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({ cancel });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body, { status: 200 }))
+    );
+    await expect(
+      fetchPackRange('https://feed.example/pack.bin', 'bytes=0-3', signal)
+    ).rejects.toThrow('partial response');
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+  it('accepts bounded partial responses and rejects truncated ranges', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new Uint8Array([1, 2]), { status: 206 }))
+    );
+    expect(await fetchPackRange('https://feed.example/pack.bin', 'bytes=0-1', signal)).toEqual(
+      new Uint8Array([1, 2]).buffer
+    );
+    await expect(
+      fetchPackRange('https://feed.example/pack.bin', 'bytes=0-2', signal)
+    ).rejects.toThrow('truncated');
+  });
+  it('bounds an index response even if no content length is provided', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(4 * 1024 * 1024 + 1));
+        controller.close();
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body, { status: 206 }))
+    );
+    await expect(
+      fetchPackRange('https://feed.example/pack.bin', 'bytes=9000-', signal)
+    ).rejects.toThrow('size limit');
   });
 });

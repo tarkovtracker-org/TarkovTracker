@@ -5,6 +5,8 @@ import {
   createBoardLookup,
   DEFAULT_BOARD,
   hasTotalScope,
+  freshnessPrefix,
+  publishedFreshness,
   isLeaderboardMetric,
   isLeaderboardSide,
   metricsForBoard,
@@ -21,6 +23,13 @@ const published = {
 };
 const hasBoard = createBoardLookup(published);
 describe('leaderboard board catalog', () => {
+  it('uses the base board for the one-year cutoff without an all-time duplicate', () => {
+    const pages = { 'pvp/pmc/kd': 10, 'fresh/30d/pvp/pmc/kd': 10 };
+    expect(publishedFreshness(pages, true)).toEqual(['30d', '1y']);
+    expect(freshnessPrefix('1y', true)).toBe('');
+    expect(publishedFreshness(pages)).toEqual(['30d', 'all']);
+    expect(freshnessPrefix('1y')).toBe('fresh/1y/');
+  });
   it('builds the manifest key the publisher uses', () => {
     expect(boardKey('pvp', 'pmc', 'kd')).toBe('pvp/pmc/kd');
     expect(hasBoard(boardKey('pvp', 'scav', 'kd'))).toBe(true);

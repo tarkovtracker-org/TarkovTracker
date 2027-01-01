@@ -33,13 +33,16 @@ leaderboard. Profiles link to the corresponding player page on Tarkov.dev.
 ## Profile freshness
 
 The picker defaults to profiles updated in the last 30 days when the feed
-publishes recent boards. Other ranges cover 90, 180, and 365 days, or all
-eligible profiles. This filters the cached source profile timestamp, not the
+publishes recent boards. Other ranges cover 90, 180, and 365 days. Only profiles
+whose cached source has updated in the last year are eligible for public rankings
+and player search. Older profiles remain privately stored. This filters the cached source profile timestamp, not the
 last time a player played; ranked stats remain cumulative. Each range is
 filtered before ranking and pagination. Old feeds hide the picker.
 
-Range boards use `fresh/{30d|3mo|6mo|1y}/` before the existing board path.
-All-profile URLs and manifest schema remain compatible with older clients.
+Range boards use `fresh/{30d|3mo|6mo}/` before the existing board path.
+The base path serves the last year. The optional `maxProfileAgeDays: 365` manifest
+field distinguishes it from legacy all-profile feeds. Older clients continue to use
+the base path.
 Profiles must still be present in the source timestamp index. Missing profiles
 and unusually large counters do not prove a ban. The publisher excludes a scope
 if kills or PMC kills exceed 1,000 per raid; Total requires both contributing
@@ -120,7 +123,7 @@ An upstream HTTP 429 or 503 pauses all index and profile requests using a
 deadline stored in SQLite. The importer honors the delay or HTTP date in
 `Retry-After`, with a 15-minute fallback when the header is missing or invalid.
 The commands return 75 while upstream work is deferred. Other unexpected HTTP
-errors fail the job. After a successful publication, wait at least six hours from
+errors fail the job. After a successful publication, wait at least twelve hours from
 completion to limit R2 writes, because each changed snapshot uploads every page. A failed or
 interrupted publication retries one hour after it started; `publish-pending` stores the attempt
 time, and `publish-time` stores the last successful completion. Both timestamps are atomically
@@ -147,9 +150,9 @@ and the public snapshots bucket with `--r2-bucket`. Publish after each bounded b
 or on a schedule that fits the host's I/O budget. The publisher uploads each
 snapshot's immutable pages in one recursive transfer before replacing the
 short-lived manifest. On a shared host, set the AWS CLI S3
-`max_concurrent_requests` to bound simultaneous uploads. Retain superseded
-snapshot pages for the one-year immutable cache lifetime so an open tab can still
-request a page from its original version. Store any SQLite backup in private storage.
+`max_concurrent_requests` to bound simultaneous uploads. Retain the current and previous successfully published snapshot. Older public
+pages and packs expire together after the new manifest is committed; retrying a
+missing page reloads the manifest. Store any SQLite backup in private storage.
 
 JSON pages hold up to 1,000 entries per board, 100 per page. Keep the web
 manifest's ten-page limit synchronized with the publisher. Lower ranks are in the
@@ -180,16 +183,18 @@ Each pack holds gzip blocks of 1,000 rows, then a gzip index with the first sort
 key and byte offset of every block. The manifest's optional `full` section lists
 the block size, the value columns, and each pack's row count and index offset.
 `fullRankings.ts` reads the index and only the blocks it needs with single-range
-requests. Browsers treat those as CORS-safelisted, so the bucket needs no extra
-allowed header. Ascending boards read the same pack backwards. Older clients
+requests. The reader requires HTTP 206 and bounds response sizes before decompression. Browsers treat those as CORS-safelisted, so the bucket needs no extra
+allowed header. Ascending boards read the same pack backwards. The version fingerprint includes each profile’s membership in freshness windows, so entries aging out below the top pages still trigger a new snapshot. Older clients
 ignore `full`, and the page keeps its JSON-page behavior when it is absent.
 
-Packs total roughly 1.5 GB per snapshot at two million loaded profiles, so the
-publisher keeps the latest four versions and deletes older `full/` prefixes after
-the new manifest is live. The R2 credentials need delete access. A failed cleanup
-is logged as `event=full_prune_failed` and retried at the next publish. An open
-tab whose packs were removed shows the error row, and its retry loads the current
-manifest. JSON pages keep their one-year retention.
+The publisher keeps the current and previous successful version, including top
+JSON pages, and prunes older tracked `full/` and `snapshots/` prefixes only after
+the new manifest is live. Failed attempts never evict the previous successful
+version. The R2 credentials need scoped delete access. A failed cleanup is logged
+as `event=full_prune_failed` and retried at the next publish. An open tab whose
+snapshot was removed shows the error row; retry loads the current manifest.
+Previously uploaded versions not recorded in the retention ledger require a
+separate verified cleanup; never delete the active manifest or private backups.
 
 ```sh
 python3 -B -m unittest discover -s services/leaderboard -v

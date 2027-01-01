@@ -62,6 +62,17 @@
             </span>
           </AppTooltip>
         </p>
+        <p class="text-surface-400 text-xs">
+          {{ t('page.leaderboards.source_attribution') }}
+          <a
+            href="https://tarkov.dev/players"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-primary-400 underline underline-offset-2"
+          >
+            {{ t('page.leaderboards.source_search') }}
+          </a>
+        </p>
       </template>
     </div>
     <div v-if="$slots.actions" class="flex w-full flex-wrap items-center gap-2 sm:w-auto">

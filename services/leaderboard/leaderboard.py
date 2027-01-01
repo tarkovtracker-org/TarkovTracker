@@ -47,11 +47,12 @@ BOARD_METRICS = {
 SORT_ORDERS = {"desc": ("DESC", "ASC"), "asc": ("ASC", "DESC")}
 IMMUTABLE = "public, max-age=31536000, immutable"
 # Full rankings are large, so only the latest few stay available to open tabs.
-FULL_VERSIONS = 4
+FULL_VERSIONS = 2
 TOP = 1000
 PAGE_SIZE = 100
 DAY_MS = 86_400_000
-FRESHNESS_DAYS = {"30d": 30, "3mo": 90, "6mo": 180, "1y": 365}
+MAX_PROFILE_AGE_DAYS = 365
+FRESHNESS_DAYS = {"30d": 30, "3mo": 90, "6mo": 180}
 # A deliberately generous integrity ceiling, not an anti-cheat decision.
 MAX_KILLS_PER_RAID = 1000
 MAX_INDEX_BYTES = 160 * 1024 * 1024
@@ -381,7 +382,7 @@ def ranked_board(db, mode, side, metric, order, min_updated):
 
 
 def freshness_cutoffs(now_ms):
-    return {"": None, **{
+    return {"": max(0, now_ms - MAX_PROFILE_AGE_DAYS * DAY_MS), **{
         f"fresh/{key}/": max(0, now_ms - days * DAY_MS)
         for key, days in FRESHNESS_DAYS.items()
     }}
@@ -407,10 +408,11 @@ def build_snapshot(db, now_ms=None):
     totals = {}
     for mode in MODES:
         totals[mode] = dict(db.execute(
-            """SELECT 'indexed', count(*) FROM players WHERE mode = ? AND indexed_at IS NOT NULL
-               UNION ALL SELECT 'ingested', count(*) FROM players WHERE mode = ? AND indexed_at IS NOT NULL
-                   AND source_at IS NOT NULL""",
-            (mode, mode),
+            """SELECT 'indexed', count(*) FROM players WHERE mode = :mode
+                   AND indexed_at IS NOT NULL AND (indexed_at >= :cutoff OR source_at >= :cutoff)
+               UNION ALL SELECT 'ingested', count(*) FROM players WHERE mode = :mode
+                   AND indexed_at IS NOT NULL AND source_at >= :cutoff""",
+            {"mode": mode, "cutoff": cutoffs[""]},
         ))
         boards.update(mode_boards(db, mode, cutoffs))
     return boards, totals
@@ -439,14 +441,17 @@ def write_file(directory, key, payload):
         temporary.unlink(missing_ok=True)
 
 
-def profile_state(db):
-    """Changes with any loaded profile or name, including those outside the top pages."""
+def profile_state(db, now_ms):
+    """Fingerprint every loaded profile and its membership in moving freshness windows."""
     state = sha256()
+    cutoffs = tuple(cutoff for cutoff in freshness_cutoffs(now_ms).values() if cutoff is not None)
     for row in db.execute(
         """SELECT mode, id, name, source_at FROM players
-           WHERE indexed_at IS NOT NULL AND source_at IS NOT NULL ORDER BY mode, id"""
+           WHERE indexed_at IS NOT NULL AND source_at >= ? ORDER BY mode, id""",
+        (freshness_cutoffs(now_ms)[""],),
     ):
-        state.update(encode(row))
+        membership = tuple(row[3] >= cutoff for cutoff in cutoffs)
+        state.update(encode([row, membership]))
     return state.hexdigest()
 
 
@@ -457,41 +462,77 @@ def build_full_rankings(db, root, now_ms):
                                {"kill_limit": MAX_KILLS_PER_RAID})
 
 
-def record_full_version(ledger, version):
-    """Record a version before its upload, so a failed attempt is cleaned up later."""
-    versions = json.loads(ledger.read_bytes()) if ledger.exists() else []
-    versions = [item for item in versions if item != version] + [version]
-    write_file(ledger.parent, ledger.name, versions)
+def valid_snapshot_version(version):
+    return isinstance(version, str) and len(version) == 24 and all(c in "0123456789abcdef" for c in version)
 
 
-def prune_full_versions(ledger, delete):
+def snapshot_ledger(ledger):
     if not ledger.exists():
-        return
-    versions = json.loads(ledger.read_bytes())
-    for version in versions[:-FULL_VERSIONS]:
+        return {"attempts": [], "published": []}
+    state = json.loads(ledger.read_bytes())
+    # Earlier draft versions used a list of attempts, not a reliable publication history.
+    if isinstance(state, list):
+        state = {"attempts": state, "published": []}
+    if not isinstance(state, dict) or any(
+        not isinstance(state.get(key), list) or not all(map(valid_snapshot_version, state[key]))
+        for key in ("attempts", "published")
+    ):
+        raise ValueError("Invalid leaderboard snapshot retention ledger")
+    return state
+
+
+def record_snapshot_attempt(ledger, version, previous):
+    state = snapshot_ledger(ledger)
+    if valid_snapshot_version(previous):
+        state["published"] = [v for v in state["published"] if v != previous] + [previous]
+        if previous not in state["attempts"]:
+            state["attempts"].append(previous)
+    if version not in state["attempts"]:
+        state["attempts"].append(version)
+    write_file(ledger.parent, ledger.name, state)
+
+
+def record_snapshot_success(ledger, version):
+    state = snapshot_ledger(ledger)
+    state["published"] = ([v for v in state["published"] if v != version] + [version])[-FULL_VERSIONS:]
+    write_file(ledger.parent, ledger.name, state)
+
+
+def prune_snapshot_versions(ledger, delete):
+    state = snapshot_ledger(ledger)
+    for version in state["attempts"][:]:
+        if version in state["published"]:
+            continue
         try:
-            delete(f"full/{version}/")
+            for prefix in ("full", "snapshots"):
+                delete(f"{prefix}/{version}/")
+                rmtree(ledger.parent / prefix / version, ignore_errors=True)
         except (OSError, subprocess.CalledProcessError) as error:
             print(f"event=full_prune_failed version={version} error={type(error).__name__}", flush=True)
             return
-        versions.remove(version)
-        write_file(ledger.parent, ledger.name, versions)
+        state["attempts"].remove(version)
+        write_file(ledger.parent, ledger.name, state)
 
 
 def publish_snapshot(db, directory, upload=None, remote_marker=None, delete=None):
     now_ms = int(time.time() * 1000)
     boards, totals = build_snapshot(db, now_ms)
-    version = sha256(encode([boards, totals, profile_state(db)])).hexdigest()[:24]
+    version = sha256(encode([boards, totals, profile_state(db, now_ms)])).hexdigest()[:24]
     manifest_path = directory / "manifest.json"
     marker = remote_marker or manifest_path
     ledger = directory / (f"{remote_marker.stem}-full.json" if remote_marker else "full-versions.json")
     if not upload:
         def delete(prefix):
             rmtree(directory / prefix, ignore_errors=True)
-    if marker.exists() and json.loads(marker.read_bytes())["version"] == version:
+    previous = json.loads(marker.read_bytes())["version"] if marker.exists() else None
+    if previous == version:
+        # Recover when the manifest was successfully committed before an interruption.
+        record_snapshot_attempt(ledger, version, previous)
+        record_snapshot_success(ledger, version)
         if delete:
-            prune_full_versions(ledger, delete)
+            prune_snapshot_versions(ledger, delete)
         return
+    record_snapshot_attempt(ledger, version, previous)
     page_counts = {}
     for name, rows in boards.items():
         page_counts[name] = (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE
@@ -502,9 +543,9 @@ def publish_snapshot(db, directory, upload=None, remote_marker=None, delete=None
     full_root = directory / full_prefix
     rmtree(full_root, ignore_errors=True)
     full = build_full_rankings(db, full_root, now_ms)
-    record_full_version(ledger, version)
     manifest = {"schema": 1, "version": version, "published": now_ms,
-                "totals": totals, "pages": page_counts, "full": full}
+                "totals": totals, "pages": page_counts, "full": full,
+                "maxProfileAgeDays": MAX_PROFILE_AGE_DAYS}
     if upload:
         if any(page_counts.values()):
             prefix = f"snapshots/{version}/"
@@ -520,8 +561,9 @@ def publish_snapshot(db, directory, upload=None, remote_marker=None, delete=None
     if remote_marker:
         write_file(directory, remote_marker.name, {"version": version})
     write_file(directory, "manifest.json", manifest)
+    record_snapshot_success(ledger, version)
     if delete:
-        prune_full_versions(ledger, delete)
+        prune_snapshot_versions(ledger, delete)
 
 
 def check_r2_target(endpoint, bucket):

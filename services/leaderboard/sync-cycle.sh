@@ -70,7 +70,7 @@ write_epoch() {
 }
 now=$(date -u +%s)
 last_publish=$(read_epoch publish-time)
-publish_interval=21600
+publish_interval=43200
 # Pending attempts have their own start time. A legacy empty marker uses the old
 # publish-time value. A completion recorded before interruption takes precedence.
 if [[ -f publish-pending ]]; then
