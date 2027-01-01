@@ -1,5 +1,5 @@
 <template>
-  <div class="flex min-h-0 flex-col gap-2">
+  <div class="flex min-h-0 flex-1 flex-col gap-2">
     <div class="flex flex-wrap items-center gap-1.5">
       <UButton
         size="xs"
@@ -46,7 +46,7 @@
     <p v-if="imageError" role="alert" class="text-error-300 text-sm">
       {{ $t('stash_import.errors.image_invalid') }}
     </p>
-    <div class="bg-surface-950 border-line min-h-0 overflow-auto rounded-md border">
+    <div class="bg-surface-950 border-line min-h-0 flex-1 overflow-auto rounded-md border">
       <svg
         ref="canvas"
         :viewBox="viewBox"

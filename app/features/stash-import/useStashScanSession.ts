@@ -11,7 +11,7 @@ import {
   type ScanCommand,
 } from '@/utils/stashScan/types';
 /** Every included, unsettled row must be checked, independent of needed-item suggestions. */
-export function useStashScanSession() {
+export function useStashScanSession(tracked?: () => ReadonlySet<string>) {
   const source = shallowRef<File>();
   const result = shallowRef<ScanResult>();
   const rows = ref<ReviewedCell[]>([]);
@@ -52,7 +52,7 @@ export function useStashScanSession() {
     setImage(nextResult.preview);
     rows.value = nextResult.cells.map((cell) => {
       const prior = preserve.has(rectKey(cell)) ? previous.get(rectKey(cell)) : undefined;
-      return prior ? { ...prior, cell } : reviewCell(cell, currentItems.value);
+      return prior ? { ...prior, cell } : reviewCell(cell, currentItems.value, tracked?.());
     });
     activeKey.value = undefined;
     next();

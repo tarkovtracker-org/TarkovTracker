@@ -77,7 +77,8 @@ function outputFile(output: string, name: string): string {
   return file;
 }
 async function pruneShards(output: string, manifest: ScanCatalog): Promise<void> {
-  const referenced = new Set(Object.values(manifest.shards).map((shard) => shard.file));
+  const assets = [...Object.values(manifest.shards), ...(manifest.labels ? [manifest.labels] : [])];
+  const referenced = new Set(assets.map((shard) => shard.file));
   const entries = await readdir(output, { withFileTypes: true });
   for (const entry of entries) {
     if (!entry.isFile()) continue;
@@ -89,7 +90,7 @@ async function pruneUnreferenced(
   name: string,
   referenced: Set<string>
 ): Promise<void> {
-  if (!/^\d+x\d+-[a-f0-9]{64}\.bin$/.test(name)) return;
+  if (!/^(\d+x\d+|labels)-[a-f0-9]{64}\.bin$/.test(name)) return;
   if (referenced.has(name)) return;
   await rm(outputFile(output, name));
 }

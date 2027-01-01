@@ -6,6 +6,7 @@ import {
   type ScanCell,
   type ScanItem,
 } from '@/utils/stashScan/types';
+import { untrackedVisualGroup, visualGroupOf } from '@/utils/stashScan/visualGroups';
 /** These are routing heuristics from the reference, not probabilities or permission to save. */
 const strongScore = (cell: ScanCell): boolean =>
   (cell.candidates[0]?.score ?? 0) >= 0.72 && cell.margin >= 0.08;
@@ -27,7 +28,22 @@ const decisiveLabel = (cell: ScanCell): boolean =>
   (cell.candidates[0]?.textScore ?? 0) >= 0.93 && lead(cell, (c) => c.textScore) >= 0.12;
 const strongSuggestion = (cell: ScanCell): boolean =>
   strongScore(cell) || decisiveArt(cell) || decisiveLabel(cell);
+/** Treat a verified untracked visual group as one candidate for confidence only. */
+function strongUntrackedGroup(cell: ScanCell, tracked?: ReadonlySet<string>): boolean {
+  const [best, ...others] = cell.candidates;
+  if (!best || !untrackedVisualGroup(best.itemId, tracked)) return false;
+  const group = visualGroupOf(best.itemId);
+  if (!others.some((candidate) => visualGroupOf(candidate.itemId) === group)) return false;
+  const distinct = others.filter((candidate) => visualGroupOf(candidate.itemId) !== group);
+  return strongSuggestion({
+    ...cell,
+    candidates: [best, ...distinct],
+    margin: best.score - Math.max(0, ...distinct.map((candidate) => candidate.score)),
+  });
+}
 function suggestedItemId(cell: ScanCell): string {
+  // A label shared by several IDs cannot choose between them.
+  if (cell.labelOnly === 'shared') return '';
   return (cell.candidates[0]?.score ?? 0) >= 0.5 ? cell.candidates[0]!.itemId : '';
 }
 /**
@@ -40,7 +56,11 @@ function quantityFor(cell: ScanCell, item: ScanItem | undefined): number | null 
   if (item.maxStack <= 1) return cell.stack === null || cell.stack === 1 ? 1 : null;
   return cell.stack !== null && cell.stack <= item.maxStack ? cell.stack : null;
 }
-export function reviewCell(cell: ScanCell, items: Map<string, ScanItem>): ReviewedCell {
+export function reviewCell(
+  cell: ScanCell,
+  items: Map<string, ScanItem>,
+  tracked?: ReadonlySet<string>
+): ReviewedCell {
   const itemId = suggestedItemId(cell);
   return {
     cell,
@@ -49,14 +69,17 @@ export function reviewCell(cell: ScanCell, items: Map<string, ScanItem>): Review
     // A detected checkmark is FIR. Without one the status stays unknown, which only fills
     // non-FIR needs, because a covered or tiny mark is not proof the item lacks it.
     raidStatus: cell.fir ? 'fir' : 'unknown',
-    reviewed: strongSuggestion(cell),
+    reviewed:
+      !cell.backgroundReranked &&
+      !cell.labelOnly &&
+      (strongSuggestion(cell) || strongUntrackedGroup(cell, tracked)),
     excluded: cell.empty,
   };
 }
 const validQuantity = (quantity: number | null): boolean =>
   Number.isSafeInteger(quantity) && Number(quantity) >= 1;
 export function needsReview(row: ReviewedCell): boolean {
-  if (row.excluded) return false;
+  if (row.excluded || row.omitted) return false;
   return !row.reviewed || !row.itemId || !validQuantity(row.quantity);
 }
 /**
@@ -70,6 +93,7 @@ export function blocksImport(row: ReviewedCell): boolean {
 export type ReviewState = 'ok' | 'check' | 'skip' | 'removed';
 export function reviewState(row: ReviewedCell, tracked?: ReadonlySet<string>): ReviewState {
   if (row.excluded) return 'removed';
+  if (row.omitted) return 'skip';
   if (needsReview(row)) return 'check';
   return tracked && !tracked.has(row.itemId) ? 'skip' : 'ok';
 }
@@ -79,6 +103,8 @@ export function selectItem(row: ReviewedCell, item: ScanItem): void {
   row.quantity = item.maxStack <= 1 ? 1 : quantityFor(row.cell, item);
   row.reviewed = true;
   row.excluded = false;
+  row.omitted = false;
+  row.chosen = true;
 }
 export interface ObservedTotals {
   itemId: string;
@@ -101,7 +127,7 @@ export function reviewedTotals(
 ): ObservedTotals[] {
   if (rows.some(blocksImport)) throw scanError('review_required');
   const totals = new Map<string, ObservedTotals>();
-  for (const row of rows.filter((entry) => !entry.excluded)) {
+  for (const row of rows.filter((entry) => !entry.excluded && !entry.omitted)) {
     assertQuantity(row);
     if (tracked && !tracked.has(row.itemId)) continue;
     accumulateRow(totals, row);

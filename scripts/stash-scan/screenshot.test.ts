@@ -4,8 +4,6 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { addGridImage } from '@@/scripts/stash-scan/references';
-import sharp from 'sharp';
-import { beforeAll, describe, expect, it } from 'vitest';
 import {
   cellFeatures,
   createIconIndex,
@@ -15,8 +13,12 @@ import {
   type IconIndex,
   type RgbImage,
 } from '@tarkovtracker/rateye-ts';
+import sharp from 'sharp';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { decodeScanShard } from '@/utils/stashScan/indexCodec';
+import { canOmit } from '@/utils/stashScan/omission';
 import { blocksImport, reviewCell, reviewedTotals, selectItem } from '@/utils/stashScan/review';
+import { excludedStashItemIds } from '@/utils/stashScan/stashCategories';
 import type { ScanCatalog, ScanCell, ScanRect, ScanItem } from '@/utils/stashScan/types';
 const MEDS = '5d1b3a5d86f774252167ba22';
 const FLASH = ['590c621186f774138d11ea29', '660bbc47c38b837877075e47'];
@@ -117,6 +119,97 @@ describe('user-supplied 1440p demo screenshot', () => {
     expect(reviewedTotals([row], tracked)).toEqual([
       { itemId: MEDS, fir: 1, nonFir: 0, unknown: 0 },
     ]);
+  });
+  it('does not ask the user to distinguish the identical untracked gear crates', async () => {
+    const image = await decode(source);
+    const ids = ['6a3567f687d90a0deb066c1b', '6a4fa628b4831242f306e8cd'];
+    const crateCells = detectGrid(image)
+      .cells.filter((rect) => rect.slotsWide === 4 && rect.slotsHigh === 2)
+      .map((rect) => region(image, rect))
+      .filter((c) => ids.includes(c.candidates[0]?.itemId ?? ''));
+    expect(crateCells.length).toBeGreaterThan(0);
+    for (const c of crateCells) {
+      expect(
+        c.candidates.some(
+          (candidate) =>
+            ids.includes(candidate.itemId) && candidate.itemId !== c.candidates[0]?.itemId
+        )
+      ).toBe(true);
+      expect(reviewCell(c, items, new Set()).reviewed).toBe(true);
+      expect(reviewCell(c, items, new Set(ids)).reviewed).toBe(false);
+    }
+  });
+  it('excludes promo container templates without changing demo identities', async () => {
+    const image = await decode(source);
+    const excluded = excludedStashItemIds([...items.values()]);
+    expect(excluded.size).toBeGreaterThan(200);
+    const filtered = createIconIndex();
+    for (const [size, templates] of index.bySize) {
+      const kept = templates.filter((template) => !excluded.has(template.itemId));
+      filtered.bySize.set(size, kept);
+      filtered.size += kept.length;
+    }
+    let removedCandidates = 0;
+    for (const rect of detectGrid(image).cells) {
+      const before = region(image, rect);
+      const after = { ...rect, ...recognizeRegion(image, rect, filtered), key: 0 };
+      const a = reviewCell(before, items);
+      const b = reviewCell(after, items);
+      expect([b.itemId, b.quantity, b.reviewed, b.excluded]).toEqual([
+        a.itemId,
+        a.quantity,
+        a.reviewed,
+        a.excluded,
+      ]);
+      removedCandidates += before.candidates.filter((candidate) =>
+        excluded.has(candidate.itemId)
+      ).length;
+      expect(after.candidates.every((candidate) => !excluded.has(candidate.itemId))).toBe(true);
+    }
+    expect(removedCandidates).toBeGreaterThan(0);
+  }, 30_000);
+  it('ranks both blue flash drives ahead of yellow variants without confirming identity', async () => {
+    const image = await decode(source);
+    const backgroundColors = new Map(
+      [...items.values()].flatMap((item) =>
+        item.backgroundColor ? [[item.id, item.backgroundColor] as const] : []
+      )
+    );
+    for (const [x, y] of [
+      [1419, 704],
+      [1503, 704],
+      [1587, 704],
+      [495, 788],
+    ]) {
+      const rect = { ...medsRect, x: x!, y: y! };
+      const cell = {
+        ...rect,
+        ...recognizeRegion(image, rect, index, { backgroundColors }),
+        key: 0,
+      };
+      expect(cell.backgroundColor).toBe('blue');
+      expect(cell.backgroundReranked).toBe(true);
+      expect(new Set(cell.candidates.slice(0, 2).map((c) => c.itemId))).toEqual(new Set(FLASH));
+      expect(reviewCell(cell, items, new Set()).reviewed).toBe(false);
+    }
+  });
+  it('reads the two padlocked items only with the lock correction, and never omits them', async () => {
+    const image = await decode(source);
+    for (const [x, slotsWide, itemId] of [
+      [1419, 2, '57347ca924597744596b4e71'],
+      [1587, 1, '5c0530ee86f774697952d952'],
+    ] as const) {
+      const rect = { ...medsRect, x, y: 1208, width: slotsWide * 84 + 1, slotsWide };
+      expect(reviewCell(region(image, rect), items).reviewed).toBe(false);
+      const locked = {
+        ...rect,
+        ...recognizeRegion(image, rect, index, { lockOverlay: true }),
+        key: 0,
+      };
+      const row = reviewCell(locked, items);
+      expect(row).toMatchObject({ itemId, reviewed: true });
+      expect(canOmit(row, items, new Set())).toBe(false);
+    }
   });
   it('keeps all four identical flash-drive variants uncertain', async () => {
     const image = await decode(source);

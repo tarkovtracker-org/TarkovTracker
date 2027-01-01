@@ -1,20 +1,54 @@
 <template>
   <section
-    class="bg-surface-850 shrink-0 rounded-md border p-3"
-    :class="ready ? 'border-success-400/30' : 'border-surface-700'"
+    class="bg-surface-850 border-surface-700 shrink-0 rounded-md border p-3"
     :aria-labelledby="headingId"
     data-testid="stash-sell-advice"
   >
-    <h3 :id="headingId" class="text-surface-50 flex items-center gap-2 text-sm font-semibold">
-      <UIcon
-        name="i-mdi-hand-coin-outline"
-        class="size-5"
-        :class="ready ? 'text-success-300' : 'text-surface-400'"
-        aria-hidden="true"
-      />
-      {{ $t('stash_import.sell_heading') }}
-    </h3>
-    <p class="text-surface-300 mt-1 text-xs" aria-live="polite">
+    <div class="flex items-center justify-between gap-2">
+      <h3
+        :id="headingId"
+        class="text-surface-50 flex min-w-0 items-center gap-2 text-sm font-semibold"
+      >
+        <UIcon
+          name="i-mdi-clipboard-list-outline"
+          class="text-surface-400 size-5"
+          aria-hidden="true"
+        />
+        {{ $t('stash_import.sell_heading') }}
+        <span
+          v-if="ready"
+          class="bg-surface-800 text-surface-300 rounded px-1.5 py-0.5 text-xs tabular-nums"
+          :aria-label="summary"
+          aria-live="polite"
+        >
+          {{ groups.length }}
+        </span>
+        <AppTooltip
+          :text="$t('stash_import.sell_scope', { mode: modeLabel })"
+          :ui="{ content: 'h-auto max-w-sm whitespace-normal p-2 text-xs' }"
+        >
+          <button
+            type="button"
+            class="text-surface-400 hover:text-surface-100 inline-flex size-5 shrink-0 items-center justify-center leading-none"
+            :aria-label="$t('stash_import.sell_scope', { mode: modeLabel })"
+          >
+            <UIcon name="i-mdi-information-outline" class="size-4" />
+          </button>
+        </AppTooltip>
+      </h3>
+      <button
+        v-if="collapsible && ready && groups.length"
+        type="button"
+        class="text-surface-300 hover:text-surface-50 flex shrink-0 items-center gap-1 text-xs"
+        :aria-controls="listId"
+        :aria-expanded="expanded"
+        @click="expanded = !expanded"
+      >
+        {{ $t(expanded ? 'stash_import.hide_unneeded' : 'stash_import.show_unneeded') }}
+        <UIcon :name="expanded ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'" class="size-4" />
+      </button>
+    </div>
+    <p v-if="!ready || !groups.length" class="text-surface-300 mt-1 text-xs" aria-live="polite">
       {{ summary }}
     </p>
     <p v-if="incompleteTasks?.length" class="text-surface-400 mt-1 text-xs">
@@ -23,30 +57,22 @@
       }}
     </p>
     <ul
-      v-if="ready && groups.length"
-      class="mt-2 grid max-h-44 gap-1.5 overflow-y-auto sm:grid-cols-2"
+      v-if="ready && groups.length && (!collapsible || expanded)"
+      :id="listId"
+      class="mt-2 grid max-h-40 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-1.5 overflow-y-auto"
     >
-      <li
+      <StashSellAdviceItem
         v-for="group in groups"
         :key="group.itemId"
-        class="bg-surface-950 flex min-w-0 items-center gap-2 rounded p-2"
-      >
-        <StashCellThumb class="size-10" :bitmap="bitmap" :cell="group.cell" />
-        <div class="min-w-0">
-          <p class="text-surface-100 text-xs font-medium break-words">{{ group.name }}</p>
-          <p class="text-surface-400 text-xs">
-            {{ $t('stash_import.units', { count: group.quantity }) }}
-          </p>
-        </div>
-      </li>
+        :group="group"
+        :bitmap="bitmap"
+      />
     </ul>
-    <p class="text-surface-400 mt-2 text-xs">
-      {{ $t('stash_import.sell_scope', { mode: modeLabel }) }}
-    </p>
   </section>
 </template>
 <script setup lang="ts">
-  import StashCellThumb from '@/features/stash-import/StashCellThumb.vue';
+  import AppTooltip from '@/components/ui/AppTooltip.vue';
+  import StashSellAdviceItem from '@/features/stash-import/StashSellAdviceItem.vue';
   import type { SellGroup } from '@/features/stash-import/sellAdvice';
   const props = defineProps<{
     groups: SellGroup[];
@@ -54,6 +80,7 @@
     incompleteTasks?: string[];
     modeLabel: string;
     bitmap?: ImageBitmap;
+    collapsible?: boolean;
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const summary = computed(() => {
@@ -66,4 +93,6 @@
     return t('stash_import.sell_unavailable');
   });
   const headingId = useId();
+  const listId = useId();
+  const expanded = ref(!props.collapsible);
 </script>

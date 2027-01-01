@@ -11,6 +11,7 @@ import {
 import { addGridImage, readReferenceGrid } from '@@/scripts/stash-scan/references';
 import { createIconIndex, FEATURE_VERSION, type IconIndex } from '@tarkovtracker/rateye-ts';
 import { encodeScanShard } from '@/utils/stashScan/indexCodec';
+import { encodeLabelAsset, resizableItemIds } from '@/utils/stashScan/labelAsset';
 import {
   SCAN_LIMITS,
   type ScanCatalog,
@@ -30,6 +31,8 @@ interface CatalogSource {
   height: number;
   stackMaxSize?: number;
   gridImageLink?: string;
+  categories?: string[];
+  backgroundColor?: string;
 }
 interface CatalogEntry extends ScanItem {
   url: string;
@@ -52,6 +55,8 @@ function entry(item: CatalogSource, names: Record<string, string>): CatalogEntry
     width: item.width,
     height: item.height,
     maxStack: item.stackMaxSize ?? 0,
+    categoryIds: item.categories,
+    backgroundColor: item.backgroundColor,
     url: item.gridImageLink!,
   };
 }
@@ -108,6 +113,34 @@ async function buildTemplates(entries: CatalogEntry[]) {
   await Promise.all(Array.from({ length: 8 }, run));
   return { index, missing: missing.sort() };
 }
+async function writeAsset(name: string, raw: Uint8Array): Promise<ScanShard> {
+  const bytes = gzipSync(raw, { level: 9 });
+  if (raw.length > SCAN_LIMITS.decodedShardBytes || bytes.length > SCAN_LIMITS.shardBytes)
+    throw new Error(`Shard budget exceeded: ${name}`);
+  const hash = sha256(bytes);
+  const file = `${name}-${hash}.bin`;
+  await writeScanAsset(output, file, bytes);
+  return { file, sha256: hash, bytes: bytes.length, decodedBytes: raw.length };
+}
+/** Reuses the upright short-name vectors already built for the shards. */
+function writeLabels(index: IconIndex, items: ScanItem[]): Promise<ScanShard> {
+  const resizable = resizableItemIds(items);
+  const templates = [...index.bySize.values()]
+    .flat()
+    .filter((template) => !template.rotated && resizable.has(template.itemId))
+    .sort((a, b) => a.itemId.localeCompare(b.itemId));
+  return writeAsset(
+    'labels',
+    encodeLabelAsset(
+      templates.map(({ itemId, shortName, features }) => ({
+        itemId,
+        label: shortName,
+        textWidth: features.textWidth,
+        text: features.text,
+      }))
+    )
+  );
+}
 async function writeShards(index: IconIndex): Promise<Record<string, ScanShard>> {
   const shards: Record<string, ScanShard> = {};
   for (const [size, templates] of [...index.bySize].sort(([a], [b]) => a.localeCompare(b))) {
@@ -116,13 +149,7 @@ async function writeShards(index: IconIndex): Promise<Record<string, ScanShard>>
     );
     const [width, height] = size.split('x').map(Number);
     const raw = encodeScanShard(width!, height!, templates);
-    const bytes = gzipSync(raw, { level: 9 });
-    if (raw.length > SCAN_LIMITS.decodedShardBytes || bytes.length > SCAN_LIMITS.shardBytes)
-      throw new Error(`Shard budget exceeded: ${size}`);
-    const hash = sha256(bytes);
-    const file = `${size}-${hash}.bin`;
-    await writeScanAsset(output, file, bytes);
-    shards[size] = { file, sha256: hash, bytes: bytes.length, decodedBytes: raw.length };
+    shards[size] = await writeAsset(size, raw);
   }
   return shards;
 }
@@ -139,6 +166,7 @@ async function buildCatalog() {
     items,
     missing,
     shards,
+    labels: await writeLabels(index, items),
   };
   // Publish the manifest last: failed builds never replace the previous complete manifest.
   await publishScanCatalog(output, manifest);

@@ -51,10 +51,20 @@ function render(tracked: ReadonlySet<string>) {
   });
 }
 describe('StashImportReview', () => {
-  it('lists blocking rows first and separates settled, unneeded items', () => {
+  it('lists only blocking rows in To check and separates settled items', async () => {
     const wrapper = render(new Set(['ledx']));
-    expect(wrapper.findAll('.row').map((entry) => entry.text())).toEqual(['ledx', 'rifle']);
-    expect(wrapper.text()).toContain('stash_import.skip_heading:1');
+    expect(wrapper.findAll('.row').map((entry) => entry.text())).toEqual(['ledx']);
+    expect(wrapper.text()).toContain('stash_import.filter_skip:1');
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'stash_import.filter_skip:1')!
+      .trigger('click');
+    expect(wrapper.findAll('.row').map((entry) => entry.text())).toEqual(['rifle']);
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'stash_import.filter_confirmed:1')!
+      .trigger('click');
+    expect(wrapper.findAll('.row').map((entry) => entry.text())).toEqual(['ledx']);
   });
   it('keeps uncertain identities in To check when their suggestions are all unneeded', async () => {
     const wrapper = render(new Set(['ledx']));
@@ -67,12 +77,17 @@ describe('StashImportReview', () => {
     expect(wrapper.findAll('.row').map((entry) => entry.text())).toEqual(['ledx']);
     expect(wrapper.text()).not.toContain('stash_import.skip_heading');
   });
-  it('opens a Not needed row where it is instead of moving it into the main list', async () => {
+  it('switches to the matching group when a Not needed item is selected on the screenshot', async () => {
     const wrapper = render(new Set(['ledx']));
     await wrapper.setProps({ activeKey: 1 });
     const rows = wrapper.findAll('.row');
-    expect(rows.map((entry) => entry.text())).toEqual(['ledx', 'rifle']);
-    expect(rows.map((entry) => entry.attributes('data-open'))).toEqual(['false', 'true']);
-    expect(wrapper.text()).toContain('stash_import.skip_heading:1');
+    expect(rows.map((entry) => entry.text())).toEqual(['rifle']);
+    expect(rows.map((entry) => entry.attributes('data-open'))).toEqual(['true']);
+    expect(
+      wrapper
+        .findAll('button')
+        .find((button) => button.text() === 'stash_import.filter_skip:1')!
+        .attributes('aria-pressed')
+    ).toBe('true');
   });
 });

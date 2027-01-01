@@ -55,6 +55,33 @@ const cell = (patch: Partial<ScanCell> = {}): ScanCell => ({
   stack: null,
   ...patch,
 });
+it('settles a strong untracked crate group without accepting weak or unrelated matches', () => {
+  const [a, b] = ['6a3567f687d90a0deb066c1b', '6a4fa628b4831242f306e8cd'] as const;
+  const items = new Map([
+    [a, item(a)],
+    [b, item(b)],
+    ['other', item('other')],
+  ]);
+  const tied = cell({
+    margin: 0,
+    candidates: [candidate(a, 0.89), candidate(b, 0.89), candidate('other', 0.65)],
+  });
+  expect(reviewCell(tied, items, new Set()).reviewed).toBe(true);
+  expect(reviewCell(tied, items, new Set()).itemId).toBe(a);
+  expect(reviewCell(tied, items).reviewed).toBe(false);
+  expect(reviewCell(tied, items, new Set([b])).reviewed).toBe(false);
+  expect(
+    reviewCell({ ...tied, candidates: [candidate(a, 0.65), candidate(b, 0.65)] }, items, new Set())
+      .reviewed
+  ).toBe(false);
+  expect(
+    reviewCell(
+      { ...tied, candidates: [candidate(a, 0.89), candidate(b, 0.89), candidate('other', 0.88)] },
+      items,
+      new Set()
+    ).reviewed
+  ).toBe(false);
+});
 const row = (patch: Partial<ReviewedCell> = {}): ReviewedCell => ({
   cell: cell(),
   itemId: 'single',

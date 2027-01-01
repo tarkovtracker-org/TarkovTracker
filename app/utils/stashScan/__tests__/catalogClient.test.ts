@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { FEATURE_VERSION } from '@tarkovtracker/rateye-ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadSizes, readScanCatalog } from '@/utils/stashScan/catalogClient';
+import { excludedStashItemIds } from '@/utils/stashScan/stashCategories';
 function manifest(item: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     version: 1,
@@ -63,6 +64,8 @@ describe('published recognition catalog', () => {
     ['height', 11],
     ['height', null],
     ['height', '1'],
+    ['categoryIds', 'promo'],
+    ['categoryIds', ['bad']],
     ['maxStack', -1],
     ['maxStack', 1.5],
     ['maxStack', 1_000_001],
@@ -108,6 +111,22 @@ describe('published recognition catalog', () => {
     await loadSizes(catalog, ['1x1'], cache);
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(fetcher.mock.calls.every((call) => call[0].startsWith('/stash-scan/'))).toBe(true);
+  });
+  it('filters only explicitly excluded templates without changing the reusable index or item catalog', async () => {
+    serveAssets();
+    const catalog = await readScanCatalog();
+    const cache = new Map();
+    const all = await loadSizes(catalog, ['2x2'], cache);
+    const excluded = excludedStashItemIds(catalog.items);
+    expect(excluded.has('6694f418c74d8a180f0f78c0')).toBe(true);
+    expect(excluded.has('67c0345b354fca26a0008036')).toBe(false);
+    const filtered = await loadSizes(catalog, ['2x2'], cache, excluded);
+    expect(filtered.size).toBeLessThan(all.size);
+    expect(filtered.bySize.get('2x2')!.every((template) => !excluded.has(template.itemId))).toBe(
+      true
+    );
+    expect((await loadSizes(catalog, ['2x2'], cache)).size).toBe(all.size);
+    expect(catalog.items.some((item) => item.id === '6694f418c74d8a180f0f78c0')).toBe(true);
   });
   it('rejects corrupted recognition assets before decoding or caching them', async () => {
     const fetcher = serveAssets();

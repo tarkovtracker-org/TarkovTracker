@@ -16,7 +16,7 @@
     >
       <img v-if="icon" :src="icon" alt="" loading="lazy" class="size-full object-contain" />
     </span>
-    <span class="min-w-0 flex-1 truncate">{{ item.name }}</span>
+    <span class="min-w-0 flex-1 truncate">{{ label ?? item.name }}</span>
     <UIcon v-if="selected" name="i-mdi-check" class="text-primary-300 shrink-0" />
   </button>
 </template>
@@ -26,6 +26,7 @@
     item: ScanItem;
     selected: boolean;
     icon?: string;
+    label?: string;
   }>();
   defineEmits<{ choose: [] }>();
 </script>

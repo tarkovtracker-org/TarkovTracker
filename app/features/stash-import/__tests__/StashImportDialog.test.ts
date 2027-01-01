@@ -120,6 +120,7 @@ function render(windowScan = false) {
         StashScreenshot: true,
         StashImportReview: true,
         StashCellThumb: true,
+        AppTooltip: { template: '<span><slot /></span>' },
         UButton: {
           props: ['disabled', 'loading'],
           template: '<button :disabled="disabled || loading"><slot /></button>',

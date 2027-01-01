@@ -11,7 +11,7 @@ const global = {
     $t: (key: string, values?: { count?: number; mode?: string; tasks?: string }) =>
       `${key}:${values?.count ?? values?.mode ?? values?.tasks ?? ''}`,
   },
-  stubs: { UIcon: true, StashCellThumb: true },
+  stubs: { UIcon: true, StashCellThumb: true, AppTooltip: { template: '<span><slot /></span>' } },
 };
 describe('sell view', () => {
   it('shows named, counted observations in an accessible read-only section', () => {
@@ -23,6 +23,7 @@ describe('sell view', () => {
           {
             itemId: 'item',
             name: 'Known item',
+            shortName: 'Known',
             quantity: 3,
             cell: { key: 0, x: 0, y: 0, width: 65, height: 65 } as never,
           },
@@ -33,11 +34,31 @@ describe('sell view', () => {
     expect(wrapper.get('section').attributes('aria-labelledby')).toBe(
       wrapper.get('h3').attributes('id')
     );
-    expect(wrapper.text()).toContain('Known item');
-    expect(wrapper.text()).toContain('stash_import.units:3');
-    expect(wrapper.text()).toContain('stash_import.sell_scope:PvE');
-    expect(wrapper.findAll('button,input')).toHaveLength(0);
+    expect(wrapper.get('[aria-label="Known item"]').text()).toBe('Known');
+    expect(wrapper.text()).toContain('×3');
+    expect(wrapper.find('[aria-label="stash_import.units:3"]').exists()).toBe(true);
+    expect(wrapper.get('button').attributes('aria-label')).toBe('stash_import.sell_scope:PvE');
+    expect(wrapper.text()).not.toContain('stash_import.sell_scope:PvE');
+    expect(wrapper.findAll('input')).toHaveLength(0);
     expect(wrapper.emitted()).toEqual({});
+    wrapper.unmount();
+  });
+  it('keeps nonessential results collapsed until requested', async () => {
+    const wrapper = mount(StashSellAdvice, {
+      props: {
+        ready: true,
+        modeLabel: 'PvP',
+        collapsible: true,
+        groups: [{ itemId: 'item', name: 'Known item', quantity: 3, cell: {} as never }],
+      },
+      global,
+    });
+    expect(wrapper.text()).not.toContain('Known item');
+    const toggle = wrapper.get('button[aria-expanded]');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    await toggle.trigger('click');
+    expect(wrapper.text()).toContain('Known item');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
     wrapper.unmount();
   });
   it('never displays a stale candidate list while requirement data is unavailable', () => {
