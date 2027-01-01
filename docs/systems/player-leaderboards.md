@@ -146,8 +146,8 @@ deadline as Unix seconds. `event=host_deferred` records the disk and I/O reading
 
 For R2 publishing, install the AWS CLI and supply scoped credentials through the
 runtime environment. Pass the S3-compatible account endpoint with `--r2-endpoint`
-and the public snapshots bucket with `--r2-bucket`. Publish after each bounded batch
-or on a schedule that fits the host's I/O budget. The publisher uploads each
+and the public snapshots bucket with `--r2-bucket`. The scheduled collector checks
+for a changed snapshot every 12 hours after a successful publication. The publisher uploads each
 snapshot's immutable pages in one recursive transfer before replacing the
 short-lived manifest. On a shared host, set the AWS CLI S3
 `max_concurrent_requests` to bound simultaneous uploads. Retain the current and previous successfully published snapshot. Older public
@@ -187,14 +187,29 @@ requests. The reader requires HTTP 206 and bounds response sizes before decompre
 allowed header. Ascending boards read the same pack backwards. The version fingerprint includes each profile’s membership in freshness windows, so entries aging out below the top pages still trigger a new snapshot. Older clients
 ignore `full`, and the page keeps its JSON-page behavior when it is absent.
 
-The publisher keeps the current and previous successful version, including top
-JSON pages, and prunes older tracked `full/` and `snapshots/` prefixes only after
-the new manifest is live. Failed attempts never evict the previous successful
-version. The R2 credentials need scoped delete access. A failed cleanup is logged
-as `event=full_prune_failed` and retried at the next publish. An open tab whose
-snapshot was removed shows the error row; retry loads the current manifest.
-Previously uploaded versions not recorded in the retention ledger require a
-separate verified cleanup; never delete the active manifest or private backups.
+The publisher reads the current manifest directly from R2 before recording a
+new attempt. If it was interrupted after committing the remote manifest, this
+read protects the just-published version even when the local marker is stale.
+The retention ledger is written durably before upload and keeps the current and
+previous successful versions. A manifest read error other than a missing key
+stops publication.
+
+Remote pruning is opt-in. After approval, set `LEADERBOARD_PRUNE_REMOTE=1` in
+the collector, or pass `--prune-remote` to a manual publication. With scoped
+delete access, the publisher removes only recorded `full/<version>/` and
+`snapshots/<version>/` prefixes with exact 24-character lowercase hex versions.
+Cleanup follows manifest commit, logs `event=full_prune_failed` on error, and
+retries on the next check. An open tab whose snapshot was removed can retry
+against the current manifest.
+
+Unrecorded legacy JSON needs separate approval. First inventory only
+`snapshots/<24-hex>/` using read-only access and record object counts and bytes.
+Verify the current and previous successful versions against the authoritative
+manifest and successful publication records. Exclude both and any versions
+with uncertain status. Obtain approval for the exact remaining prefixes, then
+recheck the manifest and protected versions with publication paused before any
+deletion. Keep the inventory and compare it with the post-cleanup listing.
+Keep the manifest and private backup paths outside the cleanup scope.
 
 ```sh
 python3 -B -m unittest discover -s services/leaderboard -v

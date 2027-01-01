@@ -155,6 +155,15 @@ describe('pack range transport', () => {
       fetchPackRange('https://feed.example/pack.bin', 'bytes=0-2', signal)
     ).rejects.toThrow('truncated');
   });
+  it('rejects unsafe byte offsets before fetching', async () => {
+    const fetch = vi.fn(async () => new Response(new Uint8Array([1]), { status: 206 }));
+    vi.stubGlobal('fetch', fetch);
+    const offset = '9'.repeat(310);
+    await expect(
+      fetchPackRange('https://feed.example/pack.bin', `bytes=${offset}-${offset}`, signal)
+    ).rejects.toThrow('Invalid leaderboard pack range');
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it('bounds an index response even if no content length is provided', async () => {
     const body = new ReadableStream<Uint8Array>({
       start(controller) {

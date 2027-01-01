@@ -538,6 +538,46 @@ class LeaderboardTests(unittest.TestCase):
                              {"attempts": versions[-2:], "published": versions[-2:]})
             self.assertEqual(list((directory / "full").iterdir()), [])
 
+    def test_recovers_remote_manifest_commit_before_local_marker_write(self):
+        with tempfile.TemporaryDirectory() as output:
+            directory = Path(output)
+            marker = directory / ".r2.json"
+            delete = Mock()
+            remote = None
+
+            def upload(source, key, *args, **kwargs):
+                nonlocal remote
+                if key == "manifest.json":
+                    remote = json.loads(source.read_bytes())["version"]
+
+            def publish(updated):
+                lb.store_profile(self.db, "pvp", 1, 10, profile(updated), None)
+                lb.publish_snapshot(self.db, directory, upload, marker, delete,
+                                    read_current=lambda: remote)
+
+            publish(1000)
+            first = remote
+            original_write = lb.write_file
+
+            def interrupted_write(directory, key, payload, **kwargs):
+                if key == marker.name:
+                    raise OSError("interrupted after remote manifest commit")
+                original_write(directory, key, payload, **kwargs)
+
+            with patch.object(lb, "write_file", side_effect=interrupted_write):
+                with self.assertRaisesRegex(OSError, "interrupted after remote manifest commit"):
+                    publish(2000)
+            previous = remote
+            self.assertNotEqual(first, previous)
+            delete.assert_not_called()
+
+            # New source data must not cause the just-committed remote version to be pruned.
+            publish(3000)
+            state = lb.snapshot_ledger(directory / ".r2-full.json")
+            self.assertEqual(state, {"attempts": [previous, remote], "published": [previous, remote]})
+            self.assertEqual(delete.call_args_list,
+                             [call(f"full/{first}/"), call(f"snapshots/{first}/")])
+
     def test_failed_attempts_do_not_evict_previous_successful_snapshot(self):
         with tempfile.TemporaryDirectory() as output:
             directory = Path(output)
@@ -566,6 +606,23 @@ class LeaderboardTests(unittest.TestCase):
     @staticmethod
     def fail_upload(*_, **__):
         raise OSError("upload failed")
+
+    def test_pruning_rejects_a_ledger_with_an_unsafe_prefix(self):
+        with tempfile.TemporaryDirectory() as output:
+            ledger = Path(output) / "full-versions.json"
+            ledger.write_text(json.dumps({"attempts": ["a" * 24, "../snapshots"], "published": []}))
+            delete = Mock()
+            with self.assertRaisesRegex(ValueError, "Invalid leaderboard snapshot retention ledger"):
+                lb.prune_snapshot_versions(ledger, delete)
+            delete.assert_not_called()
+
+    def test_remote_manifest_distinguishes_missing_key_from_denied_access(self):
+        with patch.object(lb.subprocess, "run") as run:
+            run.return_value = subprocess.CompletedProcess([], 254, b"", b"(NoSuchKey)")
+            self.assertIsNone(lb.r2_current_version("https://example.com", "rankings"))
+            run.return_value = subprocess.CompletedProcess([], 254, b"", b"(AccessDenied)")
+            with self.assertRaises(subprocess.CalledProcessError):
+                lb.r2_current_version("https://example.com", "rankings")
 
     def test_empty_snapshot_uploads_only_the_manifest(self):
         with tempfile.TemporaryDirectory() as output:

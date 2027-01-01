@@ -63,7 +63,11 @@ export async function fetchPackRange(
   const request = /^bytes=(\d+)-(\d*)$/.exec(range);
   if (!request) throw new Error('Invalid leaderboard pack range');
   const start = Number(request[1]);
-  const expected = request[2] ? Number(request[2]) - start + 1 : undefined;
+  const end = request[2] ? Number(request[2]) : undefined;
+  if (!Number.isSafeInteger(start) || (end !== undefined && !Number.isSafeInteger(end))) {
+    throw new Error('Invalid leaderboard pack range');
+  }
+  const expected = end === undefined ? undefined : end - start + 1;
   if (expected !== undefined && (expected < 1 || expected > MAX_RANGE_BYTES)) {
     throw new Error('Invalid leaderboard pack range size');
   }

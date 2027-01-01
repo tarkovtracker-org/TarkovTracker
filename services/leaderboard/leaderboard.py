@@ -9,10 +9,12 @@ from http import HTTPStatus
 from itertools import product
 import json
 from math import ceil
+import os
 from pathlib import Path
 from shutil import disk_usage, rmtree
 import sqlite3
 import subprocess
+from tempfile import TemporaryDirectory
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -430,13 +432,23 @@ def encode(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
 
 
-def write_file(directory, key, payload):
+def write_file(directory, key, payload, *, durable=False):
     destination = directory / key
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(".tmp")
     try:
-        temporary.write_bytes(encode(payload))
+        with temporary.open("wb") as stream:
+            stream.write(encode(payload))
+            if durable:
+                stream.flush()
+                os.fsync(stream.fileno())
         temporary.replace(destination)
+        if durable:
+            descriptor = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -489,13 +501,13 @@ def record_snapshot_attempt(ledger, version, previous):
             state["attempts"].append(previous)
     if version not in state["attempts"]:
         state["attempts"].append(version)
-    write_file(ledger.parent, ledger.name, state)
+    write_file(ledger.parent, ledger.name, state, durable=True)
 
 
 def record_snapshot_success(ledger, version):
     state = snapshot_ledger(ledger)
     state["published"] = ([v for v in state["published"] if v != version] + [version])[-FULL_VERSIONS:]
-    write_file(ledger.parent, ledger.name, state)
+    write_file(ledger.parent, ledger.name, state, durable=True)
 
 
 def prune_snapshot_versions(ledger, delete):
@@ -511,10 +523,10 @@ def prune_snapshot_versions(ledger, delete):
             print(f"event=full_prune_failed version={version} error={type(error).__name__}", flush=True)
             return
         state["attempts"].remove(version)
-        write_file(ledger.parent, ledger.name, state)
+        write_file(ledger.parent, ledger.name, state, durable=True)
 
 
-def publish_snapshot(db, directory, upload=None, remote_marker=None, delete=None):
+def publish_snapshot(db, directory, upload=None, remote_marker=None, delete=None, *, read_current=None):
     now_ms = int(time.time() * 1000)
     boards, totals = build_snapshot(db, now_ms)
     version = sha256(encode([boards, totals, profile_state(db, now_ms)])).hexdigest()[:24]
@@ -524,7 +536,12 @@ def publish_snapshot(db, directory, upload=None, remote_marker=None, delete=None
     if not upload:
         def delete(prefix):
             rmtree(directory / prefix, ignore_errors=True)
-    previous = json.loads(marker.read_bytes())["version"] if marker.exists() else None
+    if read_current:
+        previous = read_current()
+    else:
+        previous = json.loads(marker.read_bytes())["version"] if marker.exists() else None
+    if previous is not None and not valid_snapshot_version(previous):
+        raise ValueError("Invalid current leaderboard manifest version")
     if previous == version:
         # Recover when the manifest was successfully committed before an interruption.
         record_snapshot_attempt(ledger, version, previous)
@@ -571,6 +588,20 @@ def check_r2_target(endpoint, bucket):
         raise ValueError("Provide an HTTPS R2 endpoint and a bucket name")
 
 
+def r2_current_version(endpoint, bucket):
+    check_r2_target(endpoint, bucket)
+    with TemporaryDirectory(prefix="leaderboard-manifest-") as directory:
+        target = Path(directory) / "manifest.json"
+        result = subprocess.run(
+            ["aws", "--endpoint-url", endpoint, "s3api", "get-object", "--bucket", bucket,
+             "--key", "manifest.json", str(target)], capture_output=True, check=False,
+        )
+        if result.returncode and b"(NoSuchKey)" in result.stderr:
+            return None
+        result.check_returncode()
+        return json.loads(target.read_bytes())["version"]
+
+
 def r2_delete(endpoint, bucket):
     check_r2_target(endpoint, bucket)
 
@@ -613,11 +644,14 @@ def main():
     publish.add_argument("--output", type=Path, required=True)
     publish.add_argument("--r2-endpoint")
     publish.add_argument("--r2-bucket")
+    publish.add_argument("--prune-remote", action="store_true")
     args = parser.parse_args()
     if args.command == "pull" and not (1 <= args.limit <= 100_000 and 0 < args.rate <= 5):
         parser.error("pull requires --limit 1 through 100000 and --rate above 0 through 5")
     if args.command == "publish" and bool(args.r2_endpoint) != bool(args.r2_bucket):
         parser.error("provide both --r2-endpoint and --r2-bucket")
+    if args.command == "publish" and args.prune_remote and not args.r2_bucket:
+        parser.error("--prune-remote requires R2 publication")
     if args.command == "check-host":
         return 0 if host_ready(args.db) else RETRY_LATER
     with closing(sqlite3.connect(args.db)) as db:
@@ -639,8 +673,9 @@ def main():
                 upload = r2_upload(args.r2_endpoint, args.r2_bucket)
                 target = sha256(encode([args.r2_endpoint, args.r2_bucket])).hexdigest()[:16]
                 marker = args.output / f".r2-{target}.json"
-                publish_snapshot(db, args.output, upload, marker,
-                                 r2_delete(args.r2_endpoint, args.r2_bucket))
+                delete = r2_delete(args.r2_endpoint, args.r2_bucket) if args.prune_remote else None
+                publish_snapshot(db, args.output, upload, marker, delete,
+                                 read_current=lambda: r2_current_version(args.r2_endpoint, args.r2_bucket))
             else:
                 publish_snapshot(db, args.output)
 

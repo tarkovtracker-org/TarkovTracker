@@ -85,7 +85,9 @@ if (( now - last_publish >= publish_interval )); then
   host_ready || exit 0
   credentials_ready || exit 0
   write_epoch publish-pending
-  if leaderboard publish --output snapshot --r2-endpoint "$endpoint" --r2-bucket "$rankings_bucket"; then
+  prune_args=()
+  if [[ ${LEADERBOARD_PRUNE_REMOTE:-0} == 1 ]]; then prune_args+=(--prune-remote); fi
+  if leaderboard publish --output snapshot --r2-endpoint "$endpoint" --r2-bucket "$rankings_bucket" "${prune_args[@]}"; then
     write_epoch publish-time
     rm -f publish-pending
     echo 'event=publish_checked'
