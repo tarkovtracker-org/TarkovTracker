@@ -97,6 +97,9 @@ BEGIN
     )->'objectives') AS a(source, target)
     CROSS JOIN LATERAL (VALUES (a.source), (a.target->>'id')) AS patch(id)
     WHERE p_task_objectives ? patch.id
+      -- With two submitted IDs, let the trigger compare both patches directly.
+      -- Prefilling either from the other stored record could mask a submitted field.
+      AND NOT (p_task_objectives ?& ARRAY[a.source, a.target->>'id'])
       AND jsonb_typeof(v_objectives->a.source) = 'object'
       AND jsonb_typeof(v_objectives->(a.target->>'id')) = 'object';
 

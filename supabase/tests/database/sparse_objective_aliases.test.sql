@@ -4,7 +4,7 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT true $$;
 
 -- Honest Review is already active in all three modes. Give each patch a fresh
 -- pre-activation row so no earlier write can normalize the collision for it.
-SELECT plan(36);
+SELECT plan(42);
 CREATE TEMP TABLE patches AS
 WITH cases(label, old_id, real_id, use_old, patch, expected) AS (
   VALUES
@@ -38,6 +38,16 @@ WITH cases(label, old_id, real_id, use_old, patch, expected) AS (
     ('newer completion survives a canonical count decrease',
      '{"complete":true,"count":5,"timestamp":20}', '{"complete":false,"count":1,"timestamp":10}',
      false, '{"count":0,"timestamp":30}', '{"complete":true,"count":0,"timestamp":30}'),
+    ('paired patches keep the submitted placeholder count',
+     '{"count":5,"timestamp":10}', '{"complete":false,"timestamp":20}',
+     NULL, '{"placeholder_honest_review_obj01":{"count":2,"timestamp":30},
+             "6a7640eeb85e5647f3dac115":{"complete":true,"timestamp":40}}',
+     '{"complete":true,"count":2,"timestamp":40}'),
+    ('paired patches keep the submitted canonical uncheck',
+     '{"count":5,"timestamp":10}', '{"complete":true,"timestamp":20}',
+     NULL, '{"placeholder_honest_review_obj01":{"count":2,"timestamp":40},
+             "6a7640eeb85e5647f3dac115":{"complete":false,"timestamp":30}}',
+     '{"complete":false,"count":2,"timestamp":40}'),
     ('both explicit fields replace stored values',
      '{"complete":true,"count":5,"timestamp":20}', '{"complete":true,"count":4,"timestamp":10}',
      false, '{"complete":false,"count":0,"timestamp":30}', '{"complete":false,"count":0,"timestamp":30}')
@@ -50,8 +60,10 @@ SELECT gen_random_uuid() AS uid, mode, label,
     'taskObjectives', jsonb_build_object(
       'placeholder_honest_review_obj01', old_id::jsonb, '6a7640eeb85e5647f3dac115', real_id::jsonb,
       'unrelated', '{"count":7}'::jsonb)) AS recorded,
-  jsonb_build_object(CASE WHEN use_old THEN 'placeholder_honest_review_obj01'
-    ELSE '6a7640eeb85e5647f3dac115' END, patch::jsonb) AS update_map,
+  CASE WHEN use_old IS NULL THEN patch::jsonb
+    ELSE jsonb_build_object(CASE WHEN use_old THEN 'placeholder_honest_review_obj01'
+      ELSE '6a7640eeb85e5647f3dac115' END, patch::jsonb)
+  END AS update_map,
   expected::jsonb AS expected
 FROM cases CROSS JOIN unnest(ARRAY['pvp','pve','seasonal']) AS mode;
 
@@ -79,7 +91,7 @@ SELECT is(
 SELECT is(
   (SELECT count(*) FROM public.team_member_mode_summary s JOIN patches p
     ON s.user_id = p.uid AND s.game_mode = p.mode WHERE s.tasks_completed = 1),
-  33::bigint, 'team counts retain only the unrelated completion across all patches'
+  39::bigint, 'team counts retain only the unrelated completion across all patches'
 );
 SELECT is(
   (SELECT summary FROM public.prestige_run_history JOIN patches ON user_id = uid),
