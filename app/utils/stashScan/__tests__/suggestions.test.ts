@@ -31,9 +31,13 @@ describe('stash suggestions', () => {
     expect(offered([best, candidate('sameLabel', 0.58, 0.76)])).toEqual(['best', 'sameLabel']);
     expect(offered([best, candidate('close', 0.61, 0.72)])).toEqual(['best', 'close']);
   });
-  it('keeps a correct item that a weak reading ranked 0.054 behind on both signals', () => {
+  it('keeps the measured correct bandage trailing 0.054 in art and 0.090 in label', () => {
     // Measured on a shifted bandage cell of a second inventory capture.
     const reading = [candidate('top', 0.727, 0.546), candidate('correct', 0.673, 0.456)];
+    expect(offered(reading.map((c) => ({ ...c, score: 0.6 })))).toEqual(['top', 'correct']);
+  });
+  it('retains a candidate trailing 0.054 on both signals', () => {
+    const reading = [candidate('top', 0.727, 0.546), candidate('correct', 0.673, 0.492)];
     expect(offered(reading.map((c) => ({ ...c, score: 0.6 })))).toEqual(['top', 'correct']);
   });
   it('keeps exact ties, including label-only readings with no art score', () => {
