@@ -9,14 +9,18 @@ from http import HTTPStatus
 from itertools import product
 import json
 from math import ceil
+import os
 from pathlib import Path
-from shutil import disk_usage
+from shutil import disk_usage, rmtree
 import sqlite3
 import subprocess
+from tempfile import TemporaryDirectory
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
+
+from full_rankings import write_full_rankings
 
 
 ORIGIN = "https://players.tarkov.dev"
@@ -41,11 +45,16 @@ BOARD_METRICS = {
     "scav": METRICS.keys() - {"xp", "play_time"},
     "total": ("kd", "pmc_kd"),
 }
-SORT_ORDERS = {"desc": "DESC", "asc": "ASC"}
+# Ascending boards are the exact reverse of descending ones, ties included.
+SORT_ORDERS = {"desc": ("DESC", "ASC"), "asc": ("ASC", "DESC")}
+IMMUTABLE = "public, max-age=31536000, immutable"
+# Full rankings are large, so only the latest few stay available to open tabs.
+FULL_VERSIONS = 2
 TOP = 1000
 PAGE_SIZE = 100
 DAY_MS = 86_400_000
-FRESHNESS_DAYS = {"30d": 30, "3mo": 90, "6mo": 180, "1y": 365}
+MAX_PROFILE_AGE_DAYS = 365
+FRESHNESS_DAYS = {"30d": 30, "3mo": 90, "6mo": 180}
 # A deliberately generous integrity ceiling, not an anti-cheat decision.
 MAX_KILLS_PER_RAID = 1000
 MAX_INDEX_BYTES = 160 * 1024 * 1024
@@ -53,7 +62,7 @@ MAX_PROFILE_BYTES = 2 * 1024 * 1024
 BACKFILL_BATCH = 200
 BACKFILL_RATE = 2
 INDEX_TIMESTAMP_TOLERANCE_MS = 2000
-MAX_PROFILE_AGE_MS = 365 * 86_400_000
+MAX_PROFILE_AGE_MS = MAX_PROFILE_AGE_DAYS * DAY_MS
 RETRY_LATER = 75
 
 SCHEMA = """
@@ -380,6 +389,7 @@ def backfill_profiles(db, ready):
 def leaderboard_rows(db, mode, side, metric, order="desc", min_updated=None):
     column = METRICS[metric]
     source = TOTAL_STATS if side == "total" else "stats"
+    value_order, tie_order = SORT_ORDERS[order]
     side_filter = "" if side == "total" else "AND stats.side = :side"
     return db.execute(
         f"""SELECT stats.id, coalesce(players.name, CAST(stats.id AS TEXT)), {column},
@@ -390,7 +400,7 @@ def leaderboard_rows(db, mode, side, metric, order="desc", min_updated=None):
                   AND (:min_updated IS NULL OR players.source_at >= :min_updated)
                   AND coalesce(stats.kills, 0) <= stats.raids * :kill_limit
                   AND coalesce(stats.pmc_kills, 0) <= stats.raids * :kill_limit
-            ORDER BY {column} {SORT_ORDERS[order]}, stats.id LIMIT :limit""",
+            ORDER BY {column} {value_order}, stats.id {tie_order} LIMIT :limit""",
         {"mode": mode, "side": side, "limit": TOP,
          "min_updated": min_updated, "kill_limit": MAX_KILLS_PER_RAID},
     )
@@ -406,7 +416,7 @@ def ranked_board(db, mode, side, metric, order, min_updated):
 
 
 def freshness_cutoffs(now_ms):
-    return {"": None, **{
+    return {"": max(0, now_ms - MAX_PROFILE_AGE_MS), **{
         f"fresh/{key}/": max(0, now_ms - days * DAY_MS)
         for key, days in FRESHNESS_DAYS.items()
     }}
@@ -432,10 +442,11 @@ def build_snapshot(db, now_ms=None):
     totals = {}
     for mode in MODES:
         totals[mode] = dict(db.execute(
-            """SELECT 'indexed', count(*) FROM players WHERE mode = ? AND indexed_at IS NOT NULL
-               UNION ALL SELECT 'ingested', count(*) FROM players WHERE mode = ? AND indexed_at IS NOT NULL
-                   AND source_at IS NOT NULL""",
-            (mode, mode),
+            """SELECT 'indexed', count(*) FROM players WHERE mode = :mode
+                   AND indexed_at IS NOT NULL AND (indexed_at >= :cutoff OR source_at >= :cutoff)
+               UNION ALL SELECT 'ingested', count(*) FROM players WHERE mode = :mode
+                   AND indexed_at IS NOT NULL AND source_at >= :cutoff""",
+            {"mode": mode, "cutoff": cutoffs[""]},
         ))
         boards.update(mode_boards(db, mode, cutoffs))
     return boards, totals
@@ -453,53 +464,198 @@ def encode(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
 
 
-def write_file(directory, key, payload):
+def write_file(directory, key, payload, *, durable=False):
     destination = directory / key
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(".tmp")
     try:
-        temporary.write_bytes(encode(payload))
+        with temporary.open("wb") as stream:
+            stream.write(encode(payload))
+            if durable:
+                stream.flush()
+                os.fsync(stream.fileno())
         temporary.replace(destination)
+        if durable:
+            descriptor = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
     finally:
         temporary.unlink(missing_ok=True)
 
 
-def publish_snapshot(db, directory, upload=None, remote_marker=None):
+def profile_state(db, now_ms):
+    """Fingerprint every loaded profile and its membership in moving freshness windows."""
+    state = sha256()
+    cutoffs = tuple(cutoff for cutoff in freshness_cutoffs(now_ms).values() if cutoff is not None)
+    for row in db.execute(
+        """SELECT mode, id, name, source_at FROM players
+           WHERE indexed_at IS NOT NULL AND source_at >= ? ORDER BY mode, id""",
+        (freshness_cutoffs(now_ms)[""],),
+    ):
+        membership = tuple(row[3] >= cutoff for cutoff in cutoffs)
+        state.update(encode([row, membership]))
+    return state.hexdigest()
+
+
+def build_full_rankings(db, root, now_ms):
+    sides = {side: {metric: METRICS[metric] for metric in METRICS if metric in metrics}
+             for side, metrics in BOARD_METRICS.items()}
+    return write_full_rankings(db, root, MODES, sides, TOTAL_STATS, freshness_cutoffs(now_ms),
+                               {"kill_limit": MAX_KILLS_PER_RAID})
+
+
+def valid_snapshot_version(version):
+    return isinstance(version, str) and len(version) == 24 and all(c in "0123456789abcdef" for c in version)
+
+
+def snapshot_ledger(ledger):
+    if not ledger.exists():
+        return {"attempts": [], "published": []}
+    state = json.loads(ledger.read_bytes())
+    # Earlier draft versions used a list of attempts, not a reliable publication history.
+    if isinstance(state, list):
+        state = {"attempts": state, "published": []}
+    if not isinstance(state, dict) or any(
+        not isinstance(state.get(key), list) or not all(map(valid_snapshot_version, state[key]))
+        for key in ("attempts", "published")
+    ):
+        raise ValueError("Invalid leaderboard snapshot retention ledger")
+    return state
+
+
+def record_snapshot_attempt(ledger, version, previous):
+    state = snapshot_ledger(ledger)
+    if valid_snapshot_version(previous):
+        state["published"] = [v for v in state["published"] if v != previous] + [previous]
+        if previous not in state["attempts"]:
+            state["attempts"].append(previous)
+    if version not in state["attempts"]:
+        state["attempts"].append(version)
+    write_file(ledger.parent, ledger.name, state, durable=True)
+
+
+def record_snapshot_success(ledger, version):
+    state = snapshot_ledger(ledger)
+    state["published"] = ([v for v in state["published"] if v != version] + [version])[-FULL_VERSIONS:]
+    write_file(ledger.parent, ledger.name, state, durable=True)
+
+
+def prune_snapshot_versions(ledger, delete=None):
+    """Remove superseded local copies, and remote ones when given a delete callback.
+
+    Without the callback, versions stay in the ledger so a later remote prune finds them.
+    """
+    state = snapshot_ledger(ledger)
+    for version in state["attempts"][:]:
+        if version in state["published"]:
+            continue
+        for prefix in ("full", "snapshots"):
+            rmtree(ledger.parent / prefix / version, ignore_errors=True)
+        if not delete:
+            continue
+        try:
+            for prefix in ("full", "snapshots"):
+                delete(f"{prefix}/{version}/")
+        except (OSError, subprocess.CalledProcessError) as error:
+            print(f"event=full_prune_failed version={version} error={type(error).__name__}", flush=True)
+            return
+        state["attempts"].remove(version)
+        write_file(ledger.parent, ledger.name, state, durable=True)
+
+
+def publish_snapshot(db, directory, upload=None, remote_marker=None, delete=None, *, read_current=None):
     now_ms = int(time.time() * 1000)
     boards, totals = build_snapshot(db, now_ms)
-    version = sha256(encode([boards, totals])).hexdigest()[:24]
+    version = sha256(encode([boards, totals, profile_state(db, now_ms)])).hexdigest()[:24]
     manifest_path = directory / "manifest.json"
     marker = remote_marker or manifest_path
-    if marker.exists() and json.loads(marker.read_bytes())["version"] == version:
+    ledger = directory / (f"{remote_marker.stem}-full.json" if remote_marker else "full-versions.json")
+    if not upload:
+        def delete(prefix):
+            rmtree(directory / prefix, ignore_errors=True)
+    if read_current:
+        previous = read_current()
+    else:
+        previous = json.loads(marker.read_bytes())["version"] if marker.exists() else None
+    if previous is not None and not valid_snapshot_version(previous):
+        raise ValueError("Invalid current leaderboard manifest version")
+    if previous == version:
+        # Recover when the manifest was successfully committed before an interruption.
+        record_snapshot_attempt(ledger, version, previous)
+        record_snapshot_success(ledger, version)
+        prune_snapshot_versions(ledger, delete)
         return
+    record_snapshot_attempt(ledger, version, previous)
     page_counts = {}
     for name, rows in boards.items():
         page_counts[name] = (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE
         for index in range(0, len(rows), PAGE_SIZE):
             key = f"snapshots/{version}/{name}/{index // PAGE_SIZE + 1}.json"
             write_file(directory, key, rows[index:index + PAGE_SIZE])
+    full_prefix = f"full/{version}/"
+    full_root = directory / full_prefix
+    rmtree(full_root, ignore_errors=True)
+    full = build_full_rankings(db, full_root, now_ms)
     manifest = {"schema": 1, "version": version, "published": now_ms,
-                "totals": totals, "pages": page_counts}
+                "totals": totals, "pages": page_counts, "full": full,
+                "maxProfileAgeDays": MAX_PROFILE_AGE_DAYS}
     if upload:
         if any(page_counts.values()):
             prefix = f"snapshots/{version}/"
-            upload(directory / prefix, prefix, "public, max-age=31536000, immutable",
-                   recursive=True)
+            upload(directory / prefix, prefix, IMMUTABLE, recursive=True)
+        if full["files"]:
+            try:
+                upload(full_root, full_prefix, IMMUTABLE, recursive=True,
+                       content_type="application/octet-stream")
+            finally:
+                rmtree(full_root, ignore_errors=True)
         write_file(directory, "manifest.next.json", manifest)
         upload(directory / "manifest.next.json", "manifest.json", "public, max-age=60")
     if remote_marker:
         write_file(directory, remote_marker.name, {"version": version})
     write_file(directory, "manifest.json", manifest)
+    record_snapshot_success(ledger, version)
+    prune_snapshot_versions(ledger, delete)
 
 
-def r2_upload(endpoint, bucket):
+def check_r2_target(endpoint, bucket):
     if urlsplit(endpoint).scheme != "https" or not bucket.replace("-", "").isalnum():
         raise ValueError("Provide an HTTPS R2 endpoint and a bucket name")
 
-    def upload(source, key, cache, *, recursive=False):
+
+def r2_current_version(endpoint, bucket):
+    check_r2_target(endpoint, bucket)
+    with TemporaryDirectory(prefix="leaderboard-manifest-") as directory:
+        target = Path(directory) / "manifest.json"
+        result = subprocess.run(
+            ["aws", "--endpoint-url", endpoint, "s3api", "get-object", "--bucket", bucket,
+             "--key", "manifest.json", str(target)], capture_output=True, check=False,
+        )
+        if result.returncode and b"(NoSuchKey)" in result.stderr:
+            return None
+        result.check_returncode()
+        return json.loads(target.read_bytes())["version"]
+
+
+def r2_delete(endpoint, bucket):
+    check_r2_target(endpoint, bucket)
+
+    def delete(prefix):
+        subprocess.run(["aws", "--endpoint-url", endpoint, "s3", "rm", f"s3://{bucket}/{prefix}",
+                        "--recursive", "--only-show-errors"], check=True)
+
+    return delete
+
+
+def r2_upload(endpoint, bucket):
+    check_r2_target(endpoint, bucket)
+
+    def upload(source, key, cache, *, recursive=False, content_type="application/json"):
         command = [
             "aws", "--endpoint-url", endpoint, "s3", "cp", str(source), f"s3://{bucket}/{key}",
-            "--content-type", "application/json", "--cache-control", cache, "--only-show-errors",
+            "--content-type", content_type, "--cache-control", cache, "--only-show-errors",
         ]
         if recursive:
             command.append("--recursive")
@@ -525,11 +681,14 @@ def main():
     publish.add_argument("--output", type=Path, required=True)
     publish.add_argument("--r2-endpoint")
     publish.add_argument("--r2-bucket")
+    publish.add_argument("--prune-remote", action="store_true")
     args = parser.parse_args()
     if args.command == "pull" and not (1 <= args.limit <= 100_000 and 0 < args.rate <= 5):
         parser.error("pull requires --limit 1 through 100000 and --rate above 0 through 5")
     if args.command == "publish" and bool(args.r2_endpoint) != bool(args.r2_bucket):
         parser.error("provide both --r2-endpoint and --r2-bucket")
+    if args.command == "publish" and args.prune_remote and not args.r2_bucket:
+        parser.error("--prune-remote requires R2 publication")
     if args.command == "check-host":
         return 0 if host_ready(args.db) else RETRY_LATER
     with closing(sqlite3.connect(args.db)) as db:
@@ -551,7 +710,9 @@ def main():
                 upload = r2_upload(args.r2_endpoint, args.r2_bucket)
                 target = sha256(encode([args.r2_endpoint, args.r2_bucket])).hexdigest()[:16]
                 marker = args.output / f".r2-{target}.json"
-                publish_snapshot(db, args.output, upload, marker)
+                delete = r2_delete(args.r2_endpoint, args.r2_bucket) if args.prune_remote else None
+                publish_snapshot(db, args.output, upload, marker, delete,
+                                 read_current=lambda: r2_current_version(args.r2_endpoint, args.r2_bucket))
             else:
                 publish_snapshot(db, args.output)
 

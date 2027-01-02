@@ -28,13 +28,19 @@ export type LeaderboardFreshness = (typeof LEADERBOARD_FRESHNESS)[number];
 export const DEFAULT_FRESHNESS: LeaderboardFreshness = '30d';
 export const isLeaderboardFreshness = (value: unknown): value is LeaderboardFreshness =>
   typeof value === 'string' && LEADERBOARD_FRESHNESS.includes(value as LeaderboardFreshness);
-export const freshnessPrefix = (freshness: LeaderboardFreshness): string =>
-  freshness === 'all' ? '' : `fresh/${freshness}/`;
-export function publishedFreshness(pages: Record<string, number> | undefined) {
+export const freshnessPrefix = (freshness: LeaderboardFreshness, pastYearOnly = false): string =>
+  freshness === 'all' || (pastYearOnly && freshness === '1y') ? '' : `fresh/${freshness}/`;
+export function publishedFreshness(
+  pages: Record<string, number> | undefined,
+  pastYearOnly = false
+) {
   const keys = Object.keys(pages ?? {});
-  return LEADERBOARD_FRESHNESS.filter(
-    (range) => range === 'all' || keys.some((key) => key.startsWith(freshnessPrefix(range)))
-  );
+  const base = pastYearOnly ? '1y' : 'all';
+  return LEADERBOARD_FRESHNESS.filter((range) => {
+    if (range === base) return true;
+    if (range === 'all') return false;
+    return keys.some((key) => key.startsWith(freshnessPrefix(range)));
+  });
 }
 export interface LeaderboardBoard {
   mode: GameMode;

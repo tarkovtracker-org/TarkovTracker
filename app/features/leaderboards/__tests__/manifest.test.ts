@@ -20,7 +20,25 @@ describe('leaderboard manifest', () => {
     const fullBoard = { ...manifest, pages: { 'pvp/pmc/kd': 10 } };
     expect(readLeaderboardManifest(fullBoard)).toEqual(fullBoard);
   });
+  it('accepts the one-year eligibility marker', () => {
+    expect(readLeaderboardManifest({ ...manifest, maxProfileAgeDays: 365 }).maxProfileAgeDays).toBe(
+      365
+    );
+    for (const maxProfileAgeDays of [-1, 0, 364, 366, '365']) {
+      expect(() => readLeaderboardManifest({ ...manifest, maxProfileAgeDays })).toThrow(
+        'Invalid leaderboard manifest'
+      );
+    }
+  });
+  it('accepts packs that hold every ranked profile', () => {
+    const full = { block: 1000, columns: ['pmc/kd'], files: { 'pvp/pmc/kd': [1800000, 40000000] } };
+    expect(readLeaderboardManifest({ ...manifest, full })).toEqual({ ...manifest, full });
+  });
   it.each([
+    { full: { block: 0, columns: [], files: {} } },
+    { full: { block: 1000, columns: [1], files: {} } },
+    { full: { block: 1000, columns: [], files: { 'pvp/pmc/kd': [1] } } },
+    { full: { block: 1000, columns: [], files: { 'pvp/pmc/kd': [1, 0] } } },
     { pages: undefined },
     { totals: undefined },
     { totals: { pvp: { indexed: 100, ingested: 10 } } },

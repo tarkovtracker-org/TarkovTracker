@@ -22,7 +22,7 @@
             {{ boardLabel }}
           </h2>
           <UBadge color="neutral" variant="subtle" size="sm">
-            {{ t('page.leaderboards.top_cap', { count: cap }) }}
+            {{ cap }}
           </UBadge>
           <UBadge color="neutral" variant="subtle" size="sm">
             {{ freshnessLabel }}
@@ -32,7 +32,7 @@
               <div class="max-w-64 space-y-1 text-left">
                 <p>{{ eligibility }}</p>
                 <p>{{ t('page.leaderboards.freshness_hint') }}</p>
-                <p>{{ t('page.leaderboards.top_cap_hint', { count: cap }) }}</p>
+                <p>{{ capHint }}</p>
               </div>
             </template>
             <UButton
@@ -62,6 +62,18 @@
             </span>
           </AppTooltip>
         </p>
+        <p class="text-surface-400 text-xs">
+          {{ t('page.leaderboards.source_attribution') }}
+          <a
+            href="https://tarkov.dev/players"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-primary-400 underline underline-offset-2"
+          >
+            {{ t('page.leaderboards.source_search') }}
+            <span class="sr-only">({{ t('common.opens_in_new_tab') }})</span>
+          </a>
+        </p>
       </template>
     </div>
     <div v-if="$slots.actions" class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -75,8 +87,9 @@
     defineProps<{
       /** Localized "mode · side · metric" heading for the selected board. */
       boardLabel: string;
-      /** Formatted maximum number of ranked profiles on this board. */
+      /** Localized number of ranked profiles on this board. */
       cap: string;
+      capHint: string;
       coverage: { ingested: string; indexed: string };
       publishedExact: string;
       publishedRelative: string;

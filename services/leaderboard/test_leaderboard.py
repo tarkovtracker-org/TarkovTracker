@@ -2,6 +2,7 @@ from contextlib import closing
 from email.message import Message
 from email.utils import formatdate
 from pathlib import Path
+import gzip
 import json
 import os
 import shutil
@@ -12,6 +13,7 @@ import unittest
 from unittest.mock import Mock, call, patch
 from urllib.error import HTTPError
 
+import full_rankings
 import leaderboard as lb
 
 
@@ -105,22 +107,22 @@ class SyncCycleTests(unittest.TestCase):
         self.assertEqual(result.returncode, status, result.stderr)
         return (self.directory / "calls").read_text().splitlines().count("publish")
 
-    def test_successful_publication_waits_six_hours(self):
+    def test_successful_publication_waits_twelve_hours(self):
         self.env.update(PUBLISH_STATUS="0", LEADERBOARD_CREDENTIALS_EXPIRE_AT="200000")
         self.assertEqual(self.publications_at(105000), 1)
-        self.assertEqual(self.publications_at(126599), 1)
-        self.assertEqual(self.publications_at(126600), 2)
+        self.assertEqual(self.publications_at(148199), 1)
+        self.assertEqual(self.publications_at(148200), 2)
 
-    def test_long_publication_waits_six_hours_from_completion(self):
+    def test_long_publication_waits_twelve_hours_from_completion(self):
         self.env.update(PUBLISH_STATUS="0", PUBLISH_END_TIME="106800",
                         LEADERBOARD_CREDENTIALS_EXPIRE_AT="200000")
         self.assertEqual(self.publications_at(105000), 1)
         self.assertEqual((self.directory / "publish-time").read_text().strip(), "106800")
         self.assertFalse((self.directory / "publish-pending").exists())
         del self.env["PUBLISH_END_TIME"]
-        self.assertEqual(self.publications_at(126600), 1)
-        self.assertEqual(self.publications_at(128399), 1)
-        self.assertEqual(self.publications_at(128400), 2)
+        self.assertEqual(self.publications_at(148200), 1)
+        self.assertEqual(self.publications_at(149999), 1)
+        self.assertEqual(self.publications_at(150000), 2)
 
     def test_legacy_empty_pending_marker_uses_previous_attempt_timestamp(self):
         self.env.update(PUBLISH_STATUS="0", LEADERBOARD_CREDENTIALS_EXPIRE_AT="200000")
@@ -136,7 +138,7 @@ class SyncCycleTests(unittest.TestCase):
         (self.directory / "publish-pending").write_text("105000\n")
         (self.directory / "calls").write_text("")
         self.assertEqual(self.publications_at(108600), 0)
-        self.assertEqual(self.publications_at(128400), 1)
+        self.assertEqual(self.publications_at(150000), 1)
 
     def test_success_after_a_retry_restores_the_six_hour_wait(self):
         self.env["LEADERBOARD_CREDENTIALS_EXPIRE_AT"] = "200000"
@@ -144,7 +146,7 @@ class SyncCycleTests(unittest.TestCase):
         self.env["PUBLISH_STATUS"] = "0"
         self.assertEqual(self.publications_at(108600), 2)
         self.assertEqual(self.publications_at(112200), 2)
-        self.assertEqual(self.publications_at(130200), 3)
+        self.assertEqual(self.publications_at(151800), 3)
 
     def test_expiry_during_backfill_prevents_r2_operations(self):
         self.env["EXPIRE_DURING_BACKFILL"] = "1"
@@ -169,7 +171,7 @@ class SyncCycleTests(unittest.TestCase):
 
 
 class LeaderboardTests(unittest.TestCase):
-    def test_freshness_ranks_before_limit_and_preserves_all_time(self):
+    def test_freshness_ranks_before_limit_and_caps_at_one_year(self):
         now = 2_000_000_000_000
         for player_id, days, kills in [(1, 31, 9000), (2, 30, 30), (3, 1, 20),
                                        (4, 91, 10000), (5, 181, 11000), (6, 366, 12000)]:
@@ -188,12 +190,12 @@ class LeaderboardTests(unittest.TestCase):
         def ranked(path):
             return [(row["id"], row["rank"]) for row in boards[path]]
 
-        self.assertEqual(ranked("pvp/pmc/kills"), [(6, 1), (5, 2)])
+        self.assertEqual(ranked("pvp/pmc/kills"), [(5, 1), (4, 2)])
         self.assertEqual(ranked("fresh/30d/pvp/pmc/kills"), [(2, 1), (3, 2)])
         self.assertEqual(ranked("fresh/30d/pvp/pmc/kills/asc"), [(3, 1), (2, 2)])
         self.assertEqual(ranked("fresh/3mo/pvp/pmc/kills"), [(1, 1), (2, 2)])
         self.assertEqual(ranked("fresh/6mo/pvp/pmc/kills"), [(4, 1), (1, 2)])
-        self.assertEqual(ranked("fresh/1y/pvp/pmc/kills"), [(5, 1), (4, 2)])
+        self.assertNotIn("fresh/1y/pvp/pmc/kills", boards)
 
     def test_outlier_counters_are_excluded_without_removing_the_account(self):
         self.db.execute("INSERT OR REPLACE INTO players (mode,id,indexed_at,source_at) VALUES ('pvp',1,10,10)")
@@ -352,9 +354,10 @@ class LeaderboardTests(unittest.TestCase):
 
     def test_ascending_snapshot_starts_at_lowest_eligible_values_before_the_limit(self):
         self.db.executemany(
-            "INSERT INTO players (mode, id, indexed_at) VALUES ('pvp', ?, 10)",
+            "INSERT INTO players (mode, id, indexed_at, source_at) VALUES ('pvp', ?, 10, 10)",
             [(2,), (3,), (4,), (5,)],
         )
+        self.db.execute("UPDATE players SET source_at=10 WHERE id=1")
         self.db.executemany("INSERT INTO stats (mode, id, side, raids, kills) VALUES ('pvp', ?, 'scav', 1, ?)",
                             [(1, 10), (2, 20), (3, 20), (4, 30), (5, 40)])
         with tempfile.TemporaryDirectory() as output, patch.multiple(lb, TOP=3, PAGE_SIZE=2):
@@ -362,7 +365,7 @@ class LeaderboardTests(unittest.TestCase):
             lb.publish_snapshot(self.db, directory)
             manifest = json.loads((directory / "manifest.json").read_bytes())
             snapshots = directory / "snapshots" / manifest["version"]
-            for board, ids in {"pvp/scav/kills": [5, 4, 2], "pvp/scav/kills/asc": [1, 2, 3]}.items():
+            for board, ids in {"pvp/scav/kills": [5, 4, 2], "pvp/scav/kills/asc": [1, 3, 2]}.items():
                 self.assertEqual(manifest["pages"][board], 2)
                 rows = []
                 for page in (1, 2):
@@ -464,7 +467,7 @@ class LeaderboardTests(unittest.TestCase):
             marker = directory / ".r2.json"
             uploads = []
 
-            def upload(source, key, cache, *, recursive=False):
+            def upload(source, key, cache, *, recursive=False, content_type=None):
                 files = sorted(file.relative_to(source).as_posix()
                                for file in source.rglob("*") if file.is_file()) if recursive else []
                 uploads.append((key, recursive, cache, files))
@@ -477,6 +480,9 @@ class LeaderboardTests(unittest.TestCase):
                  "public, max-age=31536000, immutable",
                  sorted(f"{name}/{page}.json" for name, count in local_manifest["pages"].items()
                         for page in range(1, count + 1))),
+                (f"full/{local_manifest['version']}/", True,
+                 "public, max-age=31536000, immutable",
+                 sorted(f"{name}.bin" for name in local_manifest["full"]["files"])),
                 ("manifest.json", False, "public, max-age=60", []),
             ])
             self.assertEqual(local_manifest["version"], json.loads(marker.read_bytes())["version"])
@@ -492,8 +498,226 @@ class LeaderboardTests(unittest.TestCase):
             self.assertEqual(local_manifest["version"], json.loads(marker.read_bytes())["version"])
 
     @staticmethod
+    def read_pack(root, files, key):
+        rows, index_offset = files[key]
+        payload = (root / f"{key}.bin").read_bytes()
+        index = json.loads(gzip.decompress(payload[index_offset:]))
+        ends = [entry[-1] for entry in index[1:]] + [index_offset]
+        blocks = [json.loads(gzip.decompress(payload[entry[-1]:end]))
+                  for entry, end in zip(index, ends)]
+        return rows, index, blocks
+
+    def test_full_rankings_cover_players_below_the_page_limit(self):
+        now = 2_000_000_000_000
+        for player_id, name, days, kills in [(1, "Zed", 1, 10), (2, "alpha", 40, 30), (3, "Álpha", 1, 30),
+                                             (4, None, 1, 20), (6, "NoRaids", 1, None), (5, "Cheat", 1, 10**6),
+                                             (7, "Stale", 366, 999)]:
+            self.db.execute(
+                "INSERT OR REPLACE INTO players (mode,id,name,indexed_at,source_at) VALUES ('pvp',?,?,?,?)",
+                (player_id, name, now, now - days * lb.DAY_MS),
+            )
+            if kills is None:
+                continue
+            self.db.execute(
+                "INSERT INTO stats (mode,id,side,raids,kills,pmc_kills,deaths) VALUES ('pvp',?,'pmc',100,?,0,10)",
+                (player_id, kills),
+            )
+        with (tempfile.TemporaryDirectory() as output, patch.multiple(lb, TOP=2, PAGE_SIZE=2),
+              patch.object(full_rankings, "BLOCK_ROWS", 3),
+              patch.object(lb.time, "time", return_value=now / 1000)):
+            directory = Path(output)
+            lb.publish_snapshot(self.db, directory)
+            manifest = json.loads((directory / "manifest.json").read_bytes())
+            root = directory / "full" / manifest["version"]
+            full = manifest["full"]
+
+            rows, index, blocks = self.read_pack(root, full["files"], "pvp/pmc/kills")
+            self.assertEqual(rows, 4)
+            self.assertEqual([[row[0] for row in block] for block in blocks], [[2, 3, 4], [1]])
+            self.assertEqual([entry[:-1] for entry in index], [[30, 2], [10, 1]])
+            self.assertEqual(blocks[1][0], [1, "Zed", 10, 100, (now - lb.DAY_MS) // 1000])
+            self.assertEqual(blocks[0][2][1], "4")
+
+            _, _, recent = self.read_pack(root, full["files"], "fresh/30d/pvp/pmc/kills")
+            self.assertEqual([row[0] for row in recent[0]], [3, 4, 1])
+            self.assertEqual(self.read_pack(root, full["files"], "pvp/total/pmc_kd")[0], 4)
+            self.assertNotIn("pvp/scav/kills", full["files"])
+
+            _, _, names = self.read_pack(root, full["files"], "players/pvp/name")
+            self.assertEqual([row[1] for block in names for row in block], ["4", "alpha", "Cheat", "NoRaids", "Zed", "Álpha"])
+            _, _, ids = self.read_pack(root, full["files"], "players/pvp/id")
+            values = dict(zip(full["columns"], ids[0][1][2:]))
+            self.assertEqual((values["pmc/kills"], values["pmc/pmc_kd"], values["scav/kills"]), (30, 0, None))
+
+    def test_full_rankings_refresh_when_a_non_top_profile_ages_out(self):
+        now = 2_000_000_000_000
+        data = [(1, now, 1000), (2, now - 30 * lb.DAY_MS + 1000, 500), (3, now, 100)]
+        self.db.executemany(
+            "INSERT OR REPLACE INTO players (mode,id,indexed_at,source_at) VALUES ('pvp',?,?,?)",
+            [(player_id, now, updated) for player_id, updated, _ in data],
+        )
+        self.db.executemany(
+            "INSERT INTO stats (mode,id,side,raids,xp) VALUES ('pvp',?,'pmc',100,?)",
+            [(player_id, xp) for player_id, _, xp in data],
+        )
+        with (tempfile.TemporaryDirectory() as output,
+              patch.multiple(lb, TOP=1, BOARD_METRICS={"pmc": ("xp",)})):
+            directory = Path(output)
+            with patch.object(lb.time, "time", return_value=now / 1000):
+                lb.publish_snapshot(self.db, directory)
+            first = json.loads((directory / "manifest.json").read_bytes())
+            with patch.object(lb.time, "time", return_value=(now + 500) / 1000):
+                lb.publish_snapshot(self.db, directory)
+            unchanged = json.loads((directory / "manifest.json").read_bytes())
+            self.assertEqual(first["version"], unchanged["version"])
+            with patch.object(lb.time, "time", return_value=(now + 2000) / 1000):
+                lb.publish_snapshot(self.db, directory)
+            second = json.loads((directory / "manifest.json").read_bytes())
+            board = "fresh/30d/pvp/pmc/xp"
+            self.assertNotEqual(first["version"], second["version"])
+            self.assertEqual(first["full"]["files"][board][0], 3)
+            self.assertEqual(second["full"]["files"][board][0], 2)
+
+    def test_full_rankings_keep_recent_versions_and_survive_a_failed_cleanup(self):
+        with tempfile.TemporaryDirectory() as output, patch.object(lb, "FULL_VERSIONS", 2):
+            directory = Path(output)
+            marker = directory / ".r2.json"
+            versions = []
+            delete = Mock()
+
+            def publish():
+                lb.publish_snapshot(self.db, directory, Mock(), marker, delete)
+                return json.loads((directory / "manifest.json").read_bytes())["version"]
+
+            for updated in range(10, 14):
+                lb.store_profile(self.db, "pvp", 1, 10, profile(updated * 1000), None)
+                if updated == 12:
+                    delete.side_effect = OSError("denied")
+                versions.append(publish())
+                if updated == 12:
+                    delete.side_effect = None
+                    self.assertEqual(publish(), versions[-1])
+            self.assertEqual(len(set(versions)), 4)
+            self.assertEqual(delete.call_args_list, [
+                call(f"full/{versions[0]}/"), call(f"full/{versions[0]}/"),
+                call(f"snapshots/{versions[0]}/"), call(f"full/{versions[1]}/"),
+                call(f"snapshots/{versions[1]}/"),
+            ])
+            self.db.execute("UPDATE players SET name = 'Renamed'")
+            self.assertNotIn(publish(), versions)
+            versions.append(json.loads((directory / "manifest.json").read_bytes())["version"])
+            self.assertEqual(json.loads((directory / ".r2-full.json").read_bytes()),
+                             {"attempts": versions[-2:], "published": versions[-2:]})
+            self.assertEqual(list((directory / "full").iterdir()), [])
+
+    def test_local_snapshots_are_pruned_without_remote_deletion(self):
+        with tempfile.TemporaryDirectory() as output:
+            directory = Path(output)
+            marker = directory / ".r2.json"
+            versions = []
+
+            def publish(updated, delete=None):
+                lb.store_profile(self.db, "pvp", 1, 10, profile(updated), None)
+                lb.publish_snapshot(self.db, directory, Mock(), marker, delete)
+                versions.append(json.loads((directory / "manifest.json").read_bytes())["version"])
+
+            for updated in (1000, 2000, 3000):
+                publish(updated)
+            self.assertEqual({path.name for path in (directory / "snapshots").iterdir()},
+                             set(versions[-2:]))
+            # A later opt-in still knows about the version that only left the local disk.
+            delete = Mock()
+            publish(4000, delete)
+            self.assertEqual(delete.call_args_list, [
+                call(f"{prefix}/{version}/") for version in versions[:2]
+                for prefix in ("full", "snapshots")
+            ])
+
+    def test_recovers_remote_manifest_commit_before_local_marker_write(self):
+        with tempfile.TemporaryDirectory() as output:
+            directory = Path(output)
+            marker = directory / ".r2.json"
+            delete = Mock()
+            remote = None
+
+            def upload(source, key, *args, **kwargs):
+                nonlocal remote
+                if key == "manifest.json":
+                    remote = json.loads(source.read_bytes())["version"]
+
+            def publish(updated):
+                lb.store_profile(self.db, "pvp", 1, 10, profile(updated), None)
+                lb.publish_snapshot(self.db, directory, upload, marker, delete,
+                                    read_current=lambda: remote)
+
+            publish(1000)
+            first = remote
+            original_write = lb.write_file
+
+            def interrupted_write(directory, key, payload, **kwargs):
+                if key == marker.name:
+                    raise OSError("interrupted after remote manifest commit")
+                original_write(directory, key, payload, **kwargs)
+
+            with patch.object(lb, "write_file", side_effect=interrupted_write):
+                with self.assertRaisesRegex(OSError, "interrupted after remote manifest commit"):
+                    publish(2000)
+            previous = remote
+            self.assertNotEqual(first, previous)
+            delete.assert_not_called()
+
+            # New source data must not cause the just-committed remote version to be pruned.
+            publish(3000)
+            state = lb.snapshot_ledger(directory / ".r2-full.json")
+            self.assertEqual(state, {"attempts": [previous, remote], "published": [previous, remote]})
+            self.assertEqual(delete.call_args_list,
+                             [call(f"full/{first}/"), call(f"snapshots/{first}/")])
+
+    def test_failed_attempts_do_not_evict_previous_successful_snapshot(self):
+        with tempfile.TemporaryDirectory() as output:
+            directory = Path(output)
+            marker = directory / ".r2.json"
+            delete = Mock()
+            versions = []
+            for updated in (1000, 2000):
+                lb.store_profile(self.db, "pvp", 1, 10, profile(updated), None)
+                lb.publish_snapshot(self.db, directory, Mock(), marker, delete)
+                versions.append(json.loads(marker.read_bytes())["version"])
+            for updated in (3000, 4000, 5000):
+                lb.store_profile(self.db, "pvp", 1, 10, profile(updated), None)
+                with self.assertRaises(OSError):
+                    lb.publish_snapshot(self.db, directory, self.fail_upload, marker, delete)
+            self.assertEqual(json.loads(marker.read_bytes())["version"], versions[-1])
+            delete.assert_not_called()
+            lb.store_profile(self.db, "pvp", 1, 10, profile(6000), None)
+            lb.publish_snapshot(self.db, directory, Mock(), marker, delete)
+            current = json.loads(marker.read_bytes())["version"]
+            ledger = json.loads((directory / ".r2-full.json").read_bytes())
+            self.assertEqual(ledger["published"], [versions[-1], current])
+            self.assertEqual(set(ledger["attempts"]), {versions[-1], current})
+            self.assertNotIn(call(f"full/{versions[-1]}/"), delete.call_args_list)
+            self.assertNotIn(call(f"snapshots/{versions[-1]}/"), delete.call_args_list)
+
+    @staticmethod
     def fail_upload(*_, **__):
         raise OSError("upload failed")
+
+    def test_pruning_rejects_a_ledger_with_an_unsafe_prefix(self):
+        with tempfile.TemporaryDirectory() as output:
+            ledger = Path(output) / "full-versions.json"
+            ledger.write_text(json.dumps({"attempts": ["a" * 24, "../snapshots"], "published": []}))
+            delete = Mock()
+            with self.assertRaisesRegex(ValueError, "Invalid leaderboard snapshot retention ledger"):
+                lb.prune_snapshot_versions(ledger, delete)
+            delete.assert_not_called()
+
+    def test_remote_manifest_distinguishes_missing_key_from_denied_access(self):
+        with patch.object(lb.subprocess, "run") as run:
+            run.return_value = subprocess.CompletedProcess([], 254, b"", b"(NoSuchKey)")
+            self.assertIsNone(lb.r2_current_version("https://example.com", "rankings"))
+            run.return_value = subprocess.CompletedProcess([], 254, b"", b"(AccessDenied)")
+            with self.assertRaises(subprocess.CalledProcessError):
+                lb.r2_current_version("https://example.com", "rankings")
 
     def test_empty_snapshot_uploads_only_the_manifest(self):
         with tempfile.TemporaryDirectory() as output:

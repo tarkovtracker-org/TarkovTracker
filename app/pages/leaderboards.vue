@@ -40,7 +40,8 @@
       <template v-else>
         <LeaderboardSummary
           :board-label="boardLabel"
-          :cap="capLabel"
+          :cap="capBadge"
+          :cap-hint="capHint"
           :coverage="coverage"
           :published-exact="publishedExact"
           :published-relative="publishedRelative"
@@ -148,6 +149,12 @@
     type LeaderboardMetric,
     type LeaderboardSide,
   } from '@/features/leaderboards/boards';
+  import {
+    createFullRankings,
+    fetchPackRange,
+    mergeRankings,
+    type FullSearchResult,
+  } from '@/features/leaderboards/fullRankings';
   import LeaderboardFilters from '@/features/leaderboards/LeaderboardFilters.vue';
   import LeaderboardPagination from '@/features/leaderboards/LeaderboardPagination.vue';
   import LeaderboardSummary from '@/features/leaderboards/LeaderboardSummary.vue';
@@ -168,7 +175,7 @@
   import { formatRelativeTime } from '@/utils/formatters';
   import { logger } from '@/utils/logger';
   import type { FilterParamConfigs } from '@/composables/useRouteFilters';
-  /** The publisher writes 100 rows per page and at most ten pages per board. */
+  /** Matches the publisher's JSON pages, which cover the first ranks of each board. */
   const PAGE_SIZE = 100;
   const SEARCH_DEBOUNCE_MS = 300;
   type LeaderboardRouteParams = {
@@ -187,7 +194,7 @@
     freshness: { default: DEFAULT_FRESHNESS, validate: isLeaderboardFreshness },
     page: {
       default: 1,
-      validate: (raw) => /^[1-9]\d{0,2}$/.test(raw),
+      validate: (raw) => /^[1-9]\d{0,5}$/.test(raw),
       serialize: String,
       deserialize: Number,
     },
@@ -203,6 +210,7 @@
   const manifest = shallowRef<LeaderboardManifest>();
   const rows = shallowRef<LeaderboardRanking[]>([]);
   const socialLinks = shallowRef(new Map<number, PlayerSocialLink[]>());
+  const fullSearch = shallowRef<FullSearchResult>();
   const state = ref<LeaderboardTableState>('loading');
   const manifestFailed = ref(false);
   const tableAnchor = ref<HTMLElement | null>(null);
@@ -222,9 +230,16 @@
     const published = metricsForBoard(board.mode, board.side, hasBoard.value);
     return published.length > 0 ? published : ['kd'];
   });
-  const freshnessOptions = computed(() => publishedFreshness(manifest.value?.pages));
+  const pastYearOnly = computed(() => manifest.value?.maxProfileAgeDays === 365);
+  const freshnessOptions = computed(() =>
+    publishedFreshness(manifest.value?.pages, pastYearOnly.value)
+  );
   const effectiveFreshness = computed(() =>
-    freshnessOptions.value.includes(freshness.value) ? freshness.value : 'all'
+    freshnessOptions.value.includes(freshness.value)
+      ? freshness.value
+      : pastYearOnly.value
+        ? '1y'
+        : 'all'
   );
   const freshnessLabel = computed(() =>
     t(`page.leaderboards.freshness_options.range_${effectiveFreshness.value}`)
@@ -232,12 +247,22 @@
   const totalAvailable = computed(() => hasTotalScope(board.mode, hasBoard.value));
   const sortable = computed(() =>
     canSortAscending(board.mode, board.side, board.metric, (path) =>
-      hasBoard.value(freshnessPrefix(effectiveFreshness.value) + path)
+      hasBoard.value(freshnessPrefix(effectiveFreshness.value, pastYearOnly.value) + path)
     )
   );
   /** Descending is the only order published for most boards. */
   const sortOrder = computed<LeaderboardSortOrder>(() => (sortable.value ? board.order : 'desc'));
-  const boardPages = computed(() => {
+  /** Older snapshots publish no packs, so those boards stop at their JSON pages. */
+  const fullRankings = computed(() => {
+    const snapshot = manifest.value;
+    if (!snapshot?.full) return undefined;
+    return createFullRankings(baseUrl, snapshot.version, snapshot.full, fetchPackRange);
+  });
+  const fullRowCount = computed(() => fullRankings.value?.rowCount(boardKey()) ?? 0);
+  const boardPages = computed(() =>
+    Math.max(snapshotPages.value, Math.ceil(fullRowCount.value / PAGE_SIZE))
+  );
+  const snapshotPages = computed(() => {
     const key = sortOrder.value === 'asc' ? `${boardKey()}/asc` : boardKey();
     return manifest.value?.pages[key] ?? 0;
   });
@@ -252,6 +277,7 @@
   const exactTotalRows = computed(() => {
     if (tableState.value !== 'ready') return undefined;
     if (searching.value) return matchingRows.value.length;
+    if (fullRowCount.value > 0) return fullRowCount.value;
     if (page.value === boardPages.value) return (page.value - 1) * PAGE_SIZE + rows.value.length;
     return undefined;
   });
@@ -287,7 +313,19 @@
     () =>
       `${t(`page.leaderboards.modes.${board.mode}`)} · ${t(`page.leaderboards.${board.side}`)} · ${metricLabel.value}`
   );
-  const capLabel = computed(() => numberFormat.value.format(boardPages.value * PAGE_SIZE));
+  const capLabel = computed(() =>
+    numberFormat.value.format(fullRowCount.value || boardPages.value * PAGE_SIZE)
+  );
+  const capBadge = computed(() =>
+    fullRowCount.value > 0
+      ? t('page.leaderboards.ranked_count', { count: capLabel.value })
+      : t('page.leaderboards.top_cap', { count: capLabel.value })
+  );
+  const capHint = computed(() =>
+    fullRowCount.value > 0
+      ? t('page.leaderboards.ranked_count_hint')
+      : t('page.leaderboards.top_cap_hint', { count: capLabel.value })
+  );
   const coverage = computed(() => {
     const totals = manifest.value?.totals[board.mode] ?? { indexed: 0, ingested: 0 };
     return {
@@ -307,14 +345,37 @@
     if (board.metric === 'survival') return t('page.leaderboards.ratio_note');
     return t('page.leaderboards.eligibility_none');
   });
+  const searchSummaryKey = computed(() => {
+    if (fullSearch.value?.truncated) return 'page.leaderboards.search_results_more';
+    if (fullRowCount.value > 0) return 'page.leaderboards.search_results_all';
+    return 'page.leaderboards.search_results';
+  });
   const searchSummary = computed(() =>
     searching.value
-      ? t('page.leaderboards.search_results', {
+      ? t(searchSummaryKey.value, {
           count: numberFormat.value.format(matchingRows.value.length),
           cap: capLabel.value,
         })
       : ''
   );
+  const searchNotice = computed(() => {
+    const action = t('common.clear_search');
+    const name = fullSearch.value?.unranked[0];
+    if (name !== undefined) {
+      return {
+        title: t('page.leaderboards.search_unranked', { name }),
+        description: t('page.leaderboards.search_unranked_hint'),
+        action,
+      };
+    }
+    return {
+      title: t('page.leaderboards.search_empty'),
+      description: fullRankings.value
+        ? t('page.leaderboards.search_empty_hint_all')
+        : t('page.leaderboards.search_empty_hint', { cap: capLabel.value }),
+      action,
+    };
+  });
   const tableState = computed<LeaderboardTableState>(() => {
     if (state.value !== 'ready') return state.value;
     if (fetchTerm.value !== searchTerm.value) return 'loading';
@@ -329,37 +390,37 @@
         action: t('common.retry'),
       };
     }
-    if (searching.value) {
-      return {
-        title: t('page.leaderboards.search_empty'),
-        description: t('page.leaderboards.search_empty_hint', { cap: capLabel.value }),
-        action: t('common.clear_search'),
-      };
-    }
+    if (searching.value) return searchNotice.value;
     return {
       title: t('page.leaderboards.empty'),
       description: t('page.leaderboards.empty_hint'),
     };
   });
   function boardKey() {
-    return `${freshnessPrefix(effectiveFreshness.value)}${board.mode}/${board.side}/${board.metric}`;
+    return `${freshnessPrefix(effectiveFreshness.value, pastYearOnly.value)}${board.mode}/${board.side}/${board.metric}`;
   }
   function rankingUrls(): string[] {
-    if (!manifest.value || boardPages.value === 0) return [];
+    if (!manifest.value || snapshotPages.value === 0) return [];
     const root = `${baseUrl}/snapshots/${manifest.value.version}/${boardKey()}`;
     const rankedPath = sortOrder.value === 'asc' ? `${root}/asc` : root;
     return rankingPageUrls(rankedPath);
   }
   function rankingPageUrls(rankedPath: string) {
+    const current = Math.min(page.value, boardPages.value);
     if (fetchTerm.value === '')
-      return [`${rankedPath}/${Math.min(page.value, boardPages.value)}.json`];
+      return current > snapshotPages.value ? [] : [`${rankedPath}/${current}.json`];
     return Array.from(
-      { length: boardPages.value },
+      { length: snapshotPages.value },
       (_, index) => `${rankedPath}/${index + 1}.json`
     );
   }
   /** Changes whenever the feed request would differ, so nothing is fetched twice. */
-  const rankingUrlKey = computed(() => rankingUrls().join('|'));
+  const rankingRequestKey = computed(() => {
+    const pack = fullRankings.value
+      ? `${boardKey()}:${sortOrder.value}:${fetchTerm.value || page.value}`
+      : '';
+    return [...rankingUrls(), pack].join('|');
+  });
   async function fetchPage(url: string, signal: AbortSignal) {
     const cached = pageCache.get(url);
     if (cached) return cached;
@@ -375,16 +436,45 @@
     abortInFlight();
     const urls = rankingUrls();
     rows.value = [];
-    state.value = manifestReady.value && urls.length === 0 ? 'empty' : 'loading';
-    if (urls.length) return loadPages(urls);
+    fullSearch.value = undefined;
+    const searchesFull = fetchTerm.value !== '' && fullRankings.value !== undefined;
+    const empty = boardPages.value === 0 && !searchesFull;
+    state.value = manifestReady.value && empty ? 'empty' : 'loading';
+    if (manifestReady.value && !empty) return loadPages(urls);
+  }
+  async function loadFullSearch(signal: AbortSignal) {
+    if (fetchTerm.value === '') return undefined;
+    return fullRankings.value?.search(
+      {
+        key: boardKey(),
+        mode: board.mode,
+        column: `${board.side}/${board.metric}`,
+        order: sortOrder.value,
+      },
+      fetchTerm.value,
+      signal
+    );
+  }
+  async function loadDeepPage(urls: string[], signal: AbortSignal) {
+    if (urls.length > 0 || fetchTerm.value !== '') return [];
+    const current = Math.min(page.value, boardPages.value);
+    const from = (current - 1) * PAGE_SIZE;
+    return (
+      (await fullRankings.value?.page(boardKey(), sortOrder.value, from, PAGE_SIZE, signal)) ?? []
+    );
   }
   async function loadPages(urls: string[]) {
     const controller = new AbortController();
     inFlight = controller;
     try {
-      const pages = await Promise.all(urls.map((url) => fetchPage(url, controller.signal)));
+      const [pages, deepPage, found] = await Promise.all([
+        Promise.all(urls.map((url) => fetchPage(url, controller.signal))),
+        loadDeepPage(urls, controller.signal),
+        loadFullSearch(controller.signal),
+      ]);
       if (controller.signal.aborted) return;
-      rows.value = pages.flat();
+      fullSearch.value = found;
+      rows.value = mergeRankings([...pages.flat(), ...deepPage], found?.rows ?? []);
       state.value = 'ready';
     } catch {
       if (controller.signal.aborted) return;
@@ -415,8 +505,11 @@
     pageCache.clear();
     void loadManifest();
   }
-  function retryPage() {
+  /** Packs of superseded snapshots are removed, so a retry first looks for a newer one. */
+  async function retryPage() {
     pageCache.clear();
+    state.value = 'loading';
+    await loadManifest();
     void load();
   }
   async function loadSocialLinks() {
@@ -522,7 +615,7 @@
   });
   /** A shared link can name a board this snapshot no longer publishes. */
   watch(manifest, () => applyReconciliation());
-  watch([rankingUrlKey, () => manifest.value?.version], () => void load());
+  watch([rankingRequestKey, () => manifest.value?.version], () => void load());
   watch([page, pageCount, manifestReady, tableState], ([current, count, ready, table]) => {
     if (!ready || (searching.value && table !== 'ready' && table !== 'empty')) return;
     if (current > count) page.value = count;
