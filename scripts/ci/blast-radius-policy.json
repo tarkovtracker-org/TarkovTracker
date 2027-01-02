@@ -1,0 +1,41 @@
+{
+  "version": 3,
+  "owner": { "id": 33468668, "login": "DysektAI" },
+  "rules": [
+    { "path": "^(?:\\.github|supabase|patches)/", "kind": "owner" },
+    {
+      "path": "^scripts/(?:ci|ops|preview|production|release|precompute|checks|workflow-tests|signed-in|setup|codex-review|automation)/",
+      "kind": "owner"
+    },
+    {
+      "path": "^app/(?:middleware|plugins|server/middleware|server/routes/_internal|stores/(?:tarkov|progress|team)|utils/(?:storage|backup))/",
+      "kind": "owner"
+    },
+    {
+      "path": "^app/utils/storyline/migration\\.ts$|^app/(?:stores/(?:useTarkov|useProgress|progressState|useTeamStore)|composables/(?:useDataBackup|useAppInitialization|useGameModeSwitch))\\.ts$",
+      "kind": "owner"
+    },
+    {
+      "path": "(?:^|/)(?:auth|billing|sessions?|secrets|deploy|token|stripe)(?:/|[.])",
+      "kind": "owner"
+    },
+    {
+      "path": "^workers/(?:pages-abuse|progress-diagnostics)/|^(?:nuxt|vitest|eslint)\\.config\\.",
+      "kind": "owner"
+    },
+    {
+      "path": "^(?:AGENTS|CLAUDE|SECURITY|code_review)\\.md$|^docs/(?:code-review|workflow-automation|merge-queue-rollout|runbook|blast-radius-policy)\\.md$|^docs/systems/(?:ci-and-release|previews|progress-sync|progress-storage)\\.md$",
+      "kind": "owner"
+    },
+    { "path": "(?:^|/)(?:package\\.json|pnpm-lock\\.yaml)$", "kind": "dependencies" },
+    { "path": "^(?:README\\.md$|docs/[^.].*\\.md$)", "kind": "markdown" },
+    { "path": "^app/locales/[a-z]{2}(?:-[A-Z]{2})?\\.json$", "kind": "translations" },
+    { "path": "^app/(?:.+/)?__tests__/.+\\.test\\.[jt]s$", "kind": "tests" },
+    { "path": "^app/(?:components|features|pages)/.+\\.vue$", "kind": "component" },
+    { "path": "^app/assets/css/.+\\.css$", "kind": "styles" },
+    {
+      "path": "^app/(?:composables|components|features|utils)/.+\\.[jt]s$|^app/server/api/.+\\.get\\.ts$|^(?:shared|scripts)/.+\\.(?:mjs|ts)$",
+      "kind": "app"
+    }
+  ]
+}
