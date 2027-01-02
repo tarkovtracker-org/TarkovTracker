@@ -5,15 +5,10 @@ CREATE OR REPLACE FUNCTION private.seasonal_tracking_open()
 RETURNS boolean LANGUAGE sql STABLE SET search_path = ''
 AS $$ SELECT true $$;
 
-SELECT plan(51);
+SELECT plan(54);
 SELECT is(
-  public.get_progress_task_id_aliases()->'modes'->'regular',
-  '{"tasks":{"placeholder_honest_review":"6a764077161e4b45b101566e"},"objectives":{"placeholder_honest_review_obj01":{"id":"6a7640eeb85e5647f3dac115","taskId":"6a764077161e4b45b101566e"},"placeholder_honest_review_obj02":{"id":"6a76410f25ea8c8932a05eed","taskId":"6a764077161e4b45b101566e"},"placeholder_honest_review_obj03":{"id":"6a764120b9eb5ecab9aec9de","taskId":"6a764077161e4b45b101566e"},"placeholder_honest_review_obj04":{"id":"6a859783f08a23e0f6b74c8d","taskId":"6a764077161e4b45b101566e"},"placeholder_honest_review_obj05":{"id":"6ab4e58f00619535bdfb9623","taskId":"6a764077161e4b45b101566e"}}}'::jsonb,
-  'the released manifest contains the five verified Honest Review objective aliases for regular'
-);
-SELECT is(
-  public.get_progress_task_id_aliases()->'modes'->'pvp-season',
-  $pvp_season_aliases${
+  public.get_progress_task_id_aliases()->'modes'->mode,
+  $light_aliases${
   "tasks": {
     "placeholder_honest_review": "6a764077161e4b45b101566e",
     "placeholder_to_the_light_trust_but_verify": "6a880acc9216d0f5aa078305",
@@ -55,9 +50,9 @@ SELECT is(
     "placeholder_to_the_light_the_other_side_obj02": {"id": "6a8826a6bf5264603897739a", "taskId": "6a88255e8636c03a2d09ba37"},
     "placeholder_to_the_light_the_other_side_obj03": {"id": "6a8826b7496918fb7c186c54", "taskId": "6a88255e8636c03a2d09ba37"}
   }
-}$pvp_season_aliases$::jsonb,
-  'the released Seasonal manifest contains exactly the verified quest and objective pairs'
-);
+}$light_aliases$::jsonb,
+  mode || ' contains exactly the verified Honest Review and To the Light pairs'
+) FROM unnest(ARRAY['regular', 'pvp-season']) AS mode;
 SELECT is(
   public.get_progress_task_id_aliases()->'modes'->'pve',
   $pve_aliases${
@@ -160,6 +155,52 @@ SELECT is(
        "placeholder_i_m_something_of_a_btr_myself_obj02":{"complete":true,"timestamp":20}}}'::jsonb,
   'PvE API accepts a newer count decrease and ignores a stale completion under retired IDs'
 );
+-- Model a row written before activation. Only skip the insert projection for this fixture.
+CREATE TEMP TABLE regular_collision AS
+SELECT '00000000-0000-0000-0000-000000001325'::uuid AS owner_id,
+  '{"level":1,"taskCompletions":{
+    "placeholder_to_the_light_false_call":{"complete":true,"timestamp":10},
+    "6a880f5d9438980c42076efe":{"complete":true,"timestamp":20},
+    "placeholder_to_the_light_trust_but_verify":{"complete":true,"timestamp":10},
+    "6a880acc9216d0f5aa078305":{"complete":false,"timestamp":20},
+    "unrelated":{"complete":false,"timestamp":5}},
+    "taskObjectives":{
+    "placeholder_to_the_light_false_call_obj01":{"complete":true,"count":5,"timestamp":10},
+    "6a88103d0ee84846e1e5082e":{"complete":false,"count":0,"timestamp":20}}}'::jsonb AS recorded;
+ALTER TABLE public.user_game_mode_progress DISABLE TRIGGER reconcile_task_identities_insert;
+INSERT INTO public.user_game_mode_progress(user_id, game_mode, season_number, progress_data)
+SELECT owner_id, 'pvp', 0, recorded FROM regular_collision;
+ALTER TABLE public.user_game_mode_progress ENABLE TRIGGER reconcile_task_identities_insert;
+INSERT INTO public.user_prestige_runs(user_id, mode, prestige_from, prestige_to, archived_progress, summary)
+SELECT owner_id, 'pvp', 0, 1, recorded, '{"completedTasks":3,"completedObjectives":1}'
+FROM regular_collision;
+SELECT is(
+  (SELECT tasks_completed FROM public.team_member_mode_summary
+   WHERE user_id = (SELECT owner_id FROM regular_collision) AND game_mode = 'pvp'),
+  1, 'Regular team counts collapse duplicate completions and honor the newer uncheck'
+);
+SELECT is(
+  (SELECT summary FROM public.prestige_run_history
+   WHERE user_id = (SELECT owner_id FROM regular_collision) AND mode = 'pvp'),
+  '{"completedTasks":1,"failedTasks":0,"completedObjectives":0}'::jsonb,
+  'Regular prestige counts agree with team counts and exclude the unchecked objective'
+);
+SELECT public.merge_progress_data(
+  (SELECT owner_id FROM regular_collision), 'pvp_data',
+  '{"placeholder_to_the_light_trust_but_verify":{"complete":true,"timestamp":15}}',
+  '{"6a88103d0ee84846e1e5082e":{"count":2,"timestamp":30}}', NULL
+);
+SELECT is(
+  (SELECT jsonb_build_array(progress_data->'taskCompletions', progress_data->'taskObjectives')
+   FROM public.user_game_mode_progress
+   WHERE user_id = (SELECT owner_id FROM regular_collision) AND game_mode = 'pvp'),
+  '[{"6a880f5d9438980c42076efe":{"complete":true,"timestamp":20},
+     "6a880acc9216d0f5aa078305":{"complete":false,"timestamp":20},
+     "unrelated":{"complete":false,"timestamp":5}},
+    {"6a88103d0ee84846e1e5082e":{"complete":false,"count":2,"timestamp":30}}]'::jsonb,
+  'Regular API canonicalizes both sides, rejects a stale recheck and accepts a newer count'
+);
+
 -- A save that holds every To the Light placeholder, built from the recorded pairs.
 CREATE TEMP TABLE to_the_light_save AS
 WITH placeholder_ids AS (
@@ -174,11 +215,6 @@ WITH placeholder_ids AS (
 SELECT jsonb_build_object('taskCompletions', tasks, 'taskObjectives', objectives) AS save
 FROM placeholder_ids;
 SELECT is(
-  (SELECT private.reconcile_task_identity_progress(save, '{}'::jsonb, 'pvp', public.get_progress_task_id_aliases()) FROM to_the_light_save),
-  (SELECT save FROM to_the_light_save),
-  'regular keeps every To the Light placeholder mark'
-);
-SELECT is(
   (SELECT ARRAY[
      (SELECT count(*)::int FROM jsonb_object_keys(result->'taskCompletions') k WHERE k ~ '^[0-9a-f]{24}$'),
      (SELECT count(*)::int FROM jsonb_object_keys(result->'taskCompletions') k),
@@ -188,7 +224,7 @@ SELECT is(
          FROM to_the_light_save) reconciled),
   ARRAY[10, 10, 21, 21],
   mode || ' moves all ten quests and 21 objectives without losing a mark'
-) FROM unnest(ARRAY['pve', 'seasonal']) AS mode;
+) FROM unnest(ARRAY['pvp', 'pve', 'seasonal']) AS mode;
 SELECT is(
   private.reconcile_task_identity_progress(
     '{"taskCompletions":{"placeholder_to_the_light_the_other_side":{"complete":true,"timestamp":30},
