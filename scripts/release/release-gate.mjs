@@ -82,7 +82,8 @@ async function latestCiRun({ github, context, sha }) {
     per_page: 100,
   });
   const runs = data.workflow_runs.filter((run) => trustedRun(run, repositoryId, sha));
-  return runs.sort(latestAttempt)[0] ?? null;
+  // Queued reruns can lack a start time. No success is decisive while a trusted run is pending.
+  return runs.find((run) => run.status !== 'completed') ?? runs.sort(latestAttempt)[0] ?? null;
 }
 function ciProblem(run) {
   if (!run) return 'No main CI run exists for this commit.';
@@ -150,8 +151,12 @@ async function currentRelease({ github, context, sha, validatePromotion }) {
   return { release: true, sha, reason: `Release validated main commit ${sha}.` };
 }
 /** Shared read-only main CI proof for the operator's local recovery preparation. */
+export async function mainCiState(evidence) {
+  const run = await latestCiRun(evidence);
+  return { run, problem: ciProblem(run) };
+}
 export async function mainValidationProblem(evidence) {
-  return ciProblem(await latestCiRun(evidence));
+  return (await mainCiState(evidence)).problem;
 }
 async function trustedFinalizationWakeup(github, context, sha) {
   if (context.eventName !== 'workflow_run') return true;
