@@ -22,6 +22,7 @@ import { applyLabel } from '@/utils/stashScan/labelFallback';
 import { canOmit } from '@/utils/stashScan/omission';
 import { blocksImport, reviewCell, reviewedTotals, selectItem } from '@/utils/stashScan/review';
 import { excludedStashItemIds } from '@/utils/stashScan/stashCategories';
+import { suggestedCandidates } from '@/utils/stashScan/suggestions';
 import type { ScanCatalog, ScanCell, ScanRect, ScanItem } from '@/utils/stashScan/types';
 const MEDS = '5d1b3a5d86f774252167ba22';
 const FLASH = ['590c621186f774138d11ea29', '660bbc47c38b837877075e47'];
@@ -181,6 +182,43 @@ describe('user-supplied 1440p demo screenshot', () => {
       expect(after.candidates.every((candidate) => !excluded.has(candidate.itemId))).toBe(true);
     }
     expect(removedCandidates).toBeGreaterThan(0);
+  });
+  it('offers only plausible alternatives without confirming more or losing real ties', async () => {
+    const image = await decode(source);
+    const scan = (rect: ScanRect) => ({
+      ...rect,
+      ...recognizeRegion(image, rect, index, { lockOverlay: true }),
+      key: 0,
+    });
+    const offered = (rect: ScanRect) =>
+      suggestedCandidates(scan(rect), items).map(({ itemId }) => items.get(itemId)!.shortName);
+    for (const x of [579, 663, 915, 999]) {
+      const rect = { ...medsRect, x, y: 956 };
+      // The tan beanie clears the score window but is worse than the tape on both signals.
+      expect(scan(rect).candidates.map(({ itemId }) => items.get(itemId)!.shortName)).toContain(
+        'Fleece'
+      );
+      expect(offered(rect)).toEqual(['MTape']);
+      expect(reviewCell(scan(rect), items).reviewed).toBe(false);
+    }
+    const drives = suggestedCandidates(scan({ ...medsRect, x: 1419, y: 704 }), items);
+    for (const itemId of FLASH) expect(drives.map((c) => c.itemId)).toContain(itemId);
+    // Weapon variants that share a printed name stay on offer together.
+    for (const [y, name] of [
+      [693, 'AK-74N'],
+      [861, 'Type 20'],
+    ] as const) {
+      const rect = { x: 2107, y, width: 421, height: 85 };
+      const weapon = applyLabel(
+        image,
+        scan({ ...rect, slotsWide: 5, slotsHigh: 1 }),
+        labelTemplates
+      );
+      const names = suggestedCandidates(weapon, items).map(({ itemId }) =>
+        items.get(itemId)!.shortName.replace(/ Default$/, '')
+      );
+      expect(names).toEqual([name, name]);
+    }
   });
   it('ranks both blue flash drives ahead of yellow variants without confirming identity', async () => {
     const image = await decode(source);
