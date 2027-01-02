@@ -126,7 +126,7 @@ screenshots. The normal review, selected-target preview and explicit save are un
   Confirming the item and amount or explicitly excluding the region settles review.
 - The review filters rows into To check, Confirmed, Not needed and All. Suggestions are limited
   to candidates scoring at least 0.5 and within 0.08 of the best, and drops one that trails the best
-  by 0.05 on both art and label (`app/utils/stashScan/suggestions.ts`); on a blue background that
+  by 0.06 on both art and label (`app/utils/stashScan/suggestions.ts`); on a blue background that
   changed the evidence, conflicting tints are hidden. Search still covers the whole catalog, and
   suggestions never decide whether a row needs review.
 - The two Black Division gear crates share art and label. They settle as one reading when

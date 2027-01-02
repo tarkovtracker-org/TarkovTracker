@@ -26,10 +26,15 @@ const offered = (candidates: ScanCell['candidates'], extra: Partial<ScanCell> = 
 const best = candidate('best', 0.65, 0.76);
 describe('stash suggestions', () => {
   it('drops a candidate only when it is clearly worse on both art and label', () => {
-    expect(offered([best, candidate('noise', 0.59, 0.67)])).toEqual(['best']);
-    expect(offered([best, candidate('sameArt', 0.65, 0.67)])).toEqual(['best', 'sameArt']);
-    expect(offered([best, candidate('sameLabel', 0.59, 0.76)])).toEqual(['best', 'sameLabel']);
+    expect(offered([best, candidate('noise', 0.58, 0.67)])).toEqual(['best']);
+    expect(offered([best, candidate('sameArt', 0.65, 0.66)])).toEqual(['best', 'sameArt']);
+    expect(offered([best, candidate('sameLabel', 0.58, 0.76)])).toEqual(['best', 'sameLabel']);
     expect(offered([best, candidate('close', 0.61, 0.72)])).toEqual(['best', 'close']);
+  });
+  it('keeps a correct item that a weak reading ranked 0.054 behind on both signals', () => {
+    // Measured on a shifted bandage cell of a second inventory capture.
+    const reading = [candidate('top', 0.727, 0.546), candidate('correct', 0.673, 0.456)];
+    expect(offered(reading.map((c) => ({ ...c, score: 0.6 })))).toEqual(['top', 'correct']);
   });
   it('keeps exact ties, including label-only readings with no art score', () => {
     expect(offered([best, candidate('twin', 0.65, 0.76)])).toEqual(['best', 'twin']);

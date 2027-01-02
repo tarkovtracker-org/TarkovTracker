@@ -3,10 +3,10 @@ import type { ScanCandidate, ScanCell, ScanItem } from '@/utils/stashScan/types'
 const SCORE_WINDOW = 0.08;
 /**
  * A candidate this much worse than the best on both art and label is noise that the combined
- * window lets in. Across degraded copies of the demo screenshot, no correct item trailed the
- * best by more than 0.036 on both.
+ * window lets in. Across degraded copies of the demo screenshot and of other inventory captures,
+ * no correct item trailed the best by more than 0.054 on both.
  */
-const CLEARLY_WORSE = 0.05;
+const CLEARLY_WORSE = 0.06;
 const worseOnBoth = (candidate: ScanCandidate, best: ScanCandidate): boolean =>
   best.artScore - candidate.artScore >= CLEARLY_WORSE &&
   best.textScore - candidate.textScore >= CLEARLY_WORSE;
