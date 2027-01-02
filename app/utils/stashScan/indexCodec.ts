@@ -90,7 +90,8 @@ function validateTemplateFields(header: TemplateHeader, width: number): void {
   if (typeof header[2] !== 'boolean' || header[3] !== textWidthFor(width))
     throw scanError('catalog_invalid');
 }
-const validScale = (scale: number): boolean => Number.isFinite(scale) && scale >= 0 && scale <= 1;
+export const validScale = (scale: number): boolean =>
+  Number.isFinite(scale) && scale >= 0 && scale <= 1;
 function takeVector(
   bytes: Uint8Array,
   cursor: { offset: number },

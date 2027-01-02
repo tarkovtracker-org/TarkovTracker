@@ -74,7 +74,8 @@ describe('non-stackable items', () => {
       global: { mocks: { $t: (key: string) => key }, stubs: { UIcon: true, UButton: true } },
     });
     expect(wrapper.find('input[type=number]').exists()).toBe(false);
-    expect(wrapper.findAll('input[type=radio]')).toHaveLength(3);
+    expect(wrapper.findAll('input[type=radio]')).toHaveLength(2);
+    expect((wrapper.get('input[value=non_fir]').element as HTMLInputElement).checked).toBe(true);
     wrapper.unmount();
   });
   it('confirms an item that cannot stack as one unit when the icon showed another number', async () => {
@@ -113,6 +114,193 @@ describe('non-stackable items', () => {
   });
 });
 describe('correction search', () => {
+  it('hides correction controls for an accepted match and keeps weak results out of suggestions', async () => {
+    const row = {
+      cell: {
+        key: 0,
+        candidates: [
+          { itemId: 'motor', score: 0.92, artScore: 0.95, textScore: 0.95 },
+          { itemId: 'twitch', score: 0.55, artScore: 0.65, textScore: 0.1 },
+        ],
+        slotsWide: 2,
+        slotsHigh: 2,
+      },
+      itemId: 'motor',
+      quantity: 1,
+      reviewed: true,
+      raidStatus: 'fir',
+    } as unknown as ReviewedCell;
+    const wrapper = mount(StashCellEditor, {
+      props: {
+        row,
+        items: [
+          {
+            id: 'motor',
+            name: 'Electric motor',
+            shortName: 'Motor',
+            maxStack: 1,
+            width: 2,
+            height: 2,
+          },
+          {
+            id: 'twitch',
+            name: 'Twitch Drops case',
+            shortName: 'Twitch',
+            maxStack: 1,
+            width: 2,
+            height: 2,
+          },
+        ],
+      },
+      global: { mocks: { $t: (key: string) => key }, stubs: { UIcon: true, UButton: true } },
+    });
+    expect(wrapper.find('input[type=search]').exists()).toBe(false);
+    await wrapper.get('button[aria-expanded]').trigger('click');
+    expect(wrapper.text()).not.toContain('Twitch Drops case');
+    await wrapper.get('input[type=search]').setValue('twitch');
+    expect(wrapper.text()).toContain('Twitch Drops case');
+    wrapper.unmount();
+  });
+  it('groups only verified visually equivalent crate choices and preserves exact variant selection', async () => {
+    const ids = ['6a3567f687d90a0deb066c1b', '6a4fa628b4831242f306e8cd'];
+    const row = {
+      cell: {
+        key: 0,
+        slotsWide: 4,
+        slotsHigh: 2,
+        stack: null,
+        candidates: [...ids, 'distinct'].map((itemId) => ({ itemId, score: 0.95 })),
+      },
+      itemId: ids[0],
+      quantity: 1,
+      reviewed: false,
+      raidStatus: 'unknown',
+      excluded: false,
+    } as unknown as ReviewedCell;
+    const wrapper = mount(StashCellEditor, {
+      props: {
+        row,
+        items: [...ids, 'distinct'].map((id) => ({
+          id,
+          name: 'Black Division gear crate',
+          shortName: 'BD',
+          width: 4,
+          height: 2,
+          maxStack: 1,
+        })),
+      },
+      global: { mocks: { $t: (key: string) => key }, stubs: { UIcon: true, UButton: true } },
+    });
+    const group = wrapper.get('[data-testid="stash-visual-group"]');
+    expect(group.element.hasAttribute('open')).toBe(false);
+    expect(group.get('summary').text()).toContain('Black Division gear crate');
+    expect(group.findAll('button')).toHaveLength(2);
+    expect(wrapper.findAll('[data-testid="stash-visual-group"]')).toHaveLength(1);
+    await group.get('summary').trigger('click');
+    expect(wrapper.emitted('change')).toBeUndefined();
+    await group.findAll('button')[1]!.trigger('click');
+    expect(wrapper.emitted('change')?.[0]?.[0]).toMatchObject({ itemId: ids[1], reviewed: true });
+    await wrapper.setProps({ tracked: new Set<string>() });
+    expect(wrapper.find('[data-testid="stash-visual-group"]').exists()).toBe(false);
+    const chosen = wrapper
+      .findAll('[role=group] button')
+      .find((button) => button.attributes('aria-pressed') === 'true');
+    expect(chosen).toBeDefined();
+    await chosen!.trigger('click');
+    expect(wrapper.emitted('change')?.at(-1)?.[0]).toMatchObject({
+      itemId: ids[0],
+      reviewed: true,
+    });
+    await wrapper.setProps({ tracked: new Set([ids[1]!]) });
+    expect(wrapper.find('[data-testid="stash-visual-group"]').exists()).toBe(true);
+    await wrapper.get('input[type=search]').setValue(ids[1]!);
+    expect(wrapper.find('[data-testid="stash-visual-group"]').exists()).toBe(false);
+    expect(
+      wrapper
+        .findAll('[role=group] button')
+        .some((button) => button.text() === 'Black Division gear crate')
+    ).toBe(true);
+    wrapper.unmount();
+  });
+  it('hides yellow and weak-art neutral alternatives when reliable blue evidence reranked the match; search still works', async () => {
+    const row = {
+      cell: {
+        key: 0,
+        slotsWide: 1,
+        slotsHigh: 1,
+        backgroundColor: 'blue',
+        backgroundReranked: true,
+        candidates: [
+          { itemId: 'secure', score: 0.61 },
+          { itemId: 'encrypted', score: 0.61 },
+          { itemId: 'kerman', score: 0.65 },
+          { itemId: 'document', score: 0.61, artScore: 0.586 },
+        ],
+      },
+      itemId: 'secure',
+      reviewed: false,
+      quantity: 1,
+      raidStatus: 'fir',
+    } as unknown as ReviewedCell;
+    const wrapper = mount(StashCellEditor, {
+      props: {
+        row,
+        items: [
+          {
+            id: 'secure',
+            name: 'Secure Flash drive',
+            shortName: 'Flash',
+            width: 1,
+            height: 1,
+            maxStack: 1,
+            backgroundColor: 'blue',
+          },
+          {
+            id: 'encrypted',
+            name: 'Encrypted Flash drive',
+            shortName: 'Flash',
+            width: 1,
+            height: 1,
+            maxStack: 1,
+            backgroundColor: 'blue',
+          },
+          {
+            id: 'kerman',
+            name: 'Kerman drive',
+            shortName: 'Flash',
+            width: 1,
+            height: 1,
+            maxStack: 1,
+            backgroundColor: 'yellow',
+          },
+          {
+            id: 'document',
+            name: 'Fragment of an unknown document',
+            shortName: 'Unkn. doc',
+            width: 1,
+            height: 1,
+            maxStack: 1,
+            backgroundColor: 'default',
+          },
+        ],
+      },
+      global: { mocks: { $t: (key: string) => key }, stubs: { UIcon: true, UButton: true } },
+    });
+    expect(wrapper.get('[role=group][aria-label="stash_import.matches"]').text()).toContain(
+      'Encrypted Flash drive'
+    );
+    expect(wrapper.get('[role=group][aria-label="stash_import.matches"]').text()).not.toContain(
+      'Kerman drive'
+    );
+    expect(wrapper.get('[role=group][aria-label="stash_import.matches"]').text()).not.toContain(
+      'Fragment of an unknown document'
+    );
+    await wrapper.get('input[type=search]').setValue('Kerman');
+    expect(wrapper.get('[role=group][aria-label="stash_import.matches"]').text()).toContain(
+      'Kerman drive'
+    );
+    wrapper.unmount();
+  });
   it.each(['injector', 'SJ6', 'abc123'])('finds an item using %s', async (query) => {
     const row = {
       cell: { key: 0, candidates: [], slotsWide: 1, slotsHigh: 1 },
@@ -137,6 +325,71 @@ describe('correction search', () => {
     });
     await wrapper.find('input[type=search]').setValue(query);
     expect(wrapper.find('[role=group] button').text()).toBe('Combat injector');
+    wrapper.unmount();
+  });
+});
+describe('found in raid choice', () => {
+  function editor(raidStatus: string) {
+    const row = {
+      cell: {
+        key: 0,
+        x: 0,
+        y: 0,
+        width: 64,
+        height: 64,
+        slotsWide: 1,
+        slotsHigh: 1,
+        candidates: [],
+      },
+      itemId: '',
+      quantity: 1,
+      raidStatus,
+      excluded: false,
+    } as unknown as ReviewedCell;
+    const wrapper = mount(StashCellEditor, {
+      attachTo: document.body,
+      props: { row, items: [] },
+      global: { mocks: { $t: (key: string) => key }, stubs: { UIcon: true, UButton: true } },
+    });
+    const radio = (value: string) =>
+      wrapper.get<HTMLInputElement>(`input[value="${value}"]`).element;
+    return { wrapper, radio, patches: () => wrapper.emitted('change') ?? [] };
+  }
+  it('shows unknown as Not FIR without storing anything, even when focused', () => {
+    const { wrapper, radio, patches } = editor('unknown');
+    radio('non_fir').focus();
+    expect(radio('non_fir').checked).toBe(true);
+    expect(radio('fir').checked).toBe(false);
+    expect(patches()).toEqual([]);
+    wrapper.unmount();
+  });
+  it.each([
+    ['unknown', 'non_fir'],
+    ['unknown', 'fir'],
+    ['fir', 'non_fir'],
+    ['non_fir', 'fir'],
+  ])('emits one patch per activation, from %s choosing %s', (from, to) => {
+    const { wrapper, radio, patches } = editor(from);
+    radio(to).click();
+    expect(patches()).toEqual([[{ raidStatus: to }]]);
+    wrapper.unmount();
+  });
+  it('lets Space confirm the preselected option, once per press', async () => {
+    const { wrapper, patches } = editor('unknown');
+    const notFir = wrapper.get('input[value="non_fir"]');
+    const press = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
+    notFir.element.dispatchEvent(press);
+    await notFir.trigger('keydown', { key: ' ', repeat: true });
+    await notFir.trigger('keyup', { key: ' ' });
+    // Preventing the default stops browsers adding a click of their own.
+    expect(press.defaultPrevented).toBe(true);
+    expect(patches()).toEqual([[{ raidStatus: 'non_fir' }]]);
+    wrapper.unmount();
+  });
+  it('emits one patch when the visible label is activated', () => {
+    const { wrapper, radio, patches } = editor('unknown');
+    radio('non_fir').closest('label')!.click();
+    expect(patches()).toEqual([[{ raidStatus: 'non_fir' }]]);
     wrapper.unmount();
   });
 });

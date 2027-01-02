@@ -16,6 +16,10 @@ export interface ScanItem {
   width: number;
   height: number;
   maxStack: number;
+  /** Original Tarkov.dev item-category IDs, not inferred from names. */
+  categoryIds?: string[];
+  /** Original upstream icon background tint. */
+  backgroundColor?: string;
 }
 /** Item pictures from the live item data, for showing the player what a match looks like. */
 export interface ScanItemImages {
@@ -37,6 +41,8 @@ export interface ScanCatalog {
   items: ScanItem[];
   missing: string[];
   shards: Record<string, ScanShard>;
+  /** Short-name templates of resizable items, fetched only for unresolved cells. */
+  labels?: ScanShard;
 }
 export interface ScanCandidate {
   itemId: string;
@@ -50,6 +56,12 @@ export interface ScanCell extends ScanRect {
   empty: boolean;
   candidates: ScanCandidate[];
   margin: number;
+  backgroundColor?: 'blue';
+  backgroundReranked?: true;
+  /** A striped padlock was corrected for before matching. Says nothing about identity. */
+  lockOverlay?: true;
+  /** Candidates come from the visible short name alone. Require manual review when true. */
+  labelOnly?: 'unique' | 'shared';
   /** A clear found-in-raid checkmark was seen on the item. */
   fir: boolean;
   /**
@@ -74,6 +86,10 @@ export interface ReviewedCell {
   raidStatus: RaidStatus;
   reviewed: boolean;
   excluded: boolean;
+  /** Unconfirmed, but nothing this could be is required. Derived; never counted. */
+  omitted?: boolean;
+  /** The player picked the item, so the row is never omitted again. */
+  chosen?: boolean;
 }
 export type ScanCommand =
   { op: 'scan'; file: File; rects?: ScanRect[] } | { op: 'rects'; rects: ScanRect[] };

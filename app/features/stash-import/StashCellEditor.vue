@@ -1,47 +1,20 @@
 <template>
-  <div class="space-y-4">
+  <div class="space-y-3">
     <StashCellCompare
       :row="row"
       :bitmap="bitmap"
       :item-name="selectedName"
       :reference="reference"
     />
-    <div class="space-y-2">
-      <p class="text-surface-300 text-xs font-semibold tracking-wide uppercase">
-        {{ $t('stash_import.which_item') }}
-      </p>
-      <div class="relative">
-        <UIcon
-          name="i-mdi-magnify"
-          class="text-surface-400 pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-        />
-        <input
-          v-model="search"
-          type="search"
-          class="bg-surface-950 border-surface-600 focus:border-primary-400 w-full rounded-md border py-2 pr-2 pl-8 text-sm outline-none"
-          :placeholder="$t('stash_import.search_item')"
-          :aria-label="$t('stash_import.search_item')"
-        />
-      </div>
-      <div
-        class="max-h-44 space-y-1 overflow-y-auto"
-        role="group"
-        :aria-label="$t('stash_import.matches')"
-      >
-        <StashItemChoice
-          v-for="item in choices"
-          :key="item.id"
-          :item="item"
-          :selected="row.itemId === item.id"
-          :icon="iconOf(item.id)"
-          @choose="choose(item)"
-        />
-        <p v-if="!choices.length" class="text-surface-400 px-1 py-2 text-sm">
-          {{ $t(search ? 'stash_import.no_search_results' : 'stash_import.no_suggestions') }}
-        </p>
-      </div>
-    </div>
-    <div class="grid gap-4 sm:grid-cols-2">
+    <StashItemPicker
+      :key="row.cell.key"
+      :row="row"
+      :items="items"
+      :tracked="tracked"
+      :image-for="imageFor"
+      @choose="choose"
+    />
+    <div class="grid gap-3 sm:grid-cols-2">
       <div v-if="stackable" class="space-y-2">
         <label
           :for="quantityId"
@@ -65,16 +38,28 @@
         <p class="text-surface-400 text-xs">{{ $t('stash_import.stack_help') }}</p>
       </div>
       <fieldset class="space-y-2" :class="stackable ? '' : 'sm:col-span-2'">
-        <legend class="text-surface-300 mb-2 text-xs font-semibold tracking-wide uppercase">
+        <legend
+          class="text-surface-300 mb-1 flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase"
+        >
           {{ $t('stash_import.raid_status') }}
+          <span
+            class="inline-flex size-4 items-center justify-center leading-none"
+            :title="$t('stash_import.unknown_help')"
+            :aria-label="$t('stash_import.unknown_help')"
+          >
+            <UIcon name="i-mdi-information-outline" class="text-surface-400 size-3.5" />
+          </span>
         </legend>
-        <div class="bg-surface-950 grid grid-cols-3 gap-1 rounded-md p-1">
+        <div
+          class="bg-surface-950 inline-flex flex-wrap items-center gap-1 rounded-md p-0.5"
+          :title="row.raidStatus === 'unknown' ? $t('stash_import.unknown_help') : undefined"
+        >
           <label
             v-for="status in statuses"
             :key="status"
-            class="has-focus-visible:ring-primary-400 cursor-pointer rounded px-2 py-1.5 text-center text-xs transition-colors has-focus-visible:ring-2"
+            class="has-focus-visible:ring-primary-400 inline-flex min-h-7 cursor-pointer items-center rounded px-2 py-0.5 text-center text-xs whitespace-nowrap transition-colors has-focus-visible:ring-2"
             :class="
-              row.raidStatus === status
+              displayRaidStatus === status
                 ? 'bg-surface-700 text-surface-50 font-semibold'
                 : 'text-surface-400 hover:text-surface-200'
             "
@@ -84,13 +69,15 @@
               class="sr-only"
               :name="`raid-status-${row.cell.key}`"
               :value="status"
-              :checked="row.raidStatus === status"
-              @change="setRaidStatus(status)"
+              :checked="displayRaidStatus === status"
+              @click="setRaidStatus(status)"
+              @keydown.space.prevent="!$event.repeat && setRaidStatus(status)"
+              @keyup.space.prevent
             />
             {{ $t(`stash_import.raid_short_${status}`) }}
           </label>
         </div>
-        <p class="text-surface-400 text-xs">{{ $t('stash_import.unknown_help') }}</p>
+        <p class="sr-only">{{ $t('stash_import.unknown_help') }}</p>
       </fieldset>
     </div>
     <div class="flex flex-wrap items-center gap-2">
@@ -142,7 +129,7 @@
 </template>
 <script setup lang="ts">
   import StashCellCompare from '@/features/stash-import/StashCellCompare.vue';
-  import StashItemChoice from '@/features/stash-import/StashItemChoice.vue';
+  import StashItemPicker from '@/features/stash-import/StashItemPicker.vue';
   import { canSplitRegion } from '@/utils/stashScan/regions';
   import { selectItem } from '@/utils/stashScan/review';
   import {
@@ -155,6 +142,7 @@
   const props = defineProps<{
     row: ReviewedCell;
     items: ScanItem[];
+    tracked?: ReadonlySet<string>;
     bitmap?: ImageBitmap;
     imageFor?: (id: string) => ScanItemImages | undefined;
   }>();
@@ -163,16 +151,17 @@
     split: [columns: number, rows: number];
     change: [patch: Partial<ReviewedCell>];
   }>();
-  const statuses: RaidStatus[] = ['unknown', 'fir', 'non_fir'];
+  // The game has two states. Keep uncertain evidence internal; its counts are
+  // already treated as non-FIR unless the user explicitly selects FIR.
+  const statuses: RaidStatus[] = ['fir', 'non_fir'];
+  const displayRaidStatus = computed(() => (props.row.raidStatus === 'fir' ? 'fir' : 'non_fir'));
   const quantityId = useId();
   const row = computed(() => props.row);
-  const search = ref('');
   const columns = ref(1);
   const rows = ref(1);
   watch(
     () => props.row.cell.key,
     () => {
-      search.value = '';
       columns.value = rows.value = 1;
     }
   );
@@ -183,20 +172,6 @@
     if (!props.row.itemId) return undefined;
     const images = props.imageFor?.(props.row.itemId);
     return images?.grid || images?.icon;
-  });
-  const matchesSearch = (item: ScanItem, query: string) =>
-    [item.name, item.shortName, item.id].some((value) => value.toLocaleLowerCase().includes(query));
-  const choices = computed(() => {
-    const query = search.value.trim().toLocaleLowerCase();
-    if (query) return props.items.filter((item) => matchesSearch(item, query)).slice(0, 30);
-    const ids = new Set([
-      props.row.itemId,
-      ...props.row.cell.candidates.map((candidate) => candidate.itemId),
-    ]);
-    return [...ids].flatMap((id) => {
-      const item = itemsById.value.get(id);
-      return item ? [item] : [];
-    });
   });
   const maxQuantity = computed(
     () => itemsById.value.get(props.row.itemId)?.maxStack || SCAN_LIMITS.quantity

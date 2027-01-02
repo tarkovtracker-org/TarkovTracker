@@ -5,11 +5,10 @@
         <span class="text-surface-50 font-semibold">
           {{ $t('stash_import.found_count', { count: includedCount }) }}
         </span>
-        <span class="ms-1" :class="progress.tone">· {{ progress.text }}</span>
       </p>
       <div class="flex flex-wrap items-center gap-1.5">
         <div
-          class="bg-surface-950 flex rounded-md p-0.5"
+          class="bg-surface-950 flex flex-wrap rounded-md p-0.5"
           role="group"
           :aria-label="$t('stash_import.filter_label')"
         >
@@ -20,7 +19,7 @@
             class="rounded px-2.5 py-1 text-xs transition-colors"
             :class="option.tone"
             :aria-pressed="option.active"
-            @click="filter = option.value"
+            @click="setFilter(option.value)"
           >
             {{ option.label }}
           </button>
@@ -72,30 +71,6 @@
       <li v-if="!visibleRows.length" class="text-surface-400 px-2 py-6 text-center text-sm">
         {{ $t(emptyKey) }}
       </li>
-      <template v-if="skippedRows.length">
-        <li class="text-surface-400 px-1 pt-2 text-xs font-semibold tracking-wide uppercase">
-          {{ $t('stash_import.skip_heading', { count: skippedRows.length }) }}
-        </li>
-        <li
-          v-for="row in skippedRows"
-          :key="row.cell.key"
-          :ref="(element) => track(row.cell.key, element)"
-        >
-          <StashReviewRow
-            :row="row"
-            :items="result.catalog.items"
-            :open="row.cell.key === activeKey"
-            :bitmap="bitmap"
-            :tracked="tracked"
-            :item-name="itemName"
-            :image-for="imageFor"
-            @toggle="toggle(row.cell.key)"
-            @next="$emit('next')"
-            @split="(columns, rows) => $emit('split', columns, rows)"
-            @change="$emit('change', $event)"
-          />
-        </li>
-      </template>
     </ul>
     <details class="text-surface-400 text-xs">
       <summary class="cursor-pointer">{{ $t('stash_import.coverage') }}</summary>
@@ -137,28 +112,31 @@
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const activeKey = defineModel<number>('activeKey');
-  type Filter = 'check' | 'all';
+  type Filter = 'check' | 'confirmed' | 'skip' | 'all';
   const filter = ref<Filter>(props.remaining ? 'check' : 'all');
   const allFir = ref(false);
   const includedCount = computed(() => props.rows.filter((row) => !row.excluded).length);
   /** What the All filter lists: every detection except empty slots nobody restored. */
   const listed = (row: ReviewedCell) => !row.cell.empty || !row.excluded;
   const listedCount = computed(() => props.rows.filter(listed).length);
-  const progress = computed(() =>
-    props.remaining
-      ? {
-          tone: 'text-warning-300',
-          text: t('stash_import.review_count', { count: props.remaining }),
-        }
-      : { tone: 'text-success-300', text: t('stash_import.all_checked') }
+  const confirmedCount = computed(
+    () => props.rows.filter((row) => reviewState(row, props.tracked) === 'ok').length
   );
+  const skippedCount = computed(
+    () => props.rows.filter((row) => reviewState(row, props.tracked) === 'skip').length
+  );
+  const countOf = (value: Filter) =>
+    ({
+      check: props.remaining,
+      confirmed: confirmedCount.value,
+      skip: skippedCount.value,
+      all: listedCount.value,
+    })[value];
   const filterOptions = computed(() =>
-    (['check', 'all'] as const).map((value) => ({
+    (['check', 'confirmed', 'skip', 'all'] as const).map((value) => ({
       value,
       active: filter.value === value,
-      label: t(`stash_import.filter_${value}`, {
-        count: value === 'check' ? props.remaining : listedCount.value,
-      }),
+      label: t(`stash_import.filter_${value}`, { count: countOf(value) }),
       tone:
         filter.value === value
           ? 'bg-surface-700 text-surface-50 font-semibold'
@@ -166,23 +144,26 @@
     }))
   );
   const emptyKey = computed(() =>
-    filter.value === 'check' ? 'stash_import.nothing_to_check' : 'stash_import.nothing_found'
+    filter.value === 'check'
+      ? 'stash_import.nothing_to_check'
+      : filter.value === 'all'
+        ? 'stash_import.nothing_found'
+        : 'stash_import.nothing_in_filter'
   );
-  const skipped = (row: ReviewedCell) => reviewState(row, props.tracked) === 'skip';
-  /** Empty slots stay hidden; the open row stays visible while it is being corrected. */
-  function visible(row: ReviewedCell) {
-    if (filter.value === 'check') {
-      if (row.cell.key === activeKey.value) return !skipped(row);
-      return blocksImport(row);
-    }
-    return row.cell.key === activeKey.value || listed(row);
+  function belongs(row: ReviewedCell, group: Filter) {
+    if (group === 'all') return listed(row);
+    if (group === 'check') return blocksImport(row);
+    return reviewState(row, props.tracked) === (group === 'confirmed' ? 'ok' : 'skip');
   }
-  const visibleRows = computed(() => props.rows.filter(visible));
-  /**
-   * Only settled, unneeded items belong in this group. Every incomplete row stays
-   * in the main list, regardless of its candidate shortlist.
-   */
-  const skippedRows = computed(() => (filter.value === 'check' ? props.rows.filter(skipped) : []));
+  // Keep the open row visible during correction, even if its state changes.
+  const visibleRows = computed(() =>
+    props.rows.filter((row) => row.cell.key === activeKey.value || belongs(row, filter.value))
+  );
+  function setFilter(value: Filter) {
+    const active = props.rows.find((row) => row.cell.key === activeKey.value);
+    if (active && !belongs(active, value)) activeKey.value = undefined;
+    filter.value = value;
+  }
   function toggle(key: number) {
     activeKey.value = key === activeKey.value ? undefined : key;
   }
@@ -193,6 +174,11 @@
   }
   watch(activeKey, async (key) => {
     if (key === undefined) return;
+    const selected = props.rows.find((row) => row.cell.key === key);
+    if (selected && filter.value !== 'all' && !belongs(selected, filter.value)) {
+      const state = reviewState(selected, props.tracked);
+      filter.value = state === 'ok' ? 'confirmed' : state === 'removed' ? 'all' : state;
+    }
     await nextTick();
     elements.get(key)?.scrollIntoView?.({ block: 'nearest', behavior: preferredScrollBehavior() });
   });

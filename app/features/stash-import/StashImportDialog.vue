@@ -9,7 +9,7 @@
   >
     <template #content>
       <div
-        class="bg-surface-900 border-surface-700 pointer-events-auto relative flex h-dvh w-full flex-col overflow-hidden sm:h-[min(92dvh,60rem)] sm:rounded-lg sm:border sm:shadow-xl"
+        class="bg-surface-900 border-surface-700 pointer-events-auto relative flex h-dvh w-full flex-col overflow-hidden sm:h-[min(92dvh,72rem)] sm:rounded-lg sm:border sm:shadow-xl"
         @dragenter.prevent="dragEnter"
         @dragover.prevent
         @dragleave="dragLeave"
@@ -56,8 +56,9 @@
           tabindex="-1"
           class="min-h-0 flex-1 overflow-y-auto px-4 py-4 outline-none sm:px-5"
           :inert="bodyInert"
+          :class="step === 'review' ? 'lg:flex lg:flex-col lg:overflow-hidden' : ''"
         >
-          <div v-if="banner" class="mb-4">
+          <div v-if="banner" class="mb-3 shrink-0">
             <UAlert
               :role="banner.role"
               :color="banner.color"
@@ -99,19 +100,12 @@
           />
           <div
             v-else-if="step === 'review'"
-            class="grid gap-4 lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]"
+            class="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]"
             :class="{ 'opacity-60': busy }"
             :inert="reviewInert"
             :aria-busy="busy"
           >
             <div class="flex min-h-0 min-w-0 flex-col gap-3">
-              <StashSellAdvice
-                :groups="sellAdvice.groups.value"
-                :ready="sellAdvice.ready.value"
-                :incomplete-tasks="sellAdvice.incompleteTasks.value"
-                :mode-label="modeLabel"
-                :bitmap="bitmap"
-              />
               <StashScreenshot
                 :bitmap="bitmap"
                 :image-error="bitmapFailed"
@@ -131,6 +125,14 @@
                 :height="height"
                 @apply="applyRegion"
                 @cancel="pendingRegion = undefined"
+              />
+              <StashSellAdvice
+                :groups="sellAdvice.groups.value"
+                :ready="sellAdvice.ready.value"
+                :incomplete-tasks="sellAdvice.incompleteTasks.value"
+                :mode-label="modeLabel"
+                :bitmap="bitmap"
+                :collapsible="!windowScan"
               />
             </div>
             <StashImportReview
@@ -204,6 +206,7 @@
     type ImportMode,
     type StashImportPreview as PreviewData,
   } from '@/features/stash-import/useStashImport';
+  import { useStashOmission } from '@/features/stash-import/useStashOmission';
   import { useStashScanSession } from '@/features/stash-import/useStashScanSession';
   import { useStashSellAdvice } from '@/features/stash-import/useStashSellAdvice';
   import { useStashWindowCapture } from '@/features/stash-import/useStashWindowCapture';
@@ -214,8 +217,8 @@
   import type { ReviewedCell, ScanRect } from '@/utils/stashScan/types';
   type Step = 'intake' | 'review' | 'apply' | 'done';
   /** Full screen on phones; a large fixed-height panel from the sm breakpoint. */
-  const modalContent =
-    'pointer-events-none inset-auto top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-none max-h-none rounded-none border-0 bg-transparent p-0 shadow-none ring-0 divide-y-0 sm:w-[calc(100vw-2rem)] sm:max-w-6xl';
+  const baseModalContent =
+    'pointer-events-none inset-auto top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-none max-h-none rounded-none border-0 bg-transparent p-0 shadow-none ring-0 divide-y-0 sm:w-[calc(100vw-2rem)]';
   const props = defineProps<{
     needs: (NeededItemTaskObjective | NeededItemHideoutModule)[];
     windowScan?: boolean;
@@ -248,7 +251,8 @@
     region,
     split,
     next,
-  } = useStashScanSession();
+  } = useStashScanSession(tracked);
+  useStashOmission(rows, result, tracked);
   const {
     stream,
     requesting,
@@ -263,6 +267,10 @@
     result.value ? image.value : undefined
   );
   const step = ref<Step>('intake');
+  const modalContent = computed(
+    () =>
+      `${baseModalContent} ${step.value === 'review' ? 'sm:max-w-[min(96vw,96rem)]' : 'sm:max-w-6xl'}`
+  );
   const showReviewProgress = computed(() => step.value === 'review' && busy.value);
   const showScreenshotIntake = computed(
     () => step.value === 'intake' && (!props.windowScan || busy.value)

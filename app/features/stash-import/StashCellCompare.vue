@@ -4,7 +4,7 @@
       <div class="relative">
         <StashCellThumb
           native
-          class="h-40 w-full object-contain p-1.5"
+          class="h-28 w-full object-contain p-1.5"
           data-testid="stash-compare-screenshot"
           :bitmap="bitmap"
           :cell="row.cell"
@@ -23,7 +23,7 @@
     </figure>
     <figure class="flex min-w-0 flex-col gap-1.5">
       <div
-        class="bg-surface-950 border-line flex h-40 w-full items-center justify-center rounded-sm border p-1.5"
+        class="bg-surface-950 border-line flex h-28 w-full items-center justify-center rounded-sm border p-1.5"
       >
         <img
           v-if="reference && !broken"

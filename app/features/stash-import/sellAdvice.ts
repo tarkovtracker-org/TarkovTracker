@@ -13,8 +13,13 @@ export interface SellProgress {
 export interface SellGroup {
   itemId: string;
   name: string;
+  shortName?: string;
   quantity: number;
   cell: ReviewedCell['cell'];
+}
+export interface RemainingUses {
+  itemIds: ReadonlySet<string>;
+  categoryIds: ReadonlySet<string>;
 }
 const REGULAR_ITEM_OBJECTIVES = ['giveItem', 'findItem', 'plantItem', 'place', 'sellItem'];
 const QUEST_ITEM_OBJECTIVES = ['findQuestItem', 'giveQuestItem', 'plantQuestItem'];
@@ -23,6 +28,7 @@ const OTHER_OBJECTIVES = new Set([
   'experience',
   'extract',
   'globalVariable',
+  'hideoutStation',
   'hideoutStationLevel',
   'key',
   'playerLevel',
@@ -115,13 +121,45 @@ export function remainingSellUses(
   tasks: Task[],
   modules: HideoutModule[],
   progress: SellProgress
-): { itemIds: ReadonlySet<string>; categoryIds: ReadonlySet<string> } | undefined {
+): RemainingUses | undefined {
+  return remainingUses(tasks, modules, progress, objectiveItems);
+}
+/** A sale from a pool of alternatives requires no particular item. */
+const salePool = (objective: TaskObjective) =>
+  // Normalization can repeat a single item in both `item` and `items`.
+  objective.type === 'sellItem' && new Set(regularItems(objective).map((item) => item.id)).size > 1;
+/**
+ * Items a task has the player obtain or fit. Weapons and gear that only qualify a kill or an
+ * extract are conditions, not collection requirements. Quest items are held in a separate
+ * inventory and never appear in a stash screenshot.
+ */
+const collectedItems = (objective: TaskObjective): TarkovItem[] => [
+  ...(salePool(objective) ? [] : regularItems(objective)),
+  ...(objective.type === 'mark' ? markers(objective) : []),
+  ...(objective.containsAll ?? []),
+  ...(objective.useAny ?? []),
+  ...(objective.requiredKeys ?? []).flat(),
+];
+/** Same evidence rules as the sell panel, limited to collection requirements. */
+export function remainingCollectionUses(
+  tasks: Task[],
+  modules: HideoutModule[],
+  progress: SellProgress
+): RemainingUses | undefined {
+  return remainingUses(tasks, modules, progress, collectedItems);
+}
+function remainingUses(
+  tasks: Task[],
+  modules: HideoutModule[],
+  progress: SellProgress,
+  itemsOf: (objective: TaskObjective) => TarkovItem[]
+): RemainingUses | undefined {
   if (!knownCatalog(tasks, modules, progress)) return undefined;
   // Pending, hidden, failed-branch and conditionally eligible tasks all remain protected.
   const unfinishedTasks = tasks.filter((task) => !finishedTask(task, progress));
   const objectives = unfinishedTasks.flatMap((task) => remainingObjectives(task, progress));
   const items = [
-    ...objectives.flatMap(objectiveItems),
+    ...objectives.flatMap(itemsOf),
     ...unfinishedTasks.flatMap(taskKeys),
     ...modules.flatMap((module) => moduleItems(module, progress)),
   ];
@@ -157,6 +195,7 @@ function accumulate(groups: Map<string, SellGroup>, row: ReviewedCell, item: Sca
   const group = groups.get(item.id) ?? {
     itemId: item.id,
     name: item.name,
+    shortName: item.shortName,
     quantity: 0,
     cell: row.cell,
   };

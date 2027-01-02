@@ -65,9 +65,10 @@ Stopping the share releases the capture while preserving any open review. Closin
 releases both. Window scans have no progress save step, so rescanning overlapping views
 cannot add duplicate counts.
 
-### Read-only sell view
+### Read-only item-use summary
 
-The scan review starts with **What can I sell?**. This is scoped to the selected mode,
+The scan review shows **No tracked requirements** under the screenshot: confirmed items with no
+remaining use. The list starts collapsed for screenshot import. It is scoped to the selected mode,
 visible screenshot and the loaded task and hideout catalog. Story chapters and Seasonal perks
 have their own requirements and are outside this view.
 It reads the full metadata catalog rather than the filtered Needed Items/import target set.
@@ -84,9 +85,8 @@ release its cataloged use; merely filling its count does not. Missing/changing r
 withholds the answer. Unfinished tasks with empty objectives, untyped objectives or unmapped
 item objectives are reported by quest name. Changing the game mode withholds the sell view
 until the importer is reopened. If a pending weapon build requires an item category, only items
-with known categories outside all such requirements are eligible for advice. A verified
-quest-inventory-only annotation can cover a quest objective whose exact item template is
-unknown. Ordinary item, equipment, key and craft-input references still protect stash items.
+with known categories outside all such requirements are eligible for advice. A quest objective
+marked quest-inventory-only can stand without an exact item template. Ordinary item, equipment, key and craft-input references still protect stash items.
 
 The panel only reads state: it does not plan, allocate, fetch prices, save counts, or upload
 screenshots. The normal review, selected-target preview and explicit save are unchanged.
@@ -100,7 +100,7 @@ screenshots. The normal review, selected-target preview and explicit save are un
   spot above a stack or uses count, is correlated with the measured mark (`firMark.ts`). Only a
   clear mark sets FIR. Every other region starts as FIR unknown, including items without the
   mark, covered marks and slots under 40 px; unknown FIR can fill only non-FIR requirements.
-  Players set FIR or Not FIR for those, and can change any status.
+  The review shows unknown as Not FIR; players can choose FIR or Not FIR for any row.
   Totals above 1,000,000 units per item block Preview until quantities are corrected.
 - Grid detection also accepts a grey border beside a brighter coloured item frame (newer
   clients at 1440p) and a ridge up to `pitch / 40` pixels off its lattice line (JPEG blur).
@@ -121,8 +121,16 @@ screenshots. The normal review, selected-target preview and explicit save are un
 - Every uncertain or unidentified item blocks Continue, even when none of its suggestions is
   needed. A top-five shortlist cannot establish that an item is irrelevant. Unread or invalid
   quantities also block, including an impossible count on an otherwise confident suggestion.
-  Only fully settled, unneeded items appear under "Not needed" and stay out of the totals.
+  Settled items without a current requirement appear under "Not needed" and stay out of the
+  totals. The one unconfirmed case that also does is described under printed-name omission below.
   Confirming the item and amount or explicitly excluding the region settles review.
+- The review filters rows into To check, Confirmed, Not needed and All. Suggestions are limited
+  to candidates scoring at least 0.5 and within 0.08 of the best, and drops one that trails the best
+  by 0.06 on both art and label (`app/utils/stashScan/suggestions.ts`); on a blue background that
+  changed the evidence, conflicting tints are hidden. Search still covers the whole catalog, and
+  suggestions never decide whether a row needs review.
+- The two Black Division gear crates share art and label. They settle as one reading when
+  neither is importable (`app/utils/stashScan/visualGroups.ts`), and stay separate choices otherwise.
 - Users can search the indexed catalog, exclude regions, split merged detections, and draw a
   manually sized item region when detection fails. Keyboard users can enter region coordinates
   and slot dimensions. Regions and split parts must be at least 8 pixels wide and high.
@@ -185,11 +193,38 @@ It never silently substitutes the store for a caller-supplied detached snapshot.
 
 - `app/features/stash-import/` — review, selection, preview, and save adapter.
 - `app/workers/stashScan.worker.ts`, `app/utils/stashScan/` — local decoding, catalog loading, and worker integration.
-- [RatEye-TS](https://github.com/tarkovtracker-org/RatEye-TS/tree/v0.1.0) — browser recognition for grids, items, FIR badges, and stack counts.
+- [RatEye-TS](https://github.com/tarkovtracker-org/RatEye-TS/tree/v0.2.0) — browser recognition for grids, items, FIR badges, and stack counts.
 - `scripts/stash-scan/build-index.ts`, `public/stash-scan/` — offline catalog build and assets.
 - `supabase/migrations/20261115033731_commit_stash_item_import.sql` — atomic save and receipts.
 - `supabase/tests/database/stash_item_import.test.sql` and
   `scripts/checks/stash-item-import-concurrency.mjs` — transaction and real-lock regressions.
+
+Modified weapons occupy a different number of slots than their catalog picture, so their
+shard is the wrong size. For cells that would stay in review, the worker fetches one
+content-addressed `labels-*.bin` asset (short-name vectors of the upstream Weapon category,
+built from the shard templates) and compares the visible short name across widths. It applies
+only when that reading beats every same-size text score. Such cells always require review, keep
+every exact ID that shares the label, and preselect nothing when more than one does. The reader
+abstains on close competing labels, covered or blurred text, and unusual screenshot scales. Grid
+detection is unchanged by this reader, so an undetected cell still needs a drawn region. The labels
+asset is optional: if it cannot be loaded or validated, the scan keeps its matched cells for review.
+
+The worker passes `lockOverlay: true`, so striped, padlocked cells are corrected before matching.
+It also passes catalog background colors: a blue tint can rank a blue item above a yellow one, and
+such rows always require review. Promo containers are left out of matching
+(`app/utils/stashScan/stashCategories.ts`) but remain searchable.
+
+An unconfirmed cell is left out of review and of the import only when the label-only reader
+accepted its printed name, its slots are at least 62 px (1080p or larger), and
+nothing required prints that name, a named variant of it, or a name one character away
+(`app/utils/stashScan/omission.ts`). "Required" covers the items of unfinished hideout levels and
+task objectives, including find, plant, mark and use items, weapon-build bases, parts and part
+categories, and keys, plus everything the import can write. It excludes multi-item sale pools and
+weapons or gear that only qualify a kill or an extract. Nothing is omitted while task or hideout
+data is incomplete, or after the game mode changes. When a requirement names item categories, the
+full item catalog is loaded first and nothing is omitted until it arrives. Required names come from both the offline
+catalog and live item data. Confirming or choosing an item overrides the omission.
+Only weapons have label templates, so other ambiguous items stay in review.
 
 Rebuild assets with `pnpm stash-scan:build-index` using the current `json.tarkov.dev` regular
 item catalog and English names. Remote grid images come only from `assets.tarkov.dev`. A pinned
@@ -199,6 +234,8 @@ bright art strokes contaminating the old label features. Provenance and reproduc
 [`scripts/stash-scan/references/README.md`](../../scripts/stash-scan/references/README.md); the
 builder verifies the supplement's hash before decoding it. No game files or fonts are read at
 runtime. The manifest lists items with unusable templates; they remain available for manual correction.
+The manifest lists one item, missing ID and shard per line, so rebuilds diff by entry; it is
+listed in `.prettierignore` to stay that way.
 Each shard is written to a temporary file and atomically replaced; the manifest is replaced last,
 so an interrupted build preserves the last complete index. Successful publication prunes only
 obsolete content-addressed shard files; icon downloads are streamed with a 4 MB limit.

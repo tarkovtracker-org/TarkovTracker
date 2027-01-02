@@ -255,7 +255,7 @@ describe('sell candidates in one screenshot', () => {
   it('groups distinct known observations once, with unit counts and a representative crop', () => {
     const rows = [row(0, { quantity: 2 }), row(1, { quantity: 3 }), row(2)];
     expect(sellGroups(rows, catalog, new Set())).toEqual([
-      { itemId: 'free', name: 'Free item', quantity: 6, cell: rows[0]!.cell },
+      { itemId: 'free', name: 'Free item', shortName: 'Free', quantity: 6, cell: rows[0]!.cell },
     ]);
   });
   it('does not derive surplus or FIR-dependent advice for any remaining use', () => {

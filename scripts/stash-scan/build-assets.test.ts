@@ -4,6 +4,7 @@ import { hostname } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import {
   cacheImage,
+  formatScanCatalog,
   publishScanCatalog,
   withScanBuildLock,
   writeScanAsset,
@@ -43,6 +44,32 @@ afterEach(async () => {
   // Destructive cleanup is limited to this test's resolved workspace-owned directory.
   expect(resolve(directory).startsWith(`${root}${sep}`)).toBe(true);
   await rm(directory, { recursive: true });
+});
+describe('published manifest layout', () => {
+  const item = (id: string) => ({ id, name: 'A "quoted" name', shortName: 'A', width: 1 });
+  const full = {
+    ...manifest(),
+    items: [item('a'), { ...item('b'), categoryIds: ['c', 'd'], backgroundColor: undefined }],
+    missing: ['a'],
+    labels: undefined,
+  } as unknown as ScanCatalog;
+  it('round-trips every field with one line per item, ID and shard', () => {
+    const text = formatScanCatalog(full);
+    expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(full)));
+    const lines = text.split('\n');
+    expect(lines.filter((line) => line.includes('"shortName"'))).toHaveLength(2);
+    expect(lines).toContain('    "a"');
+    expect(lines.filter((line) => line.startsWith('    "1x1": {'))).toHaveLength(1);
+    expect(formatScanCatalog(JSON.parse(text) as ScanCatalog)).toBe(text);
+  });
+  it('writes empty collections compactly', () => {
+    expect(formatScanCatalog({ ...manifest(), shards: {} })).toContain('"items": [],\n');
+    expect(formatScanCatalog({ ...manifest(), shards: {} })).toContain('"shards": {}\n}\n');
+  });
+  it('is the layout of the committed catalog, byte for byte', async () => {
+    const committed = await readFile(resolve('public/stash-scan/catalog.json'), 'utf8');
+    expect(formatScanCatalog(JSON.parse(committed) as ScanCatalog)).toBe(committed);
+  });
 });
 describe('bounded builder image responses', () => {
   it('streams at most 4MB and cancels overflow before writing a cache or ETag', async () => {

@@ -77,7 +77,8 @@ function outputFile(output: string, name: string): string {
   return file;
 }
 async function pruneShards(output: string, manifest: ScanCatalog): Promise<void> {
-  const referenced = new Set(Object.values(manifest.shards).map((shard) => shard.file));
+  const assets = [...Object.values(manifest.shards), ...(manifest.labels ? [manifest.labels] : [])];
+  const referenced = new Set(assets.map((shard) => shard.file));
   const entries = await readdir(output, { withFileTypes: true });
   for (const entry of entries) {
     if (!entry.isFile()) continue;
@@ -89,12 +90,38 @@ async function pruneUnreferenced(
   name: string,
   referenced: Set<string>
 ): Promise<void> {
-  if (!/^\d+x\d+-[a-f0-9]{64}\.bin$/.test(name)) return;
+  if (!/^(\d+x\d+|labels)-[a-f0-9]{64}\.bin$/.test(name)) return;
   if (referenced.has(name)) return;
   await rm(outputFile(output, name));
 }
+function block(open: string, lines: string[], close: string): string {
+  if (!lines.length) return `${open}${close}`;
+  return `${open}\n    ${lines.join(',\n    ')}\n  ${close}`;
+}
+const member = ([key, value]: [string, unknown]) =>
+  `${JSON.stringify(key)}: ${JSON.stringify(value)}`;
+function formatValue(value: unknown): string {
+  if (Array.isArray(value))
+    return block(
+      '[',
+      value.map((entry) => JSON.stringify(entry)),
+      ']'
+    );
+  if (typeof value === 'object' && value) return block('{', Object.entries(value).map(member), '}');
+  return JSON.stringify(value);
+}
+/**
+ * The published manifest layout: one line per item, missing ID and shard, so a rebuild diffs by
+ * entry. `.prettierignore` keeps formatters from expanding it.
+ */
+export function formatScanCatalog(manifest: ScanCatalog): string {
+  const members = Object.entries(manifest)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `  ${JSON.stringify(key)}: ${formatValue(value)}`);
+  return `{\n${members.join(',\n')}\n}\n`;
+}
 export async function publishScanCatalog(output: string, manifest: ScanCatalog): Promise<void> {
-  await writeScanAsset(output, 'catalog.json', JSON.stringify(manifest));
+  await writeScanAsset(output, 'catalog.json', formatScanCatalog(manifest));
   // A failed build/publication keeps every file used by the previous manifest.
   await pruneShards(output, manifest);
 }
