@@ -71,16 +71,10 @@ const snapshot = (id, complete, timestamp) =>
   });
 async function race(table, key, writeSql, holderTimestamp = 40) {
   query(`UPDATE public.${table} SET progress_data='${snapshot(target, true, 10)}' WHERE ${key}`);
-  const holder = connection(
-    `BEGIN; UPDATE public.${table} SET progress_data='${snapshot(target, false, holderTimestamp)}' WHERE ${key}; SET application_name='${holderName}'`,
-    true
+  await raceWrites(
+    `UPDATE public.${table} SET progress_data='${snapshot(target, false, holderTimestamp)}' WHERE ${key}`,
+    writeSql
   );
-  await observe(holderName, "state='idle in transaction'", holder.done);
-  const writer = connection(`SET application_name='${writerName}'; ${writeSql}`);
-  await observe(writerName, "wait_event_type='Lock'", writer.done);
-  holder.child.stdin.end('COMMIT;\n');
-  for (const result of await Promise.all([holder.done, writer.done]))
-    assert.equal(result.code, 0, result.output);
   assert.deepEqual(
     JSON.parse(query(`SELECT progress_data->'taskCompletions' FROM public.${table} WHERE ${key}`)),
     {
@@ -93,6 +87,39 @@ async function race(table, key, writeSql, holderTimestamp = 40) {
   console.log(
     `PASS ${table}: observed alias writer waiting on row lock; canonical uncheck retained`
   );
+}
+async function raceWrites(holderSql, writeSql) {
+  const holder = connection(`BEGIN; ${holderSql}; SET application_name='${holderName}'`, true);
+  await observe(holderName, "state='idle in transaction'", holder.done);
+  const writer = connection(`SET application_name='${writerName}'; ${writeSql}`);
+  await observe(writerName, "wait_event_type='Lock'", writer.done);
+  holder.child.stdin.end('COMMIT;\n');
+  for (const result of await Promise.all([holder.done, writer.done]))
+    assert.equal(result.code, 0, result.output);
+}
+async function raceObjectivePatches() {
+  // The temporary ledger has no PvE mappings. Seed both IDs, then restore the
+  // installed ledger to model the first API write after activation.
+  const oldId = 'placeholder_to_the_light_false_call_obj01';
+  const realId = '6a88103d0ee84846e1e5082e';
+  query(`BEGIN;
+    INSERT INTO public.user_game_mode_progress(user_id,game_mode,season_number,progress_data)
+    VALUES('${user}','pve',0,'{"level":1,"taskObjectives":{
+      "${oldId}":{"complete":false,"count":0,"timestamp":20},
+      "${realId}":{"complete":true,"count":5,"timestamp":10}}}');
+    ${ledger};
+    COMMIT;`);
+  await raceWrites(
+    `SELECT public.merge_progress_data('${user}','pve_data',NULL,'{"${realId}":{"count":2,"timestamp":30}}')`,
+    `SELECT public.merge_progress_data('${user}','pve_data',NULL,'{"${oldId}":{"complete":true,"timestamp":25}}')`
+  );
+  const objectives = query(
+    `SELECT progress_data->'taskObjectives' FROM public.user_game_mode_progress WHERE user_id='${user}' AND game_mode='pve'`
+  );
+  assert.deepEqual(JSON.parse(objectives), {
+    [realId]: { complete: false, count: 2, timestamp: 30 },
+  });
+  console.log('PASS sparse count retained the uncheck after a stale alias writer waited');
 }
 const ledger = query(
   "SELECT pg_get_functiondef('private.progress_task_id_aliases()'::regprocedure)"
@@ -173,6 +200,7 @@ try {
     `SELECT set_config('request.jwt.claim.sub','${user}',false); SELECT public.sync_game_profile_progress('${rpcProfile}',1,'{"pvp":${snapshot(source, true, 20)}}',NULL)`,
     null
   );
+  await raceObjectivePatches();
 } finally {
   cleanup();
   process.removeListener('SIGINT', onSigint);

@@ -317,6 +317,11 @@ merges. Compare original entry clocks, including removals/decreases. Canonical I
 and unknown clocks. Preserve partial objective fields without copying an unrelated clock.
 Reset epochs never merge. Keep unmapped IDs and immutable history intact.
 
+For a sparse API objective write, `merge_progress_data` reads both stored IDs under the
+mode row lock. If both exist, omitted fields come from the reconciled objective. The submitted
+ID and its own clock stay intact until the trigger compares the write with the stored row.
+`supabase/tests/database/sparse_objective_aliases.test.sql` covers this across all three modes.
+
 Fresh inserts normalize in a same-transaction update after insertion. Doing so before insertion
 would erase alias provenance from `EXCLUDED` during upserts. Validate confirmations before alias
 selection, keep originals through comparison, and sanitize the final row even with no aliases.
