@@ -1,5 +1,5 @@
 <template>
-  <details class="border-surface-700 rounded-md border" data-testid="stash-visual-group">
+  <details class="group border-surface-700 rounded-md border" data-testid="stash-visual-group">
     <summary
       class="hover:bg-surface-700 flex cursor-pointer list-none items-center gap-2.5 rounded-md px-2 py-1.5 text-sm"
     >
@@ -9,7 +9,11 @@
         {{ items.length }}
       </span>
       <UIcon v-if="holdsSelection" name="i-mdi-check" class="text-primary-300 shrink-0" />
-      <UIcon name="i-mdi-chevron-down" class="size-4 shrink-0" aria-hidden="true" />
+      <UIcon
+        name="i-mdi-chevron-down"
+        class="size-4 shrink-0 group-open:rotate-180"
+        aria-hidden="true"
+      />
     </summary>
     <div class="space-y-1 p-1">
       <StashItemChoice

@@ -128,7 +128,7 @@ screenshots. The normal review, selected-target preview and explicit save are un
   to candidates scoring at least 0.5 and within 0.08 of the best; on a blue background that
   changed the evidence, conflicting tints are hidden. Search still covers the whole catalog.
 - The two Black Division gear crates share art and label. They settle as one reading when
-  neither is importable (`utils/stashScan/visualGroups.ts`), and stay separate choices otherwise.
+  neither is importable (`app/utils/stashScan/visualGroups.ts`), and stay separate choices otherwise.
 - Users can search the indexed catalog, exclude regions, split merged detections, and draw a
   manually sized item region when detection fails. Keyboard users can enter region coordinates
   and slot dimensions. Regions and split parts must be at least 8 pixels wide and high.
@@ -204,21 +204,23 @@ built from the shard templates) and compares the visible short name across width
 only when that reading beats every same-size text score. Such cells always require review, keep
 every exact ID that shares the label, and preselect nothing when more than one does. The reader
 abstains on close competing labels, covered or blurred text, and unusual screenshot scales. Grid
-detection is unchanged by this reader, so an undetected cell still needs a drawn region.
+detection is unchanged by this reader, so an undetected cell still needs a drawn region. The labels
+asset is optional: if it cannot be loaded or validated, the scan keeps its matched cells for review.
 
 The worker passes `lockOverlay: true`, so striped, padlocked cells are corrected before matching.
 It also passes catalog background colors: a blue tint can rank a blue item above a yellow one, and
 such rows always require review. Promo containers are left out of matching
-(`utils/stashScan/stashCategories.ts`) but remain searchable.
+(`app/utils/stashScan/stashCategories.ts`) but remain searchable.
 
 An unconfirmed cell is left out of review and of the import only when the label-only reader
 accepted its printed name, its slots are at least 62 px (1080p or larger), and
 nothing required prints that name, a named variant of it, or a name one character away
-(`utils/stashScan/omission.ts`). "Required" covers the items of unfinished hideout levels and
+(`app/utils/stashScan/omission.ts`). "Required" covers the items of unfinished hideout levels and
 task objectives, including find, plant, mark and use items, weapon-build bases, parts and part
 categories, and keys, plus everything the import can write. It excludes multi-item sale pools and
 weapons or gear that only qualify a kill or an extract. Nothing is omitted while task or hideout
-data is incomplete, or after the game mode changes. Required names come from both the offline
+data is incomplete, or after the game mode changes. When a requirement names item categories, the
+full item catalog is loaded first and nothing is omitted until it arrives. Required names come from both the offline
 catalog and live item data. Confirming or choosing an item overrides the omission.
 Only weapons have label templates, so other ambiguous items stay in review.
 

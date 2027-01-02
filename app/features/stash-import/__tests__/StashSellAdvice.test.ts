@@ -53,11 +53,14 @@ describe('sell view', () => {
       },
       global,
     });
-    expect(wrapper.text()).not.toContain('Known item');
     const toggle = wrapper.get('button[aria-expanded]');
+    // The controlled list stays mounted so `aria-controls` always resolves.
+    const list = wrapper.get(`[id="${toggle.attributes('aria-controls')}"]`);
+    expect(list.attributes('style')).toContain('display: none');
     expect(toggle.attributes('aria-expanded')).toBe('false');
     await toggle.trigger('click');
-    expect(wrapper.text()).toContain('Known item');
+    expect(list.attributes('style') ?? '').not.toContain('display: none');
+    expect(list.text()).toContain('Known item');
     expect(toggle.attributes('aria-expanded')).toBe('true');
     wrapper.unmount();
   });
@@ -71,6 +74,7 @@ describe('sell view', () => {
       global,
     });
     expect(wrapper.findAll('li')).toHaveLength(0);
+    expect(wrapper.get('h3').text()).toContain('stash_import.sell_heading_pending');
     expect(wrapper.text()).not.toContain('Stale item');
     wrapper.unmount();
   });

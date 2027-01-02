@@ -175,7 +175,10 @@ async function buildCatalog() {
       items: items.length,
       templates: index.size,
       missing: missing.length,
-      compressedBytes: Object.values(shards).reduce((sum, shard) => sum + shard.bytes, 0),
+      compressedBytes: [...Object.values(shards), manifest.labels!].reduce(
+        (sum, shard) => sum + shard.bytes,
+        0
+      ),
     })
   );
 }

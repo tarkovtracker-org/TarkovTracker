@@ -3,6 +3,7 @@
     "sell_incomplete": "Item-use summary is unavailable because 1 unfinished quest has incomplete requirement data. | Item-use summary is unavailable because {count} unfinished quests have incomplete requirement data.",
     "sell_incomplete_tasks": "Examples of incomplete quest data: {tasks}.",
     "sell_heading": "No tracked requirements",
+    "sell_heading_pending": "Item-use summary",
     "show_unneeded": "Show items",
     "hide_unneeded": "Hide items",
     "sell_summary": "1 item type has no remaining use in tracked tasks or hideout modules. | {count} item types have no remaining use in tracked tasks or hideout modules.",

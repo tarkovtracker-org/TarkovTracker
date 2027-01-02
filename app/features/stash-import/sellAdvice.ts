@@ -126,7 +126,8 @@ export function remainingSellUses(
 }
 /** A sale from a pool of alternatives requires no particular item. */
 const salePool = (objective: TaskObjective) =>
-  objective.type === 'sellItem' && regularItems(objective).length > 1;
+  // Normalization can repeat a single item in both `item` and `items`.
+  objective.type === 'sellItem' && new Set(regularItems(objective).map((item) => item.id)).size > 1;
 /**
  * Items a task has the player obtain or fit. Weapons and gear that only qualify a kill or an
  * extract are conditions, not collection requirements. Quest items are held in a separate
@@ -134,7 +135,7 @@ const salePool = (objective: TaskObjective) =>
  */
 const collectedItems = (objective: TaskObjective): TarkovItem[] => [
   ...(salePool(objective) ? [] : regularItems(objective)),
-  ...markers(objective),
+  ...(objective.type === 'mark' ? markers(objective) : []),
   ...(objective.containsAll ?? []),
   ...(objective.useAny ?? []),
   ...(objective.requiredKeys ?? []).flat(),

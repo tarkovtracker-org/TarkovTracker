@@ -328,6 +328,36 @@ describe('correction search', () => {
     wrapper.unmount();
   });
 });
+describe('found in raid choice', () => {
+  it('stores Not FIR when the player activates the preselected option', async () => {
+    const row = {
+      cell: {
+        key: 0,
+        x: 0,
+        y: 0,
+        width: 64,
+        height: 64,
+        slotsWide: 1,
+        slotsHigh: 1,
+        candidates: [],
+      },
+      itemId: '',
+      quantity: 1,
+      raidStatus: 'unknown',
+      excluded: false,
+    } as unknown as ReviewedCell;
+    const wrapper = mount(StashCellEditor, {
+      props: { row, items: [] },
+      global: { mocks: { $t: (key: string) => key }, stubs: { UIcon: true, UButton: true } },
+    });
+    expect(wrapper.emitted('change')).toBeUndefined();
+    const notFir = wrapper.get<HTMLInputElement>('input[value="non_fir"]');
+    expect(notFir.element.checked).toBe(true);
+    await notFir.trigger('click');
+    expect(wrapper.emitted('change')?.at(-1)).toEqual([{ raidStatus: 'non_fir' }]);
+    wrapper.unmount();
+  });
+});
 describe('screenshot region accessibility', () => {
   it('groups interactive regions and keeps keyboard activation available', async () => {
     const row = {

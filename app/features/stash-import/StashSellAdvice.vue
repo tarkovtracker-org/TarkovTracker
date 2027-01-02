@@ -14,7 +14,7 @@
           class="text-surface-400 size-5"
           aria-hidden="true"
         />
-        {{ $t('stash_import.sell_heading') }}
+        {{ $t(headingKey) }}
         <span
           v-if="ready"
           class="bg-surface-800 text-surface-300 rounded px-1.5 py-0.5 text-xs tabular-nums"
@@ -37,7 +37,7 @@
         </AppTooltip>
       </h3>
       <button
-        v-if="collapsible && ready && groups.length"
+        v-if="collapsible && hasList"
         type="button"
         class="text-surface-300 hover:text-surface-50 flex shrink-0 items-center gap-1 text-xs"
         :aria-controls="listId"
@@ -48,7 +48,7 @@
         <UIcon :name="expanded ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'" class="size-4" />
       </button>
     </div>
-    <p v-if="!ready || !groups.length" class="text-surface-300 mt-1 text-xs" aria-live="polite">
+    <p v-if="!hasList" class="text-surface-300 mt-1 text-xs" aria-live="polite">
       {{ summary }}
     </p>
     <p v-if="incompleteTasks?.length" class="text-surface-400 mt-1 text-xs">
@@ -57,7 +57,8 @@
       }}
     </p>
     <ul
-      v-if="ready && groups.length && (!collapsible || expanded)"
+      v-if="hasList"
+      v-show="expanded"
       :id="listId"
       class="mt-2 grid max-h-40 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-1.5 overflow-y-auto"
     >
@@ -94,5 +95,11 @@
   });
   const headingId = useId();
   const listId = useId();
+  // Only a collapsible list has a toggle, so the others stay open.
   const expanded = ref(!props.collapsible);
+  const hasList = computed(() => props.ready && props.groups.length > 0);
+  // The list heading states a result, so it waits until requirements are known.
+  const headingKey = computed(() =>
+    props.ready ? 'stash_import.sell_heading' : 'stash_import.sell_heading_pending'
+  );
 </script>

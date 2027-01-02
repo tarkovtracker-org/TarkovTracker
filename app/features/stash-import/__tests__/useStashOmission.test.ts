@@ -53,6 +53,23 @@ describe('stash omission requirements', () => {
     expect([...ids].sort()).toEqual(['buildBase', 'part', 'soldItem']);
     expect(remainingSellUses(tasks, [], progress)!.itemIds).toContain('killWeapon');
   });
+  it('counts distinct sale items and only the markers of mark objectives', () => {
+    const uses = remainingCollectionUses(
+      [
+        task([
+          objective('sale', 'sellItem', {
+            item: entry('single') as never,
+            items: [entry('single')] as never,
+          }),
+          objective('mark', 'mark', { markerItem: entry('marker') as never }),
+          objective('visit', 'visit', { markerItem: entry('decoration') as never }),
+        ]),
+      ],
+      [],
+      progress
+    );
+    expect([...uses!.itemIds].sort()).toEqual(['marker', 'single']);
+  });
   it('treats a station build objective as naming no items', () => {
     const uses = remainingCollectionUses(
       [task([objective('station', 'hideoutStation', {})])],
@@ -75,6 +92,8 @@ describe('stash omission requirements', () => {
       itemsGameMode: 'regular',
       tasks,
       items: [],
+      itemsFullLoaded: true,
+      ensureItemsFullLoaded: vi.fn(),
       hideoutModules: [{ id: 'module', itemRequirements: [] }],
       getItemById: () => undefined,
     });
@@ -127,6 +146,25 @@ describe('stash omission requirements', () => {
     effectScope().run(() => useStashOmission(rows, result, () => new Set()));
     // `killWeapon` has no category data, so it cannot be ruled out.
     expect(rows.value.map((current) => current.omitted)).toEqual([false, true, false]);
+  });
+  it('omits nothing until the full item catalog can list required categories', () => {
+    state.metadata.tasks = [
+      task([
+        objective('build', 'buildWeapon', {
+          item: entry('buildBase') as never,
+          containsCategory: ['scope'],
+        }),
+      ]),
+    ];
+    state.metadata.itemsFullLoaded = false;
+    const rows = ref([row('other')]);
+    const items = catalogItems.map((item) => ({ ...item, categoryIds: ['barter'] }));
+    const result = shallowRef({ catalog: { items } } as unknown as ScanResult);
+    effectScope().run(() => useStashOmission(rows, result, () => new Set()));
+    expect(rows.value[0]!.omitted).toBe(false);
+    expect(state.metadata.ensureItemsFullLoaded).toHaveBeenCalledOnce();
+    state.metadata.itemsFullLoaded = true;
+    expect(rows.value[0]!.omitted).toBe(true);
   });
   it('protects current category members absent from the offline catalog', () => {
     state.metadata.tasks = [

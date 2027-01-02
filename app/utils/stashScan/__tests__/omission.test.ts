@@ -69,6 +69,11 @@ describe('omitting unconfirmed stash cells', () => {
       expect(canOmit(labelled, items, required(name))).toBe(false);
     }
   );
+  it('keeps a read variant whose base name is required', () => {
+    const variant = reviewCell(cell([candidate('variant', 0.95)], { labelOnly: 'unique' }), items);
+    expect(canOmit(variant, items, required('AK-74N'))).toBe(false);
+    expect(canOmit(variant, items, required('M870'))).toBe(true);
+  });
   it('never omits from same-size scores alone, however high', () => {
     const row = reviewCell(
       cell([candidate('rifle', 0.96), candidate('preset', 0.96), candidate('other', 0.3)]),

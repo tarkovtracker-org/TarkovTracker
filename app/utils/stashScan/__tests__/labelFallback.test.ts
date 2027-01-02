@@ -1,10 +1,13 @@
-import { matchLabel } from '@tarkovtracker/rateye-ts';
+import { matchLabel, textHeight, textWidthFor } from '@tarkovtracker/rateye-ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodeLabelAsset, encodeLabelAsset, resizableItemIds } from '@/utils/stashScan/labelAsset';
 import { applyLabel, wantsLabel } from '@/utils/stashScan/labelFallback';
 import { reviewCell } from '@/utils/stashScan/review';
 import type { ScanCell, ScanItem } from '@/utils/stashScan/types';
-vi.mock('@tarkovtracker/rateye-ts', () => ({ matchLabel: vi.fn() }));
+vi.mock('@tarkovtracker/rateye-ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tarkovtracker/rateye-ts')>()),
+  matchLabel: vi.fn(),
+}));
 const image = { width: 1, height: 1, data: new Uint8Array(3) };
 const cell: ScanCell = {
   key: 0,
@@ -66,14 +69,16 @@ describe('label-only stash suggestions', () => {
   });
 });
 describe('label asset', () => {
+  const itemId = 'a'.repeat(24);
+  const textWidth = textWidthFor(1);
+  const text = { scale: 0.5, values: new Int8Array(textWidth * textHeight()).fill(-7) };
+  const values = btoa(String.fromCharCode(...new Uint8Array(text.values.buffer)));
+  const decode = (row: unknown[]) =>
+    decodeLabelAsset(new TextEncoder().encode(JSON.stringify({ version: 1, templates: [row] })));
   it('round-trips vectors and drops the preset suffix', () => {
-    const text = { scale: 0.5, values: Int8Array.from([-127, 0, 127]) };
-    const bytes = encodeLabelAsset([
-      { itemId: 'first', label: 'Word Default', textWidth: 61, text },
-    ]);
-    expect(decodeLabelAsset(bytes)).toEqual([
-      { itemId: 'first', label: 'Word', textWidth: 61, text },
-    ]);
+    const bytes = encodeLabelAsset([{ itemId, label: 'Word Default', textWidth, text }]);
+    expect(decodeLabelAsset(bytes)).toEqual([{ itemId, label: 'Word', textWidth, text }]);
+    expect(decode([itemId, 'Word', textWidth, 0.5, values])).toHaveLength(1);
   });
   it.each(['[]', '{"version":2,"templates":[]}', '{"version":1,"templates":[[1]]}'])(
     'rejects %s',
@@ -81,6 +86,17 @@ describe('label asset', () => {
       expect(() => decodeLabelAsset(new TextEncoder().encode(json))).toThrow('catalog_invalid');
     }
   );
+  it.each([
+    ['an item ID', ['nope', 'Word', textWidth, 0.5, values]],
+    ['an empty label', [itemId, '', textWidth, 0.5, values]],
+    ['a width no cell has', [itemId, 'Word', textWidth + 1, 0.5, values]],
+    ['a scale above one', [itemId, 'Word', textWidth, 1.5, values]],
+    ['a negative scale', [itemId, 'Word', textWidth, -0.5, values]],
+    ['text that is not base64', [itemId, 'Word', textWidth, 0.5, '***']],
+    ['a short vector', [itemId, 'Word', textWidth, 0.5, values.slice(4)]],
+  ])('rejects %s as an invalid catalog', (_case, row) => {
+    expect(() => decode(row)).toThrow('stash_import.errors.catalog_invalid');
+  });
   it('limits templates to weapons', () => {
     const weapon = { ...item('gun'), categoryIds: ['5422acb9af1c889c16000029'] };
     expect(resizableItemIds([weapon, item('part')])).toEqual(new Set(['gun']));

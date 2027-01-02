@@ -5,6 +5,7 @@ import {
   type LabelTemplate,
   type RgbImage,
 } from '@tarkovtracker/rateye-ts';
+import { logger } from '@/utils/logger';
 import { loadLabels, loadSizes, readScanCatalog } from '@/utils/stashScan/catalogClient';
 import { decodeScreenshot, validateRect } from '@/utils/stashScan/decodeImage';
 import { applyLabel, wantsLabel } from '@/utils/stashScan/labelFallback';
@@ -77,10 +78,18 @@ async function readLabels(
   const unresolved = new Set(cells.filter((cell) => wantsLabel(cell, byId)));
   if (!shard || !unresolved.size) return cells;
   const templates = await cachedLabels(shard, items);
+  if (!templates) return cells;
   return cells.map((cell) => (unresolved.has(cell) ? applyLabel(image, cell, templates) : cell));
 }
+/** Labels only add suggestions: without them the matched cells still go to manual review. */
 async function cachedLabels(shard: ScanShard, items: ScanCatalog['items']) {
-  labels ??= await loadLabels(shard, excludedStashItemIds(items));
+  if (labels) return labels;
+  endpoint.postMessage({ type: 'progress', stage: 'catalog', done: 0, total: 1 });
+  try {
+    labels = await loadLabels(shard, excludedStashItemIds(items));
+  } catch (error) {
+    logger.warn('[StashScan] Label reading unavailable:', error);
+  }
   return labels;
 }
 async function readSource(command: ScanCommand) {

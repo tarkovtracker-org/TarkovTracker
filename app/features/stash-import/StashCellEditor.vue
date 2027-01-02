@@ -71,6 +71,7 @@
               :value="status"
               :checked="displayRaidStatus === status"
               @change="setRaidStatus(status)"
+              @click="setRaidStatus(status)"
             />
             {{ $t(`stash_import.raid_short_${status}`) }}
           </label>

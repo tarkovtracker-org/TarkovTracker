@@ -122,6 +122,9 @@ describe('published recognition catalog', () => {
     expect(excluded.has('67c0345b354fca26a0008036')).toBe(false);
     const filtered = await loadSizes(catalog, ['2x2'], cache, excluded);
     expect(filtered.size).toBeLessThan(all.size);
+    // A non-promo template of the same size survives the filter.
+    const kept = filtered.bySize.get('2x2')!.map((template) => template.itemId);
+    expect(kept).toContain('544a11ac4bdc2d470e8b456a');
     expect(filtered.bySize.get('2x2')!.every((template) => !excluded.has(template.itemId))).toBe(
       true
     );

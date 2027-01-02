@@ -11,9 +11,9 @@ function withinOneEdit(a: string, b: string): boolean {
   const skipShort = short.length === long.length ? 1 : 0;
   return short.slice(start + skipShort) === long.slice(start + 1);
 }
-/** Same printed name, a named variant of it, or a lookalike one character away. */
+/** One name extends the other (a named variant), or they are within one character. */
 const couldRead = (label: string, name: string): boolean =>
-  name.startsWith(`${label} `) || withinOneEdit(label, name);
+  name.startsWith(`${label} `) || label.startsWith(`${name} `) || withinOneEdit(label, name);
 /**
  * The smallest slot, in pixels, whose label reading may remove an item: 1080p draws 63. At
  * 900p (52) the reader took "Mk 17" for "AK-74N".

@@ -11,11 +11,14 @@ import {
   matchCell,
   recognizeRegion,
   type IconIndex,
+  type LabelTemplate,
   type RgbImage,
 } from '@tarkovtracker/rateye-ts';
 import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { decodeScanShard } from '@/utils/stashScan/indexCodec';
+import { decodeLabelAsset } from '@/utils/stashScan/labelAsset';
+import { applyLabel } from '@/utils/stashScan/labelFallback';
 import { canOmit } from '@/utils/stashScan/omission';
 import { blocksImport, reviewCell, reviewedTotals, selectItem } from '@/utils/stashScan/review';
 import { excludedStashItemIds } from '@/utils/stashScan/stashCategories';
@@ -26,6 +29,7 @@ const directory = resolve('public/stash-scan');
 let source: Buffer;
 let index: IconIndex;
 let items: Map<string, ScanItem>;
+let labelTemplates: LabelTemplate[];
 beforeAll(async () => {
   source = await readFile(resolve('public/img/demos/stash-1440p.png'));
   expect(createHash('sha256').update(source).digest('hex')).toBe(
@@ -35,6 +39,9 @@ beforeAll(async () => {
     await readFile(resolve(directory, 'catalog.json'), 'utf8')
   ) as ScanCatalog;
   items = new Map(catalog.items.map((item) => [item.id, item]));
+  labelTemplates = decodeLabelAsset(
+    gunzipSync(await readFile(resolve(directory, catalog.labels!.file)))
+  );
   index = createIconIndex();
   for (const [size, shard] of Object.entries(catalog.shards)) {
     const decoded = decodeScanShard(gunzipSync(await readFile(resolve(directory, shard.file))));
@@ -143,14 +150,20 @@ describe('user-supplied 1440p demo screenshot', () => {
     const image = await decode(source);
     const excluded = excludedStashItemIds([...items.values()]);
     expect(excluded.size).toBeGreaterThan(200);
-    const filtered = createIconIndex();
-    for (const [size, templates] of index.bySize) {
-      const kept = templates.filter((template) => !excluded.has(template.itemId));
-      filtered.bySize.set(size, kept);
-      filtered.size += kept.length;
-    }
+    // Promo containers are all 2x2, so every other size keeps the identical template list and
+    // cannot change. Only the detected 2x2 cells need recognizing, against both lists.
+    const sizes = new Set(
+      [...excluded].map((id) => `${items.get(id)!.width}x${items.get(id)!.height}`)
+    );
+    expect([...sizes]).toEqual(['2x2']);
+    const templates = index.bySize.get('2x2')!;
+    const kept = templates.filter((template) => !excluded.has(template.itemId));
+    expect(kept.length).toBeGreaterThan(0);
+    const filtered = { size: kept.length, bySize: new Map([['2x2', kept]]) };
+    const rects = detectGrid(image).cells.filter((c) => c.slotsWide === 2 && c.slotsHigh === 2);
+    expect(rects.length).toBeGreaterThan(0);
     let removedCandidates = 0;
-    for (const rect of detectGrid(image).cells) {
+    for (const rect of rects) {
       const before = region(image, rect);
       const after = { ...rect, ...recognizeRegion(image, rect, filtered), key: 0 };
       const a = reviewCell(before, items);
@@ -167,7 +180,7 @@ describe('user-supplied 1440p demo screenshot', () => {
       expect(after.candidates.every((candidate) => !excluded.has(candidate.itemId))).toBe(true);
     }
     expect(removedCandidates).toBeGreaterThan(0);
-  }, 30_000);
+  });
   it('ranks both blue flash drives ahead of yellow variants without confirming identity', async () => {
     const image = await decode(source);
     const backgroundColors = new Map(
@@ -206,9 +219,13 @@ describe('user-supplied 1440p demo screenshot', () => {
         ...recognizeRegion(image, rect, index, { lockOverlay: true }),
         key: 0,
       };
+      expect(locked.lockOverlay).toBe(true);
       const row = reviewCell(locked, items);
       expect(row).toMatchObject({ itemId, reviewed: true });
-      expect(canOmit(row, items, new Set())).toBe(false);
+      // Even if the row were unresolved, no label reading exists to omit it with.
+      const read = applyLabel(image, locked, labelTemplates);
+      expect(read.labelOnly).toBeUndefined();
+      expect(canOmit({ ...row, cell: read, reviewed: false }, items, new Set())).toBe(false);
     }
   });
   it('keeps all four identical flash-drive variants uncertain', async () => {

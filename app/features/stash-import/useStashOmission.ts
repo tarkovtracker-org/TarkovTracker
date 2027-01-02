@@ -34,6 +34,17 @@ export function useStashOmission(
   const catalog = computed(
     () => new Map((toValue(result)?.catalog.items ?? []).map((item) => [item.id, item]))
   );
+  // Only the full item catalog lists category membership.
+  const awaitingCategories = computed(
+    () => Boolean(uses.value?.categoryIds.size) && !metadata.itemsFullLoaded
+  );
+  watch(
+    awaitingCategories,
+    (waiting) => {
+      if (waiting) void metadata.ensureItemsFullLoaded();
+    },
+    { immediate: true }
+  );
   /** A catalog entry without categories cannot be ruled out of a required category. */
   function categoryRequired(item: ScanItem, categories: ReadonlySet<string>) {
     if (!categories.size) return false;
@@ -42,7 +53,7 @@ export function useStashOmission(
   /** Printed names of everything required, or undefined if any requirement cannot be named. */
   const requiredNames = computed(() => {
     const required = uses.value;
-    if (!required) return undefined;
+    if (!required || awaitingCategories.value) return undefined;
     const ids = new Set([...required.itemIds, ...tracked()]);
     for (const item of catalog.value.values())
       if (categoryRequired(item, required.categoryIds)) ids.add(item.id);
