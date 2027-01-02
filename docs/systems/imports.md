@@ -232,6 +232,8 @@ bright art strokes contaminating the old label features. Provenance and reproduc
 [`scripts/stash-scan/references/README.md`](../../scripts/stash-scan/references/README.md); the
 builder verifies the supplement's hash before decoding it. No game files or fonts are read at
 runtime. The manifest lists items with unusable templates; they remain available for manual correction.
+The manifest lists one item, missing ID and shard per line, so rebuilds diff by entry; it is
+listed in `.prettierignore` to stay that way.
 Each shard is written to a temporary file and atomically replaced; the manifest is replaced last,
 so an interrupted build preserves the last complete index. Successful publication prunes only
 obsolete content-addressed shard files; icon downloads are streamed with a 4 MB limit.

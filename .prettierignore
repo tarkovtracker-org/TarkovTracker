@@ -7,6 +7,8 @@ node_modules
 # Assets / caches
 public/_nuxt
 public/_fonts
+# Written one item per line by scripts/stash-scan/build-assets.ts
+public/stash-scan/catalog.json
 
 # Tooling
 .wrangler
