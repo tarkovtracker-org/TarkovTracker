@@ -5,7 +5,7 @@ CREATE OR REPLACE FUNCTION private.seasonal_tracking_open()
 RETURNS boolean LANGUAGE sql STABLE SET search_path = ''
 AS $$ SELECT true $$;
 
-SELECT plan(54);
+SELECT plan(55);
 SELECT is(
   public.get_progress_task_id_aliases()->'modes'->mode,
   $light_aliases${
@@ -167,9 +167,16 @@ SELECT '00000000-0000-0000-0000-000000001325'::uuid AS owner_id,
     "taskObjectives":{
     "placeholder_to_the_light_false_call_obj01":{"complete":true,"count":5,"timestamp":10},
     "6a88103d0ee84846e1e5082e":{"complete":false,"count":0,"timestamp":20}}}'::jsonb AS recorded;
+-- Start each patch from the same raw collision. The first write retires the alias.
+INSERT INTO auth.users(id, email)
+VALUES ('00000000-0000-0000-0000-000000001326', 'regular-old-client@example.invalid');
+INSERT INTO public.user_progress(user_id)
+VALUES ('00000000-0000-0000-0000-000000001326') ON CONFLICT DO NOTHING;
 ALTER TABLE public.user_game_mode_progress DISABLE TRIGGER reconcile_task_identities_insert;
 INSERT INTO public.user_game_mode_progress(user_id, game_mode, season_number, progress_data)
-SELECT owner_id, 'pvp', 0, recorded FROM regular_collision;
+SELECT owner_id, 'pvp', 0, recorded FROM regular_collision
+UNION ALL
+SELECT '00000000-0000-0000-0000-000000001326', 'pvp', 0, recorded FROM regular_collision;
 ALTER TABLE public.user_game_mode_progress ENABLE TRIGGER reconcile_task_identities_insert;
 INSERT INTO public.user_prestige_runs(user_id, mode, prestige_from, prestige_to, archived_progress, summary)
 SELECT owner_id, 'pvp', 0, 1, recorded, '{"completedTasks":3,"completedObjectives":1}'
@@ -199,6 +206,17 @@ SELECT is(
      "unrelated":{"complete":false,"timestamp":5}},
     {"6a88103d0ee84846e1e5082e":{"complete":false,"count":2,"timestamp":30}}]'::jsonb,
   'Regular API canonicalizes both sides, rejects a stale recheck and accepts a newer count'
+);
+
+SELECT public.merge_progress_data(
+  '00000000-0000-0000-0000-000000001326', 'pvp_data', NULL,
+  '{"placeholder_to_the_light_false_call_obj01":{"count":2,"timestamp":30}}', NULL
+);
+SELECT is(
+  (SELECT progress_data->'taskObjectives' FROM public.user_game_mode_progress
+   WHERE user_id = '00000000-0000-0000-0000-000000001326' AND game_mode = 'pvp'),
+  '{"6a88103d0ee84846e1e5082e":{"complete":false,"count":2,"timestamp":30}}'::jsonb,
+  'Regular count-only patch under the retired False Call ID preserves the canonical uncheck'
 );
 
 -- A save that holds every To the Light placeholder, built from the recorded pairs.
