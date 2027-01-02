@@ -16,6 +16,7 @@ function productionSha(env) {
   return env.CF_PAGES_COMMIT_SHA;
 }
 // Public, read-only workflow metadata is enough. The Pages builder needs no new credential.
+class AccessDenied extends Error {}
 function workflowRuns(fetchImpl) {
   return async ({ branch, head_sha, per_page }) => {
     const url = new URL(
@@ -27,14 +28,20 @@ function workflowRuns(fetchImpl) {
       redirect: 'error',
       signal: AbortSignal.timeout(10_000),
     });
+    if ([403, 429].includes(response.status)) {
+      throw new AccessDenied('GitHub Actions API denied access: HTTP ' + response.status);
+    }
     if (!response.ok) throw new Error('GitHub Actions API returned HTTP ' + response.status + '.');
-    return { data: await response.json() };
+    const data = await response.json();
+    if (data.total_count !== data.workflow_runs.length) throw new Error('Incomplete CI results.');
+    return { data };
   };
 }
 async function readCiState(evidence, log) {
   try {
     return await mainCiState(evidence);
   } catch (error) {
+    if (error instanceof AccessDenied) throw error;
     log('Cannot read main CI evidence: ' + error.message);
     return { run: null, problem: 'Main CI evidence is unavailable.' };
   }
@@ -43,9 +50,6 @@ export async function waitForPagesCi({
   env = process.env,
   fetchImpl = globalThis.fetch,
   wait = delay,
-  time = Date.now,
-  intervalMs = 30_000,
-  maxWaitMs = 9 * 60_000,
   log = console.log,
 } = {}) {
   if (!isProductionPages(env)) return;
@@ -54,25 +58,24 @@ export async function waitForPagesCi({
   const context = { repo, payload: { repository } };
   const evidence = { github, context, sha };
   log('Waiting for main CI before publishing Pages commit ' + sha + '.');
-  await pollMainCi(evidence, { wait, time, intervalMs, maxWaitMs, log });
-}
-async function pollMainCi(evidence, { wait, time, intervalMs, maxWaitMs, log }) {
-  const deadline = time() + maxWaitMs;
-  const { sha } = evidence;
-  while (time() < deadline) {
-    const { run, problem } = await readCiState(evidence, log);
-    if (!problem) {
-      log('Main CI passed for Pages commit ' + sha + ' in run ' + run.id + '.');
-      return;
-    }
-    if (run?.status === 'completed') {
-      throw new Error('Latest main CI blocked Pages (' + run.conclusion + '). ' + problem);
-    }
-    await wait(Math.max(0, Math.min(intervalMs, deadline - time())));
+  for (const pause of [0, 120_000, 120_000, 120_000]) {
+    await wait(pause);
+    if (await passed(evidence, log)) return;
   }
   throw new Error(
     'Timed out waiting for main CI for Pages commit ' + sha + '. Retry after CI is green.'
   );
+}
+async function passed(evidence, log) {
+  const { run, problem } = await readCiState(evidence, log);
+  if (!problem) {
+    log('Main CI passed for Pages commit ' + evidence.sha + ' in run ' + run.id + '.');
+    return true;
+  }
+  if (run?.status === 'completed') {
+    throw new Error('Latest main CI blocked Pages (' + run.conclusion + '). ' + problem);
+  }
+  return false;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await waitForPagesCi().catch((error) => {

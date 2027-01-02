@@ -82,7 +82,8 @@ async function latestCiRun({ github, context, sha }) {
     per_page: 100,
   });
   const runs = data.workflow_runs.filter((run) => trustedRun(run, repositoryId, sha));
-  return runs.sort(latestAttempt)[0] ?? null;
+  // Queued reruns can lack a start time. No success is decisive while a trusted run is pending.
+  return runs.find((run) => run.status !== 'completed') ?? runs.sort(latestAttempt)[0] ?? null;
 }
 function ciProblem(run) {
   if (!run) return 'No main CI run exists for this commit.';
