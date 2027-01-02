@@ -127,7 +127,7 @@ synchronization, and both trusted gate scripts are preserved before checkout cha
 [Crowdin automatic merges](../../docs/systems/ci-and-release.md#crowdin-automatic-merges) spec owns
 the invariants and compatibility.
 
-Cloudflare Git deployments run independently of GitHub Actions. Release eligibility still requires
+Release eligibility requires
 successful push or dispatched CI for current main, and semantic-release decides whether a version is warranted;
 translation-only `chore(i18n)` commits do not themselves require a version bump.
 
@@ -163,6 +163,14 @@ formatting exclusions remain intact. See [Crowdin admission](../../docs/merge-qu
 
 Crowdin Sync creates PRs using `GITHUB_TOKEN`. It explicitly dispatches and awaits full CI in addition to
 direct validation before auto-merging safe translation updates.
+
+### Production Pages
+
+Cloudflare Git integration builds main alongside Actions. After Nuxt finishes, the
+[Pages gate](../../scripts/release/wait-for-pages-ci.mjs) requires successful push or dispatched
+main CI for the built SHA before upload. It makes at most four anonymous reads two minutes apart.
+If verification fails, check CI and the API quota before retrying the current production commit.
+This gate neither orders concurrent deployments nor waits for a version release.
 
 ### Security (`security.yml`)
 
