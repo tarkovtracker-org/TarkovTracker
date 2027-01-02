@@ -70,8 +70,9 @@
               :name="`raid-status-${row.cell.key}`"
               :value="status"
               :checked="displayRaidStatus === status"
-              @change="setRaidStatus(status)"
               @click="setRaidStatus(status)"
+              @keydown.space.prevent="!$event.repeat && setRaidStatus(status)"
+              @keyup.space.prevent
             />
             {{ $t(`stash_import.raid_short_${status}`) }}
           </label>

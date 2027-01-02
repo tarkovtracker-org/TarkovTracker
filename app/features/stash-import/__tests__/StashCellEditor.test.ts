@@ -329,7 +329,7 @@ describe('correction search', () => {
   });
 });
 describe('found in raid choice', () => {
-  it('stores Not FIR when the player activates the preselected option', async () => {
+  function editor(raidStatus: string) {
     const row = {
       cell: {
         key: 0,
@@ -343,18 +343,53 @@ describe('found in raid choice', () => {
       },
       itemId: '',
       quantity: 1,
-      raidStatus: 'unknown',
+      raidStatus,
       excluded: false,
     } as unknown as ReviewedCell;
     const wrapper = mount(StashCellEditor, {
+      attachTo: document.body,
       props: { row, items: [] },
       global: { mocks: { $t: (key: string) => key }, stubs: { UIcon: true, UButton: true } },
     });
-    expect(wrapper.emitted('change')).toBeUndefined();
-    const notFir = wrapper.get<HTMLInputElement>('input[value="non_fir"]');
-    expect(notFir.element.checked).toBe(true);
-    await notFir.trigger('click');
-    expect(wrapper.emitted('change')?.at(-1)).toEqual([{ raidStatus: 'non_fir' }]);
+    const radio = (value: string) =>
+      wrapper.get<HTMLInputElement>(`input[value="${value}"]`).element;
+    return { wrapper, radio, patches: () => wrapper.emitted('change') ?? [] };
+  }
+  it('shows unknown as Not FIR without storing anything, even when focused', () => {
+    const { wrapper, radio, patches } = editor('unknown');
+    radio('non_fir').focus();
+    expect(radio('non_fir').checked).toBe(true);
+    expect(radio('fir').checked).toBe(false);
+    expect(patches()).toEqual([]);
+    wrapper.unmount();
+  });
+  it.each([
+    ['unknown', 'non_fir'],
+    ['unknown', 'fir'],
+    ['fir', 'non_fir'],
+    ['non_fir', 'fir'],
+  ])('emits one patch per activation, from %s choosing %s', (from, to) => {
+    const { wrapper, radio, patches } = editor(from);
+    radio(to).click();
+    expect(patches()).toEqual([[{ raidStatus: to }]]);
+    wrapper.unmount();
+  });
+  it('lets Space confirm the preselected option, once per press', async () => {
+    const { wrapper, patches } = editor('unknown');
+    const notFir = wrapper.get('input[value="non_fir"]');
+    const press = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
+    notFir.element.dispatchEvent(press);
+    await notFir.trigger('keydown', { key: ' ', repeat: true });
+    await notFir.trigger('keyup', { key: ' ' });
+    // Preventing the default stops browsers adding a click of their own.
+    expect(press.defaultPrevented).toBe(true);
+    expect(patches()).toEqual([[{ raidStatus: 'non_fir' }]]);
+    wrapper.unmount();
+  });
+  it('emits one patch when the visible label is activated', () => {
+    const { wrapper, radio, patches } = editor('unknown');
+    radio('non_fir').closest('label')!.click();
+    expect(patches()).toEqual([[{ raidStatus: 'non_fir' }]]);
     wrapper.unmount();
   });
 });

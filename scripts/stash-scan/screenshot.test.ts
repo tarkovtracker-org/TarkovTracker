@@ -39,9 +39,10 @@ beforeAll(async () => {
     await readFile(resolve(directory, 'catalog.json'), 'utf8')
   ) as ScanCatalog;
   items = new Map(catalog.items.map((item) => [item.id, item]));
-  labelTemplates = decodeLabelAsset(
-    gunzipSync(await readFile(resolve(directory, catalog.labels!.file)))
-  );
+  // Labels are optional in a catalog; a published asset still has to decode.
+  labelTemplates = catalog.labels
+    ? decodeLabelAsset(gunzipSync(await readFile(resolve(directory, catalog.labels.file))))
+    : [];
   index = createIconIndex();
   for (const [size, shard] of Object.entries(catalog.shards)) {
     const decoded = decodeScanShard(gunzipSync(await readFile(resolve(directory, shard.file))));
